@@ -3,8 +3,8 @@
  * @tagline         User Controller for jPulse Framework WebApp
  * @description     This is the user controller for the jPulse Framework WebApp
  * @file            webapp/controller/user.js
- * @version         2.0.18
- * @release         2026-11-29
+ * @version         2.0.19
+ * @release         2026-11-30
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -16,6 +16,7 @@ import UserModel from '../model/user.js';
 import ConfigModel from '../model/config.js';
 import LogController from './log.js';
 import AuthController from './auth.js';
+import EmailController from './email.js';
 // i18n will be available globally after bootstrap
 
 /**
@@ -143,7 +144,8 @@ class UserController {
             const duration = Date.now() - startTime;
             LogController.logInfo(req, 'user.signup', `success: ${newUser.username} created successfully, completed in ${duration}ms`);
 
-            // Note: Async signup complete actions merged into onUserAfterSave in Phase 8
+            // After the 201: the admin notice must not delay or fail signup.
+            await UserController._notifyAdminOfSignup(req, newUser);
 
         } catch (error) {
             LogController.logError(req, 'user.signup', `error: ${error.message}`);
@@ -171,6 +173,66 @@ class UserController {
             const message = global.i18n.translate(req, 'controller.user.signup.internalError', { details: error.message });
             return global.CommonUtils.sendError(req, res, 500, message, 'INTERNAL_ERROR', error.message);
         }
+    }
+
+    /**
+     * Email the configured admin address about a self-registration.
+     * Runs only after the signup response is sent. A missing toggle, unconfigured SMTP, or a
+     * send failure is logged (on failure) and never thrown.
+     * @param {object} req - Express request (host for the profile link)
+     * @param {object} newUser - User document just created
+     * @returns {Promise<void>}
+     * @private
+     */
+    static async _notifyAdminOfSignup(req, newUser) {
+        try {
+            if (EmailController.config?.notifyOnSignup !== true || !EmailController.isConfigured()) {
+                return;
+            }
+
+            const username = newUser.username || '';
+            const profileUrl = `${req.protocol}://${req.get('host')}/admin/user-profile.shtml?username=${encodeURIComponent(username)}`;
+            const sendResult = await EmailController.sendEmailFromTranslation(req, {
+                key: 'model.user.signupAdminNotice',
+                to: EmailController.config.adminEmail,
+                context: {
+                    firstName: newUser.profile?.firstName || '',
+                    lastName: newUser.profile?.lastName || '',
+                    username,
+                    email: newUser.email || '',
+                    signupDate: UserController._formatSignupDate(newUser.createdAt || new Date()),
+                    status: newUser.status || 'active',
+                    profileUrl,
+                    siteName: global.appConfig?.app?.site?.name || ''
+                }
+            });
+
+            if (!sendResult?.success) {
+                LogController.logError(req, 'user.signup',
+                    `error: failed to send signup notice for ${username}: ${sendResult?.error || 'email send failed'}`);
+                return;
+            }
+
+            LogController.logInfo(req, 'user.signup', `success: signup notice sent for ${username}`);
+        } catch (error) {
+            LogController.logError(req, 'user.signup',
+                `error: failed to send signup notice: ${error.message}`);
+        }
+    }
+
+    /**
+     * Local YYYY-MM-DD HH:MM, matching jPulse.date.formatLocalDateAndTime (browser-only).
+     * @param {Date|string|number} date
+     * @returns {string}
+     * @private
+     */
+    static _formatSignupDate(date) {
+        const d = date instanceof Date ? date : new Date(date);
+        if (Number.isNaN(d.getTime())) {
+            return '';
+        }
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     /**

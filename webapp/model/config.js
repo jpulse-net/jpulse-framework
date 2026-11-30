@@ -3,13 +3,13 @@
  * @tagline         Config Model for jPulse Framework WebApp
  * @description     This is the config model for the jPulse Framework WebApp using native MongoDB driver
  * @file            webapp/model/config.js
- * @version         2.0.18
- * @release         2026-11-29
+ * @version         2.0.19
+ * @release         2026-11-30
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.15, Grok 4.6
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 import database from '../database.js';
@@ -71,7 +71,9 @@ class ConfigModel {
                 smtpUser: { type: 'string', default: '', label: '{{i18n.view.admin.config.email.smtpUser}}', placeholder: 'username' },
                 smtpPass: { type: 'string', default: '', inputType: 'password', sensitive: true, label: '{{i18n.view.admin.config.email.smtpPass}}', placeholder: 'password' },
                 useTls: { type: 'boolean', default: false, label: '{{i18n.view.admin.config.email.useTls}}', startNewRow: true },
-                testEmail: { type: 'button', scope: ['view'], label: '{{i18n.view.admin.config.testEmail}}', title: '{{i18n.view.admin.config.testEmailDesc}}', action: 'testEmail' }
+                testEmail: { type: 'button', scope: ['view'], label: '{{i18n.view.admin.config.testEmail}}', title: '{{i18n.view.admin.config.testEmailDesc}}', action: 'testEmail' },
+                // Opt-in notice to adminEmail when someone self-registers. Off until an admin turns it on.
+                notifyOnSignup: { type: 'boolean', default: false, label: '{{i18n.view.admin.config.email.notifyOnSignup}}', help: '{{i18n.view.admin.config.email.notifyOnSignupDesc}}', startNewRow: true, fullWidth: true }
             },
             broadcast: {
                 _meta: {
@@ -593,6 +595,9 @@ class ConfigModel {
                 if (email.useTls !== undefined && typeof email.useTls !== 'boolean') {
                     errors.push('data.email.useTls must be a boolean');
                 }
+                if (email.notifyOnSignup !== undefined && typeof email.notifyOnSignup !== 'boolean') {
+                    errors.push('data.email.notifyOnSignup must be a boolean');
+                }
             }
 
             // Validate broadcast settings
@@ -654,6 +659,7 @@ class ConfigModel {
         if (result.data.email.smtpUser === undefined) result.data.email.smtpUser = '';
         if (result.data.email.smtpPass === undefined) result.data.email.smtpPass = '';
         if (result.data.email.useTls === undefined) result.data.email.useTls = false;
+        if (result.data.email.notifyOnSignup === undefined) result.data.email.notifyOnSignup = false;
 
         // Apply broadcast defaults
         if (!result.data.broadcast) result.data.broadcast = {};

@@ -1,4 +1,4 @@
-# jPulse Docs / Site Administration v2.0.18
+# jPulse Docs / Site Administration v2.0.19
 
 Complete guide to managing your jPulse site through the admin interface.
 
@@ -48,6 +48,7 @@ Configure SMTP settings for sending emails from your jPulse application at `/adm
 - Provider-specific setup (Gmail, SendGrid, AWS SES, Office 365, Mailgun)
 - Test email functionality
 - Template support
+- **Notify admin on new signup** (off until you turn it on): email the admin address when someone creates their own account. An account you add from the Users page does not send this notice
 
 ### Broadcast Message Configuration
 

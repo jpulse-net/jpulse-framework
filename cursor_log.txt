@@ -30841,3 +30841,357 @@ Added three tests. A directory-owned password does not get the change-password s
 
 
 ============================================================
+2026-11-29 18:02
+
+I updated 2 prod sites
+- they are barely responding
+- load is not high
+(top paste: load 1.15, 50% idle, 8.6 GB free, visible processes all 0% CPU and sleeping)
+
+That top sample is not a CPU or memory problem. Nothing in the visible list is running. Ordinary page loads do not execute the new invite or password code. The session maxAge change does not add work per request. A hung site with sleeping processes is waiting: session store (Redis on every request), Mongo, or nginx waiting on a node process that has not finished startup. Next look is pm2 list, the app log from the restart, and redis-cli ping.
+
+
+============================================================
+2026-11-29 18:05
+
+(pm2 errors, app log, pm2 list, redis-cli ping, nginx error.log)
+
+Redis answers a local ping, but this boot failed the app's Redis ping and put all workers on MemoryStore. ioredis MaxRetriesPerRequestError is the stall. The nginx log is a localhost scanner, not upstream timeouts. The brotli body-parser error is one request. Next line to read is "Redis connection test failed".
+
+
+============================================================
+2026-11-29 18:07
+
+grep of logs/access.log: Redis connection test successful and Session store: Redis for workers 3, 4, and 5 at 17:57 and 18:00.
+
+This boot is on Redis. The MemoryStore lines in pm2-errors.log are from an earlier boot; that file has no timestamps. "cluster-ready" is the normal wording when the Redis store is selected. The app log still ends at startup, so the next check is curl to port 8088 versus https://bubblemap.net with a 20s cap.
+
+
+============================================================
+2026-11-29 18:11
+
+curl 127.0.0.1:8088 → 302 in 0.024s. curl https://bubblemap.net → 000 at 20s.
+
+The app is fine. The timeout is before Node. Next check is curl --resolve bubblemap.net:443:127.0.0.1 so it hits local nginx instead of the public address.
+
+
+============================================================
+2026-11-29 18:15
+
+getent: bubblemap.net is 34.29.4.140. curl --resolve bubblemap.net:443:127.0.0.1 also returned 000 at 20s.
+
+Loopback port 443 never answered. Node on 8088 is fine. Next is ss for listeners, then a verbose curl with a 5s connect timeout so we can see whether TCP connects.
+
+
+============================================================
+2026-11-29 18:17
+
+ss: nginx is on 0.0.0.0:8080 only. PM2 is on 8088 and 8081. httpd owns *:443 and *:80. Port 443 accept queue is 513/512. curl to 127.0.0.1:443 times out at connect (5s). User restarted nginx and httpd; twiki.org (also httpd) is down too.
+
+Apache's HTTPS accept queue is full, so new connections are dropped. Node is healthy. Restart does not stick if every worker blocks again. Next: httpd wchan, curl to nginx :8080 and httpd :80, and ProxyPass targets.
+
+
+============================================================
+2026-11-29 18:18
+
+httpd parent 4026133 has been up 21h (poll). Child 763874 futex for 16m. Six children in pipe_read for ~2m. One in skb_wait. curl to nginx :8080 with Host bubblemap.net returns 301 in time. curl to httpd :80 with Host twiki.org connects, then 0 bytes at 8s. ProxyPass for bubblemap.net and jpulse.net is https://127.0.0.1:8443/.
+
+The httpd master was not replaced. bubblemap's Apache vhost proxies to 8443; nginx on 8080 only redirects to https. Next: who listens on 8443, curl that port, then a full systemctl restart httpd (not a reload) and retest local 443.
+
+
+============================================================
+2026-11-29 18:21
+
+systemctl stop nginx; stop httpd; wait a minute; start httpd; start nginx. Sites seem back to normal.
+
+A full stop replaced the httpd master that a reload had left running for 21 hours, and drained the full 443 accept queue. Node on 8088 was healthy throughout. The trigger that wedged httpd was not captured.
+
+
+============================================================
+2026-11-29 18:23
+
+ss shows nginx listening on 8443. curl to https://127.0.0.1:8443/ returns HTTP/2 302 in the verbose trace. ss then shows httpd :443 accept queue 513/512. curl --resolve to 127.0.0.1:443 returns front:000 in 3s. A later check: 8443 is 302 in 0.027s, and :443 is still 513/512. User: now it's crawling again.
+
+8443 and Express are healthy. The new httpd is not accepting on 443; the backlog is full again.
+
+
+============================================================
+2026-11-29 18:24
+
+ah, greedy bots again!!
+(ti10 top IPs, tli 162.244.8.211 walking TWiki view topics about once a second)
+
+Those crawlers hold the shared httpd workers via TWiki CGI. The 443 accept queue fills, so bubblemap and jpulse time out in front of a healthy nginx:8443 and Node. A restart only drains the queue until the bots fill it again.
+
+
+============================================================
+2026-11-29 18:37
+
+no luck, I added large ranges, still unresponsive
+
+A deny does not run until a worker accepts. The workers are still inside the old TWiki requests, and the 443 queue stays full, so the new rules never see the connections. Full stop of httpd after the rules are loaded, then check who is still talking to port 443.
+
+
+============================================================
+2026-11-29 19:23
+
+now I can't ssh in
+
+The range block is likely on the firewall and includes his own address, or sshd is behind the same full accept queue. Recovery is the GCP console SSH button or the serial console, which does not use port 22. From there, list the INPUT rules and delete the new drops. Do not flush the chain if the policy is DROP.
+
+
+============================================================
+2026-11-29 19:24
+
+ssht from the Mac on Comcast: ssh connect to 34.29.4.140 port 22 operation timed out.
+
+The Mac cannot get in. Timeout means the SYN is dropped. Use the GCP console SSH button or serial console. Also check VPC firewall rules from the console, since those apply before the VM.
+
+
+============================================================
+2026-11-29 19:28
+
+no, it's a timeout issue, not block issue
+
+The host is dropping new connections, including SSH. Console SSH uses the network and can time out the same way. Serial console does not. From there stop httpd and check nf_conntrack. Reset the VM if the serial line is dead.
+
+
+============================================================
+2026-11-29 19:33
+
+In via cloud console SSH. uptime load 0.08. ti5 still shows 162.244.8.211 with 36 connections and 104.254.213.243 with 20. tli for that IP is the same 01:37 lines.
+
+The box is idle. Those crawler sockets are still open and have not logged a new topic since 01:37. Block those specific addresses, delete their existing sockets, then restart httpd if port 443 is still full. Leave 67.180.213.109 alone.
+
+
+============================================================
+2026-11-29 19:34
+
+did I ban my comcast? history shows fwb 67.180.213.0/24
+
+Yes. That /24 is Comcast and includes 67.180.213.109, the address that had two connections. Unban that range from the console session.
+
+
+============================================================
+2026-11-29 19:36
+
+fwu 67.180.213.0/24 succeeded. ssht from the Mac logged in. Last login was from 67.180.213.109.
+
+Home SSH works again. That address was his Comcast IP.
+
+
+============================================================
+2026-11-29 19:47
+
+bubblemap static page still takes several seconds. ss shows httpd :443 accept queue still 513/512.
+
+The front door is still not accepting. nginx and Node were fast earlier. Stop and start httpd so the stuck workers exit, then recheck the queue and ti5.
+
+
+============================================================
+2026-11-29 19:48
+
+tas (login/edit/rdiff/rename/attach/oops) shows only 2–3 hits per /24. User says ti/to are regular view traffic.
+
+The 443 accept queue is still 513/512. Queued connections are not in the access log. Next is the socket states on port 443, then stop and start httpd.
+
+
+============================================================
+2026-11-29 19:52
+
+httpd stop cleared port 443. One second after start the queue was 508/512. curl to local bubblemap returned 302 in 1.22s.
+
+The new process filled immediately, so the connections are arriving now. Next is the remote addresses on sport 443 and the httpd worker count.
+
+
+============================================================
+2026-11-29 19:58
+
+After new guest-CGI rewrite rules and an httpd restart: 284 CLOSE-WAIT, 356 ESTAB, 508 LAST-ACK, 511 SYN-RECV, 1279 TIME-WAIT, 10 httpd processes. The established-peer command printed "356" with a blank address because the state column was omitted.
+
+The rewrite runs only after a worker accepts and reads the request. SYN-RECV and LAST-ACK never get that far. 10 workers cannot drain a full handshake queue. Next command uses $NF so the peer address is the last field.
+
+
+============================================================
+2026-11-29 20:00
+
+SYN-RECV, established, and LAST-ACK peers are almost all 1 connection each. Top counts are 2 or 3. Many addresses are 98/99/73 residential space. User called it a massive ddos.
+
+No single source to ban. Blocking this list would hit home broadband, including Comcast. Next is syncookie and listen-overflow counters.
+
+
+============================================================
+2026-11-29 20:01
+
+tcp_syncookies is already 1. Since boot: SyncookiesSent 3.18M, SyncookiesRecv 13.2M, ListenOverflows 51.9M, ListenDrops 51.9M. The rate column is 0.0 because this was an absolute dump.
+
+Cookies were already on. ListenOverflows are finished handshakes dropped because the accept queue was full, about 30 a second averaged over 18 days. A 5-second nstat delta is the live rate.
+
+
+============================================================
+2026-11-29 20:05
+
+User asks if a SYN cookie is given to guests and makes the TWIKISID test futile. Five-second sample: ListenOverflows 5599, ListenDrops 5599, SyncookiesRecv 191. httpd threads: 144 futex_do_wait, 137 poll_schedule_timeout, 8 pipe_read, 8 ep_poll, 1 skb_wait.
+
+A SYN cookie is a TCP sequence number, not a Cookie header. The rewrite still sees guests with no TWIKISID. About 1100 finished handshakes a second are dropped before accept. Most httpd threads are idle.
+
+
+============================================================
+2026-11-29 20:06
+
+curl of cgi-bin/edit printed no headers. The following view line was typed without curl, so it did not run. -s hid the failure. Retry with -S and the status code.
+
+
+============================================================
+2026-11-29 20:07
+
+curl to local twiki.org:443 edit timed out at the 5s connect limit: http 000, 0 bytes. The rewrite was not reached. Next is AcceptFilter and the 443 queue.
+
+
+============================================================
+2026-11-29 20:09
+
+curl with a 60s connect timeout still http 000, "Connection timed out". No AcceptFilter lines. Port 443 queue 513/512. MPM event.
+
+Linux default is AcceptFilter https data, so sockets sit in the backlog until payload arrives and accept() does not see them. New handshakes, including localhost, never complete. Set both filters to none, add RequestReadTimeout handshake=5, restart httpd.
+
+
+============================================================
+2026-11-29 20:10
+
+httpd stop, wait 5s, start. AcceptFilter still unset. curl edit returns 403 in 0.018s, no Set-Cookie. The guest rule works. The stop drained the stuck backlog. The Linux default filter is still in place, so the queue can fill again. Check ss on :443.
+
+
+============================================================
+2026-11-29 20:11
+
+Guest view of TWiki/WebHome returns 200 in 0.047s with no Set-Cookie. ss shows port 443 accept queue 0 of 512.
+
+The front door is accepting again. Guest view is allowed and does not set TWIKISID. Guest edit stays 403.
+
+
+============================================================
+2026-11-29 20:13
+
+Sites are responsive again. User asks how to stop these attacks from bringing down all sites.
+
+The shared httpd:443 accept queue is the coupling. AcceptFilter none plus RequestReadTimeout stops the deferred-accept stall. Per-IP bans do not stop one-connection-per-address floods and must not cover residential ranges. Splitting TLS so nginx owns the jPulse names, or an edge proxy, is what keeps a TWiki flood from filling the same backlog.
+
+
+============================================================
+2026-11-29 20:17
+
+User asks what is involved in splitting 443 between httpd and nginx, or dropping httpd and serving TWiki from nginx.
+
+One socket has one accept queue, so both cannot bind *:443 on the same IP. Two addresses give two queues. nginx as the only :443 with httpd on localhost isolates TWiki work but not the public backlog. Dropping httpd means replacing TWiki CGI (PATH_INFO, guest rewrites, the httpd access_log that tas/tli read).
+
+
+============================================================
+2026-11-29 20:22
+
+User asks if AcceptFilter none affects WebSocket connections.
+
+It only changes when a new socket is handed to accept(). An upgraded websocket, including the proxy hop to wss://127.0.0.1:8443/, is unchanged. handshake=5 and header=20 apply only to the opening TLS and HTTP upgrade request, not to later frames. Do not set a body timeout.
+
+
+============================================================
+2026-11-29 20:24
+
+User added AcceptFilter http/https none and RequestReadTimeout handshake=5 header=20 at the top of twiki.org.conf, outside the VirtualHost. Asked if that looks ok.
+
+Yes. Those directives are server-wide, which is the shared listen socket. They take effect only on a full restart, not a reload. configtest first, and confirm reqtimeout_module is loaded so the IfModule is not a no-op.
+
+
+============================================================
+2026-11-29 20:25
+
+httpd -t Syntax OK. reqtimeout_module is loaded. Full restart done. ss shows *:443 Recv-Q 0, backlog 512. The grep quote was unclosed so the listing included every listener.
+
+The new listen socket is up and the accept queue is empty.
+
+
+============================================================
+2026-11-29 21:12
+
+next: W-272: auth: admin option to get notified by email on signup
+- suggest spec, goal is a good UX, good usability, good onboarding & learning experience for site admins and developers; use the "don't make me think" paradigm
+- plan how to implement (wait for my go ahead)
+
+Explored signup flow (UserController.signup), EmailController (sendEmailFromTranslation / sendAdminNotification / isConfigured, live config reload), the data-driven admin config schema in model/config.js (data.email section, adminEmailOptIn precedent), and the unix-mail i18n email templates in translations/en.conf. Proposed spec: new boolean email.notifyAdminOnSignup in the Email tab; recipient = configured email.adminEmail; sent fire-and-forget in signup() after the verification email, gated on toggle ON + EmailController.isConfigured(), errors logged/swallowed; new i18n template model.user.signupAdminNotice (plain text, tokens incl. username/email/signupDate/status/profileUrl deep link to /admin/user-profile.shtml?username=...); site default language. Asked 4 spec decisions. User chose: recipient = adminEmail only; default = OFF; widget = plain checkbox (like useTls); scope = full (config + template + send logic + tests + docs). Presented finalized plan across model/config.js, translations en/de.conf, controller/user.js, user-signup tests, and docs/security-and-auth.md. Did NOT implement; waiting for explicit go-ahead.
+
+
+============================================================
+2026-11-29 21:22
+
+- looks good
+- write work item @work-items.md (12025-12036)
+- objective: hand over to grok for coding
+
+Filled in the W-272 work item body in docs/dev/work-items.md (lines 12025-12036), leaving the header, status (🚧 IN_PROGRESS), and type lines untouched. Wrote objectives, prerequisits, rationale, features, deliverables, and notes as a complete hand-off spec for Grok to code, using field name data.email.notifyOnSignup to match the naming reserved in W-271's deferral note. Deliverables cover: config.js schema checkbox (default off, after useTls/testEmail); user.js signup() fire-and-forget send after the 201 response, gated on notifyOnSignup + isConfigured(), with profileUrl deep link and swallowed errors; en/de.conf model.user.signupAdminNotice template + email.notifyOnSignup label/desc; extended user-signup.test.js (off, on+configured, on+unconfigured, send-failure cases); docs/security-and-auth.md. Notes record recipient = single adminEmail (no fan-out), out-of-scope items, the never-break-signup contract, and the no-header-bump reminder. No code changed; no status/section move; no git commands.
+
+
+============================================================
+2026-11-29 21:27
+
+thanks opus
+
+grok: please implement unless questions
+
+Implemented W-272. Email tab checkbox data.email.notifyOnSignup (default off, full width under the test-email row) in model/config.js, with validation and applyDefaults. UserController.signup sends model.user.signupAdminNotice to email.adminEmail only after the 201, and only when the flag is true and EmailController.isConfigured(). Send errors are logged and swallowed. Notice includes name, username, email, local YYYY-MM-DD HH:MM, status, and a profile deep link; language is the site default because no recipient user is passed. en.conf and de.conf templates plus checkbox label/help. docs/security-and-auth.md section "Signup notification" (no W-number; notes that admin-created accounts do not send this). Tests in user-signup.test.js: off, on+configured, on+unconfigured, throw, and failed result. Jest: user-signup, config-model, config-basic, user-before-save-abort — 57 passed. Did not change work-item status, version headers, or run git. Did not click the admin checkbox in a browser.
+
+
+============================================================
+2026-11-29 21:41
+
+- got admin email
+- confirmed email
+- looks good
+- but missing item for usability:
+- after signup I get redirected to login,
+- works ok, but we should add a toast after redirect to login page that signup is complete & please login,
+- jpulse supports a deferred toast on redirect
+
+Signup success now calls jPulse.url.redirect('/auth/login.shtml?signup=success&username=...', { toasts: [{ toastType: 'success', message }] }) using view.auth.login.signupSuccessMessage. Changed the name token from {{username}} to %USERNAME% in en.conf and de.conf so the page template does not strip it. Login page fills the username, focuses the password, and shows the green success banner (it had display:none even after local-hidden was removed). Verified on localhost:8080/auth/login.shtml?signup=success&username=ptester26: toast, banner, username filled, password focused. The running process still has the old translation in memory, so the name is blank in the sentence until a restart; the username field is already filled. Did not submit another signup.
+
+
+============================================================
+2026-11-29 21:46
+
+ah, a green div in the page is good,
+- no extra toast needed
+
+Removed the deferred success toast from signup.shtml. Success again uses window.location.href to /auth/login.shtml?signup=success&username=... so only the green banner, the filled username, and the focused password remain. Did not submit another signup. The running server may still serve the previous signup page until the template cache refreshes or the process restarts.
+
+
+============================================================
+2026-11-29 21:50
+
+- looks good
+- anything else before release prep?
+
+Reviewed the shipped behavior against the work item and the screenshots (green login note with username, email verify, home). Nothing else to code before release prep. The home toasts (login success and enable 2FA) are the existing post-login toasts. Release prep should also record the login-page confirmation (green note, username filled in, password focused) alongside the admin signup email. Did not start release prep, change work-item status, or run git.
+
+
+============================================================
+2026-11-29 21:54
+
+release prep:
+- assume W-272, v2.0.19, 2026-11-30
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt. It matches the admin signup email plus the login-page green note (username filled, password focused, no toast). Updated W-272 features and deliverables only; status stays IN_PROGRESS. Added v2.0.19 / W-272 / 2026-11-30 to README.md and docs/README.md Latest Release Highlights, and a CHANGELOG section. Also noted the checkbox in docs/site-administration.md and docs/sending-email.md. Rewrote commit-message.txt. Did not bump versions, commit, or run git. Full test suite was not re-run; the earlier targeted run was 57 passed, and live signup as ptester26 and ptester27 was already confirmed.
+
+
+============================================================
+2026-11-29 22:00
+
+any more low hanging fruit tests that could be added for the new feature?
+
+Added the uncovered branches. Signup notice: failed send with no error text, success log, missing email config, non-boolean toggle, signup disabled, space in the username encoded in the profile link, missing createdAt still formatted, unreadable date plus missing name and site name sent as empty strings. Config model: default notifyOnSignup false, and a non-boolean is rejected. user-signup.test.js and config-model.test.js: 53 passed. Updated the test line in commit-message.txt. Did not change the work item.
+
+
+============================================================

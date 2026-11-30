@@ -1,4 +1,4 @@
-# jPulse Docs / Security & Authentication v2.0.18
+# jPulse Docs / Security & Authentication v2.0.19
 
 Complete guide to security features, authentication, authorization, and security best practices in the jPulse Framework.
 
@@ -233,6 +233,21 @@ address is good (e.g. fixing a typo) can pass `emailVerified: true` explicitly i
 request to skip the reset — a conscious, logged override rather than an invisible default.
 
 **Endpoints:** see [REST API Reference — Email Verification](api-reference.md#email-verification).
+
+#### Signup notification
+
+Admin → Site Configuration → Email has a checkbox, **Notify admin on new signup**
+(`data.email.notifyOnSignup`). It is off until an admin turns it on.
+
+When it is on and email is configured (an SMTP server and the admin email address), each
+self-registration sends one plain-text message to that admin address. The message is in the
+site's default language. It names the new user (name, username, email, time, and account status)
+and links to their admin profile. The person signing up already has their response
+before that message is sent, and signup still succeeds if the message cannot be sent. With the
+checkbox off, or with email not configured, nothing is sent.
+
+An account an admin creates from the Users page does not send this notice. That flow already
+has the admin in the loop, and it sends the invite to the new user instead.
 
 #### Password Reset
 

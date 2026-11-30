@@ -1,11 +1,46 @@
-# jPulse Docs / Version History v2.0.18
+# jPulse Docs / Version History v2.0.19
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
 
 ________________________________________________
+## v2.0.19, W-272, 2026-11-30
+
+**Commit:** `W-272, v2.0.19, 2026-11-30: user admin: admin option to get notified by email on signup`
+
+**FEATURE RELEASE**: An admin can opt in to an email each time someone creates their own account. After signup, the login page says the account is ready and asks them to sign in.
+
+**Objective**: A site admin should learn about new accounts without opening the Users list, and the person who just signed up should see that it worked.
+
+**Key features**:
+- Admin → Site Configuration → Email: **Notify admin on new signup** (`data.email.notifyOnSignup`), off until turned on. The checkbox is its own full-width row
+- When it is on and SMTP is configured, each self-registration emails `data.email.adminEmail`. The message is plain text, in the site default language, and includes name, username, email, local `YYYY-MM-DD HH:MM`, status, and a link to `/admin/user-profile.shtml?username=`
+- The 201 is already sent. A thrown send or a failed send result is logged and does not change the signup. Off, or mail not configured, sends nothing
+- An account created from the Users page does not send this notice
+- The login page green note was hidden by `display: none` even after its hide class was removed. It now shows "Your {username} account has been created successfully! Please sign in.", the username is filled in, and the password field is focused. There is no extra toast
+
+**Documentation**: `docs/security-and-auth.md`, `docs/site-administration.md`, `docs/sending-email.md`
+
+**Files changed**:
+- `webapp/model/config.js`: `data.email.notifyOnSignup` (default false, full width), boolean validation, `applyDefaults`
+- `webapp/controller/user.js`: `_notifyAdminOfSignup()` after the 201; `_formatSignupDate()`
+- `webapp/translations/en.conf`, `webapp/translations/de.conf`: `model.user.signupAdminNotice`, checkbox label and help, login note uses `%USERNAME%`
+- `webapp/view/auth/signup.shtml`: still redirects to `/auth/login.shtml?signup=success&username=`
+- `webapp/view/auth/login.shtml`: show the green note, fill the username, focus the password
+- `webapp/tests/unit/user/user-signup.test.js`: off, on and configured, on but not configured, thrown send, failed send result
+- `docs/security-and-auth.md`, `docs/site-administration.md`, `docs/sending-email.md`
+- `docs/dev/work-items.md`: W-272 features and deliverables as-built
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.19 / W-272
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-272
+- Version: v2.0.19
+- Release Date: 2026-11-30
+
+________________________________________________
 ## v2.0.18, W-271, 2026-11-29
 
-**Commit:** `W-271, v2.0.18, 2026-11-29: Auth: admin invite and force password change`
+**Commit:** `W-271, v2.0.18, 2026-11-29: auth: admin-invite onboarding and force password change at next login`
 
 **FEATURE RELEASE**: An admin can add a user without choosing a password. The person gets a set-password link. A separate checkbox forces a new password at the next sign-in for someone who already has one.
 

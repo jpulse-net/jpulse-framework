@@ -1,4 +1,4 @@
-# jPulse Docs / Sending Email v2.0.18
+# jPulse Docs / Sending Email v2.0.19
 
 Complete guide to configuring and sending emails from jPulse Framework applications using the standardized email sending strategy.
 
@@ -31,6 +31,11 @@ server does **not** fall back to `localhost` — set `localhost` explicitly for 
 Saving the default config document reloads the transporter live (`EmailController.reinitialize()`
 on `controller:config:data:changed`); no process restart is required.
 
+**Notify admin on new signup** (`notifyOnSignup`, default `false`) emails `adminEmail` when
+someone creates their own account. It does nothing until the checkbox is on and email is
+configured. The signup still succeeds if that message cannot be sent. An account an admin
+creates from the Users page does not send it. See [Security and Auth](security-and-auth.md#signup-notification).
+
 **Schema:**
 ```javascript
 {
@@ -42,7 +47,8 @@ on `controller:config:data:changed`); no process restart is required.
             smtpPort: 587,                      // SMTP port (587 for STARTTLS, 465 for SSL)
             smtpUser: 'your-email@gmail.com',   // SMTP username (optional)
             smtpPass: 'app-password',          // SMTP password (optional)
-            useTls: true                        // Enable TLS/SSL
+            useTls: true,                       // Enable TLS/SSL
+            notifyOnSignup: false               // Email adminEmail when someone self-registers
         }
     }
 }

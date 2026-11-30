@@ -1,4 +1,4 @@
-# jPulse Docs / Markdown Documentation System v2.0.18
+# jPulse Docs / Markdown Documentation System v2.0.19
 
 **For Site Developers**
 

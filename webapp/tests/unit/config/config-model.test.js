@@ -3,13 +3,13 @@
  * @tagline         Unit tests for ConfigModel
  * @description     Tests for config model validation, CRUD operations, and inheritance
  * @file            webapp/tests/unit/config/config-model.test.js
- * @version         2.0.18
- * @release         2026-11-29
+ * @version         2.0.19
+ * @release         2026-11-30
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.15, Grok 4.6
+ * @genai           80%, Cursor 3.32, Grok 4.7
  */
 
 import { jest } from '@jest/globals';
@@ -71,6 +71,20 @@ describe('ConfigModel', () => {
                 .toThrow('data.email.smtpPort must be a number between 1 and 65535');
         });
 
+        test('should reject a non-boolean notifyOnSignup', () => {
+            const invalidData = {
+                _id: 'test-invalid-notify',
+                data: {
+                    email: {
+                        notifyOnSignup: 'yes'
+                    }
+                }
+            };
+
+            expect(() => ConfigModel.validate(invalidData))
+                .toThrow('data.email.notifyOnSignup must be a boolean');
+        });
+
         test('should reject missing _id for create', () => {
             const invalidData = {
                 data: {
@@ -109,6 +123,7 @@ describe('ConfigModel', () => {
             expect(result.data.email.smtpUser).toBe('');
             expect(result.data.email.smtpPass).toBe('');
             expect(result.data.email.useTls).toBe(false);
+            expect(result.data.email.notifyOnSignup).toBe(false);
             expect(result.data.broadcast.enable).toBe(false);
             expect(result.data.broadcast.message).toBe('');
             expect(result.data.broadcast.nagTime).toBe(4);

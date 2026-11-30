@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.18
+# jPulse Docs / Dev / Work Items v2.0.19
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -11803,16 +11803,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 - notes:
   - W-202, v2.0.17, 2026-11-26 released: commit `6d91a23b` on `main`, tag `v1.11.3`, pushed to origin
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-271, v2.0.18, 2026-11-29: auth: admin-invite onboarding and force password change at next login
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - let a site admin create a user account from the admin UI WITHOUT ever choosing or seeing a
@@ -12027,11 +12019,105 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-272, v2.0.19, 2026-11-30: user admin: admin option to get notified by email on signup
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - a site admin can opt in to receive an email whenever a new user self-registers, so they learn
+    about new accounts (and can review / assign roles / spot abuse) without polling the admin UI
+  - picks up the feature deferred out of W-271 (see its notes: `data.email.notifyOnSignup` +
+    a signup-notice translation delivered to `data.email.adminEmail`)
+- prerequisits:
+  - `EmailController` already provides `sendEmailFromTranslation()`, `isConfigured()`, and live
+    config reload on save (W-205/W-206); `EmailController.config` holds the whole `data.email` block
+  - the data-driven site-config schema already renders the Email tab from `model/config.js`
+    `baseSchema.data.email` (W-148/W-210), so a new field needs no custom UI
+- rationale:
+  - a fresh site has no way to know people are signing up except by opening the Users list; an
+    opt-in email closes that gap with zero ongoing effort and no new screen to learn
+  - "don't make me think": the toggle lives on the same Email tab where the admin already sets SMTP
+    and the admin address, so the sender, the recipient, and the on/off switch are all in one place;
+    the recipient is simply the `adminEmail` already configured there - nothing else to decide
+  - privacy-first default (off) and a hard dependency on configured SMTP mean the feature never
+    sends a surprise email and never interferes with signup
+- features:
+  - new checkbox in Admin → Site Configuration → Email tab, "Notify admin on new signup", on its
+    own full-width row under the test-email control, with help text
+  - default OFF; the admin turns it on deliberately (it only does anything once SMTP is configured)
+  - when ON and email is configured, each self-registration sends one plain-text email to the
+    configured `data.email.adminEmail`
+  - the notice contains the new user's full name, username, email, signup timestamp
+    (`YYYY-MM-DD HH:MM`), current account status, and a one-click deep link to the admin profile
+    page (`/admin/user-profile.shtml?username=<username>`) so the admin can act immediately
+  - fire-and-forget: sent after the signup response, errors are logged and swallowed, and it is a
+    silent no-op when the toggle is off or SMTP is unconfigured - signup is never blocked or broken
+  - sent in the site default language (the admin's own language is not known at signup time)
+  - after signup the login page shows a green note, "Your {username} account has been created
+    successfully! Please sign in.", fills the username, and focuses the password. No toast
+- deliverables:
+  - `webapp/model/config.js`:
+    - add `notifyOnSignup: { type: 'boolean', default: false, label:
+      '{{i18n.view.admin.config.email.notifyOnSignup}}', help:
+      '{{i18n.view.admin.config.email.notifyOnSignupDesc}}', startNewRow: true, fullWidth: true }`
+      to the `baseSchema.data.email` section, after `testEmail`; plain checkbox (no `inputType`)
+    - `validate()` rejects a non-boolean; `applyDefaults()` stamps `false` when the field is absent
+    - no `sensitive`/`contextFilter` change (it is a non-secret boolean)
+  - `webapp/controller/user.js`:
+    - static import of `EmailController`
+    - in `signup()`, AFTER the `res.status(201).json(...)` success response and the existing
+      `issueEmailVerification()` call, `await UserController._notifyAdminOfSignup(req, newUser)`
+    - `_notifyAdminOfSignup()`: no-op unless `EmailController.config.notifyOnSignup === true` and
+      `EmailController.isConfigured()`. Then `sendEmailFromTranslation` with key
+      `model.user.signupAdminNotice`, `to` = `adminEmail`, and context `firstName`, `lastName`,
+      `username`, `email`, `signupDate`, `status`, `profileUrl`, `siteName`. A thrown send or a
+      `{ success: false }` result is `logError`'d and swallowed. Success is `logInfo`
+    - `profileUrl` is `${req.protocol}://${req.get('host')}/admin/user-profile.shtml?username=`
+    - `_formatSignupDate()` is local `YYYY-MM-DD HH:MM` (same shape as
+      `jPulse.date.formatLocalDateAndTime`). `siteName` is `appConfig.app.site.name`
+  - `webapp/translations/en.conf`, `webapp/translations/de.conf`:
+    - `model.user.signupAdminNotice` - unix-mail-style (`Subject:` + blank line + body), tokens
+      `firstName`, `lastName`, `username`, `email`, `signupDate`, `status`, `profileUrl`, `siteName`
+      (model after `model.user.emailVerify` / `accountInvite`); subject e.g. "New signup: {{username}}"
+    - `view.admin.config.email.notifyOnSignup` (label) and `...notifyOnSignupDesc` (help), beside the
+      other `view.admin.config.email.*` strings
+    - `view.auth.login.signupSuccessMessage` uses `%USERNAME%` so the page template does not eat
+      the name (`{{username}}` was stripped before the login script could replace it)
+  - `webapp/view/auth/login.shtml`:
+    - the green signup note was `display: none` even after `local-hidden` was removed; that rule
+      is gone, so removing `local-hidden` shows it
+    - replace `%USERNAME%` in the note; set the identifier to the username and focus the password
+  - `webapp/view/auth/signup.shtml`:
+    - success still navigates to `/auth/login.shtml?signup=success&username=...` (no deferred toast)
+  - tests (`webapp/tests/unit/user/user-signup.test.js`, extend):
+    - toggle OFF → no admin email sent, signup still 201
+    - toggle ON + email configured → `sendEmailFromTranslation` called once with `to` = adminEmail,
+      key `model.user.signupAdminNotice`, and the expected context tokens (username/email/profileUrl)
+    - toggle ON but email NOT configured → no send, signup still 201
+    - send throws / returns failure → swallowed, signup still returns 201 (never propagates)
+  - `docs/security-and-auth.md`, `docs/site-administration.md`, `docs/sending-email.md`:
+    - the opt-in admin signup notification (recipient = configured admin email, default off,
+      requires SMTP). No `W-` numbers in these user-facing docs
+- notes:
+  - recipient is the single configured `data.email.adminEmail`, NOT a fan-out to all admin-role
+    users - that was considered and rejected for v1 (needs their addresses/verification, spam risk)
+  - OUT OF SCOPE for v1: batching/digesting a burst of signups into one email (signups are already
+    rate-limited); delivery channels other than email; per-admin recipient lists
+  - hand-off: this item is specced for Grok to code; keep the fire-and-forget, never-break-signup
+    contract and the "off + unconfigured = silent no-op" behavior exactly as described above
+  - do NOT touch `@version`/`@release` headers; the bump-version script handles those at build
+
+
+
+
+
+
 
 ### Pending
 
 - site: add test infrastructure by default to site/webapp/tests/ (unit, integration, manual), copy once
-- user registration: admin option to get notified by email on signup
 
 ai pending:
 - voice input for user prompt
@@ -12055,7 +12141,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-271, v2.0.18, 2026-11-29
+- assume W-272, v2.0.19, 2026-11-30
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12075,12 +12161,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.18 2026-11-29
+node bin/bump-version.js 2.0.19 2026-11-30
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.18; git push origin main --tags
+git tag v2.0.19; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

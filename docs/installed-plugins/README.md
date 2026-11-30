@@ -1,4 +1,4 @@
-# jPulse Docs / Installed Plugins / Overview v2.0.18
+# jPulse Docs / Installed Plugins / Overview v2.0.19
 
 This directory contains documentation for all installed jPulse plugins.
 

@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / jPulse Framework Project Assessments v2.0.17
+# jPulse Docs / Dev / jPulse Framework Project Assessments v2.0.18
 
 __________________________________________________________________
 ## Project Assessment v1.4.16, 2026-01-16

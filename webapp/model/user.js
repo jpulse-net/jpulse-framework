@@ -3,13 +3,13 @@
  * @tagline         User Model for jPulse Framework WebApp
  * @description     This is the user model for the jPulse Framework WebApp using native MongoDB driver
  * @file            webapp/model/user.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 import database from '../database.js';
@@ -58,6 +58,15 @@ class UserModel {
         // synthetic/unknown passwordHash; changePassword() resets it to true on success.
         // Default true + absent-reads-as-true means no migration/backfill is needed.
         hasLocalPassword: { type: 'boolean', default: true },
+        // W-271: this person must establish their own password before the next session completes.
+        // Read together with hasLocalPassword (absent reads as false, so no backfill):
+        //   true + hasLocalPassword false => invited: no usable password, the mailed link is the
+        //     only way in. Also what distinguishes an invited local user from an OAuth/LDAP JIT
+        //     user (both have hasLocalPassword false; only the invited one has this flag).
+        //   true + hasLocalPassword true  => force-change: credentials succeed, then a
+        //     change-password login step runs before any session.
+        // Server-owned. Cleared on any successful local password write.
+        mustChangePassword: { type: 'boolean', default: false },
         // W-261: which plugin owns this password. Empty (or absent) means a local password.
         // A plugin name means the directory owns it: authenticate() refuses, and no local
         // password can be set or reset. Written only by server code, never from an update payload.
@@ -384,6 +393,25 @@ class UserModel {
     }
 
     /**
+     * Crypto-random password for an invited account's never-shared hash.
+     * The admin never sees it and it is never mailed. Ambiguous glyphs (0/O, 1/l/I) are
+     * excluded so a generated value still satisfies the password policy if it is ever shown.
+     * @param {number} [length=16] - Minimum length; raised to passwordPolicy.minLength when that is longer
+     * @returns {string} Plain-text password
+     */
+    static generateRandomPassword(length = 16) {
+        const minLength = global.appConfig?.model?.user?.passwordPolicy?.minLength || 8;
+        const size = Math.max(length, minLength);
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        const bytes = crypto.randomBytes(size);
+        let password = '';
+        for (let i = 0; i < size; i++) {
+            password += alphabet[bytes[i] % alphabet.length];
+        }
+        return password;
+    }
+
+    /**
      * Validate user data against schema
      * @param {object} data - User data to validate
      * @param {boolean} isUpdate - Whether this is an update operation
@@ -480,6 +508,10 @@ class UserModel {
         // at startup, to emailVerified: true/emailVerifiedAt: null instead (see ensureIndexes(),
         // W-205)
         if (result.emailVerified === undefined) result.emailVerified = false;
+
+        // W-271: absent reads as false. Stamp it on create so a brand-new document is explicit.
+        // An invite passes true and is left alone.
+        if (result.mustChangePassword === undefined) result.mustChangePassword = false;
 
         // W-202: account-protection defaults - new signups start unlocked
         if (!result.security) result.security = {};
@@ -1500,6 +1532,54 @@ class UserModel {
     static PASSWORD_RESET_TTL_SECONDS = 3600;
 
     /**
+     * Invited local account: waiting to set a first password. Distinguished from an OAuth/LDAP
+     * JIT user, which also has hasLocalPassword false but is not waiting on an invite.
+     * @param {object} user - User document
+     * @returns {boolean} True when the account is an outstanding invite
+     */
+    static isInvitedAccount(user) {
+        return !!(user
+            && user.mustChangePassword === true
+            && user.hasLocalPassword === false
+            && !user.passwordManagedBy);
+    }
+
+    /**
+     * Invite-link lifetime in days. Read live so an app.conf change applies without a restart.
+     * Anything that is not a positive number falls back to 7.
+     * @returns {number} Whole days
+     */
+    static getInviteExpiryDays() {
+        const raw = Number(global.appConfig?.controller?.user?.inviteExpiryDays);
+        if (!Number.isFinite(raw) || raw < 1) {
+            return 7;
+        }
+        return Math.floor(raw);
+    }
+
+    /**
+     * @returns {number} Invite token TTL in seconds
+     */
+    static getInviteTtlSeconds() {
+        return this.getInviteExpiryDays() * 86400;
+    }
+
+    /**
+     * Whether a well-formed token belongs to an invited account. Call only after the token
+     * itself has been verified - this does not check the secret, only the user id embedded in it.
+     * @param {string} token - Raw token from the link
+     * @returns {Promise<boolean>} True when that account is an outstanding invite
+     */
+    static async isInviteToken(token) {
+        const parsed = this._parsePasswordResetToken(token);
+        if (!parsed) {
+            return false;
+        }
+        const user = await this.findById(parsed.userId);
+        return this.isInvitedAccount(user);
+    }
+
+    /**
      * Issue a fresh password reset link token, store it (bcrypt-hashed) in Redis with a 1h TTL,
      * and mail it. The caller must already have decided this account is eligible - see
      * UserController._classifyPasswordReset().
@@ -1529,7 +1609,16 @@ class UserModel {
      *   refused the connection is a lie.
      * @returns {Promise<object>} { success, errorCode, retryAfter, error } - error fields set only on failure
      */
-    static async issuePasswordReset(req, user, { enforceSendLimit = true, awaitSend = false } = {}) {
+    static async issuePasswordReset(req, user, {
+        enforceSendLimit = true,
+        awaitSend = false,
+        ttlSeconds = this.PASSWORD_RESET_TTL_SECONDS,
+        emailKey = 'model.user.passwordReset',
+        linkQuery = '',
+        returnUrl = false,
+        keepTokenOnSendFailure = false,
+        extraContext = {}
+    } = {}) {
         const userId = user._id.toString();
 
         if (enforceSendLimit) {
@@ -1545,33 +1634,79 @@ class UserModel {
         const resetToken = `${userId}.${secret}`;
         const secretHash = await bcrypt.hash(secret, this.PASSWORD_RESET_BCRYPT_ROUNDS);
         await global.RedisManager.cacheSetToken(
-            'controller:user:passwordResetLink', userId, secretHash, this.PASSWORD_RESET_TTL_SECONDS
+            'controller:user:passwordResetLink', userId, secretHash, ttlSeconds
         );
 
         // The link lands on a page, not an API route (unlike W-205's confirm link): a mail
         // scanner prefetching it must not be able to burn a single-use token before the human
         // ever sees the form, so only the POST carrying a new password consumes it.
-        const resetUrl = `${req.protocol}://${req.get('host')}/auth/reset-password.shtml` +
+        let resetUrl = `${req.protocol}://${req.get('host')}/auth/reset-password.shtml` +
             `?token=${encodeURIComponent(resetToken)}`;
-
-        if (!awaitSend) {
-            this._sendPasswordResetMail(req, user, resetUrl); // detached on purpose - see doc comment
-            return { success: true, errorCode: null };
+        if (linkQuery) {
+            resetUrl += `&${linkQuery}`;
         }
 
-        const sendResult = await this._sendPasswordResetMail(req, user, resetUrl);
+        const finish = (emailSent) => {
+            if (!returnUrl) {
+                return { success: true, errorCode: null };
+            }
+            return { success: true, errorCode: null, inviteUrl: resetUrl, emailSent: !!emailSent };
+        };
+
+        if (!awaitSend) {
+            this._sendPasswordResetMail(req, user, resetUrl, { emailKey, extraContext });
+            return finish(true);
+        }
+
+        const sendResult = await this._sendPasswordResetMail(req, user, resetUrl, { emailKey, extraContext });
         if (!sendResult.success) {
-            // Nobody received the link - do not leave a live credential sitting in Redis for an
-            // hour after telling the admin the send failed.
-            await this.invalidatePasswordReset(userId);
+            // A reset link nobody received is a live credential with no purpose - drop it.
+            // An invite keeps the token: the admin dialog's Copy link is the backup when mail
+            // does not go out, and invalidating it would throw away the only handoff.
+            if (!keepTokenOnSendFailure) {
+                await this.invalidatePasswordReset(userId);
+                return {
+                    success: false,
+                    errorCode: 'EMAIL_SEND_FAILED',
+                    error: sendResult.error || 'email send failed'
+                };
+            }
             return {
-                success: false,
+                success: true,
                 errorCode: 'EMAIL_SEND_FAILED',
-                error: sendResult.error || 'email send failed'
+                error: sendResult.error || 'email send failed',
+                inviteUrl: resetUrl,
+                emailSent: false
             };
         }
 
-        return { success: true, errorCode: null };
+        return finish(true);
+    }
+
+    /**
+     * Issue the set-password invite. Same Redis token and same page as a password reset, with
+     * a longer TTL, invite copy, and invite=1 on the URL. The token is kept when mail fails so
+     * the caller can still hand over inviteUrl.
+     * Admin and resend passes enforceSendLimit false, matching admin password-reset send.
+     * @param {object} req - Express request object
+     * @param {object} user - User document
+     * @param {object} [options] - Options
+     * @param {boolean} [options.enforceSendLimit=true] - Per-account send budget
+     * @param {boolean} [options.awaitSend=false] - Wait for SMTP and report emailSent
+     * @returns {Promise<object>} { success, errorCode, retryAfter, error, inviteUrl, emailSent }
+     */
+    static async issueAccountInvite(req, user, { enforceSendLimit = true, awaitSend = false } = {}) {
+        const expiryDays = this.getInviteExpiryDays();
+        return this.issuePasswordReset(req, user, {
+            enforceSendLimit,
+            awaitSend,
+            ttlSeconds: expiryDays * 86400,
+            emailKey: 'model.user.accountInvite',
+            linkQuery: 'invite=1',
+            returnUrl: true,
+            keepTokenOnSendFailure: true,
+            extraContext: { expiryDays: String(expiryDays) }
+        });
     }
 
     /**
@@ -1583,7 +1718,7 @@ class UserModel {
      * @returns {Promise<object>} { success, error }
      * @private
      */
-    static async _sendPasswordResetMail(req, user, resetUrl) {
+    static async _sendPasswordResetMail(req, user, resetUrl, { emailKey = 'model.user.passwordReset', extraContext = {} } = {}) {
         try {
             // Dynamic import for the same reason as issueEmailVerification() above: it avoids a
             // static circular import (email.js -> handlebar.js -> auth.js -> this file), and
@@ -1591,11 +1726,13 @@ class UserModel {
             const { default: EmailController } = await import('../controller/email.js');
             const sendResult = await EmailController.sendEmailFromTranslation(req, {
                 user,
-                key: 'model.user.passwordReset',
+                key: emailKey,
                 context: {
                     firstName: user.profile?.firstName || '',
                     siteName: global.appConfig?.app?.site?.name || '',
-                    resetUrl
+                    resetUrl,
+                    inviteUrl: resetUrl,
+                    ...extraContext
                 }
             });
 
@@ -1737,7 +1874,39 @@ class UserModel {
             return { valid: false, errorCode: 'PASSWORD_RESET_INVALID_TOKEN' };
         }
 
-        return await this._matchPasswordResetToken(parsed.userId, parsed.secret);
+        const match = await this._matchPasswordResetToken(parsed.userId, parsed.secret);
+        if (!match.valid) {
+            return match;
+        }
+
+        // Suspended and terminated are a write-guard, checked on the probe too, so the page
+        // never offers a password form for an account that must not gain one. The token stays
+        // stored: setting the account back to active makes this same link usable again.
+        const user = await this.findById(parsed.userId);
+        const blocked = this._blockedPasswordResetStatus(user);
+        if (blocked) {
+            return { valid: false, errorCode: blocked };
+        }
+
+        return { valid: true, errorCode: null };
+    }
+
+    /**
+     * Statuses that must not receive a password from a mailed link. Pending and inactive are
+     * deliberately absent: those accounts may still set a password and are refused a session
+     * afterwards. The token is not consumed, so the link works again once the status is active.
+     * @param {object|null} user - User document
+     * @returns {string|null} Error code, or null when the write may proceed
+     * @private
+     */
+    static _blockedPasswordResetStatus(user) {
+        if (user?.status === 'suspended') {
+            return 'ACCOUNT_SUSPENDED';
+        }
+        if (user?.status === 'terminated') {
+            return 'ACCOUNT_TERMINATED';
+        }
+        return null;
     }
 
     /**
@@ -1797,8 +1966,15 @@ class UserModel {
             return { success: false, errorCode: 'PASSWORD_RESET_INVALID_TOKEN', user: null };
         }
 
-        // W-261: write-guard, not a session policy. Status and localAuthRestriction stay in
-        // UserController._classifyPasswordReset(); this one refuses the write itself, because
+        // Suspended and terminated must not gain a password from a link that was issued earlier.
+        // Not consumed: the same link works again if the account is set back to active.
+        const blocked = this._blockedPasswordResetStatus(user);
+        if (blocked) {
+            return { success: false, errorCode: blocked, user: null };
+        }
+
+        // W-261: write-guard, not a session policy. localAuthRestriction stays in
+        // UserController.passwordResetConfirm(); this one refuses the write itself, because
         // setting a password here would mint a local credential for a directory-owned account.
         // The token is consumed so the link cannot be reused if the flag is cleared later.
         if (user.passwordManagedBy) {
@@ -1810,6 +1986,8 @@ class UserModel {
             password: newPassword,
             // W-195: they now know a real, usable local password, whether or not they had one
             hasLocalPassword: true,
+            // W-271: setting a password satisfies both an invite and a force-change.
+            mustChangePassword: false,
             emailVerified: true,
             emailVerifiedAt: new Date(),
             updatedBy: user.username

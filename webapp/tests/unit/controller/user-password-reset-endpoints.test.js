@@ -7,16 +7,18 @@
  *                   passwordResetSend() (admin, honest response) - plus the eligibility
  *                   classifier and the cross-path token invalidation
  * @file            webapp/tests/unit/controller/user-password-reset-endpoints.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           85%, Cursor 3.30, Grok 4.7
+ * @genai           85%, Cursor 3.32, Grok 4.7
  */
 
 import { describe, test, expect, beforeAll, beforeEach, jest } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import TestUtils from '../../helpers/test-utils.js';
 
 TestUtils.setupGlobalMocksWithConsolidatedConfig();
@@ -75,6 +77,12 @@ describe('UserController: W-206 password reset endpoints', () => {
         jest.spyOn(global.CommonUtils, 'getLogContext').mockReturnValue({ ip: '10.0.0.1' });
 
         AuthController.userIsAdmin.mockReturnValue(false);
+        UserModel.isInvitedAccount.mockImplementation((user) => !!(
+            user && user.mustChangePassword === true
+            && user.hasLocalPassword === false
+            && !user.passwordManagedBy
+        ));
+        UserModel.isInviteToken.mockResolvedValue(false);
     });
 
     describe('isPasswordResetAvailable()', () => {
@@ -122,6 +130,20 @@ describe('UserController: W-206 password reset endpoints', () => {
             expect(mockRes.status).toHaveBeenCalledWith(403);
             expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'LOGIN_DISABLED' }));
             expect(UserModel.findByUsername).not.toHaveBeenCalled();
+        });
+
+        test('an invited account is re-issued through the invite mail, still with the generic response', async () => {
+            const invited = { ...activeUser, mustChangePassword: true, hasLocalPassword: false };
+            UserModel.findByUsername.mockResolvedValue(invited);
+            UserModel.isInvitedAccount.mockReturnValue(true);
+            UserModel.issueAccountInvite.mockResolvedValue({ success: true, errorCode: null, inviteUrl: 'https://example.com/invite', emailSent: true });
+
+            await UserController.passwordReset(mockReq, mockRes);
+
+            expect(UserModel.issueAccountInvite).toHaveBeenCalledWith(mockReq, invited);
+            expect(UserModel.issuePasswordReset).not.toHaveBeenCalled();
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+            expect(mockRes.json.mock.calls[0][0]).not.toHaveProperty('inviteUrl');
         });
 
         test('applies the per-IP limiter and reports retryAfter in seconds, not milliseconds', async () => {
@@ -256,6 +278,18 @@ describe('UserController: W-206 password reset endpoints', () => {
             expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, valid: true }));
         });
 
+        test('returns 400 with the suspended message when the account must not gain a password', async () => {
+            mockReq.query.token = 'user-1.secret';
+            UserModel.verifyPasswordResetToken.mockResolvedValue({ valid: false, errorCode: 'ACCOUNT_SUSPENDED' });
+
+            await UserController.passwordResetVerify(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(400);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({
+                valid: false, code: 'ACCOUNT_SUSPENDED', error: 'controller.auth.accountSuspended'
+            }));
+        });
+
         test('returns 400 with the specific code for an expired token', async () => {
             mockReq.query.token = 'user-1.secret';
             UserModel.verifyPasswordResetToken.mockResolvedValue({ valid: false, errorCode: 'PASSWORD_RESET_EXPIRED' });
@@ -276,6 +310,23 @@ describe('UserController: W-206 password reset endpoints', () => {
             AuthController.beginAuthenticatedSession.mockResolvedValue({
                 nextStep: null, page: null, data: null, warnings: [], redirect: null
             });
+        });
+
+        test('an invite link requires terms before the token is consumed', async () => {
+            UserModel.isInviteToken.mockResolvedValue(true);
+
+            await UserController.passwordResetConfirm(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(400);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'TERMS_NOT_ACCEPTED' }));
+            expect(UserModel.resetPasswordByToken).not.toHaveBeenCalled();
+
+            mockReq.body.acceptTerms = true;
+            mockRes.status.mockClear();
+            await UserController.passwordResetConfirm(mockReq, mockRes);
+
+            expect(UserModel.resetPasswordByToken).toHaveBeenCalled();
+            expect(AuthController.beginAuthenticatedSession).toHaveBeenCalled();
         });
 
         test('requires a new password', async () => {
@@ -388,6 +439,18 @@ describe('UserController: W-206 password reset endpoints', () => {
             }));
         });
 
+        test('a suspended account is refused before a session, with no success payload', async () => {
+            UserModel.resetPasswordByToken.mockResolvedValue({
+                success: false, errorCode: 'ACCOUNT_SUSPENDED', user: null
+            });
+
+            await UserController.passwordResetConfirm(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'ACCOUNT_SUSPENDED' }));
+            expect(AuthController.beginAuthenticatedSession).not.toHaveBeenCalled();
+        });
+
         test('a localAuthRestriction that changed while the link was in flight blocks the session but keeps the new password', async () => {
             global.appConfig.controller.auth.localAuthRestriction = 'disabled';
 
@@ -457,6 +520,37 @@ describe('UserController: W-206 password reset endpoints', () => {
                 code: 'PASSWORD_RESET_NOT_ELIGIBLE', reason: expectedReason
             }));
             expect(UserModel.issuePasswordReset).not.toHaveBeenCalled();
+        });
+
+        test('an invited account gets a fresh invite link, including when mail is down', async () => {
+            const invited = { ...activeUser, mustChangePassword: true, hasLocalPassword: false };
+            UserModel.findByUsername.mockResolvedValue(invited);
+            UserModel.isInvitedAccount.mockReturnValue(true);
+            UserModel.issueAccountInvite.mockResolvedValue({
+                success: true, inviteUrl: 'https://example.com/invite', emailSent: false
+            });
+            global.EmailController.isConfigured.mockReturnValue(false);
+
+            await UserController.passwordResetSend(mockReq, mockRes);
+
+            expect(UserModel.issueAccountInvite).toHaveBeenCalledWith(mockReq, invited, {
+                enforceSendLimit: false, awaitSend: true
+            });
+            expect(UserModel.issuePasswordReset).not.toHaveBeenCalled();
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({
+                success: true, inviteUrl: 'https://example.com/invite', emailSent: false
+            }));
+        });
+
+        test('a suspended invited account is still refused', async () => {
+            UserModel.findByUsername.mockResolvedValue({ ...activeUser, status: 'suspended', hasLocalPassword: false, mustChangePassword: true });
+            UserModel.isInvitedAccount.mockReturnValue(true);
+
+            await UserController.passwordResetSend(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(409);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ reason: 'accountSuspended' }));
+            expect(UserModel.issueAccountInvite).not.toHaveBeenCalled();
         });
 
         test('refuses when the feature is unavailable', async () => {
@@ -567,6 +661,139 @@ describe('UserController: W-206 password reset endpoints', () => {
             await UserController.update(mockReq, mockRes);
 
             expect(UserModel.invalidatePasswordReset).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('W-271: invite create, classifier, and force-change', () => {
+        test('POST /api/1/user is registered admin-only, ahead of the :id routes', () => {
+            const routesFile = join(process.cwd(), 'webapp/routes.js');
+            const source = readFileSync(routesFile, 'utf8');
+            const createAt = source.indexOf("router.post('/api/1/user', AuthController.requireAdminRole(), UserController.create)");
+            const idAt = source.indexOf("router.put('/api/1/user/:id'");
+            expect(createAt).toBeGreaterThan(-1);
+            expect(idAt).toBeGreaterThan(createAt);
+        });
+
+        test('create() stores an active invite and returns the copyable link', async () => {
+            mockReq.session.user = { id: 'admin-1', username: 'adminuser', roles: ['admin'] };
+            mockReq.body = { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' };
+            UserModel.generateRandomPassword.mockReturnValue('unused-random-secret');
+            UserModel.create.mockImplementation(async (data) => ({ ...data, _id: 'new-id' }));
+            UserModel.issueAccountInvite.mockResolvedValue({
+                success: true, inviteUrl: 'https://example.com/invite', emailSent: true
+            });
+
+            await UserController.create(mockReq, mockRes);
+
+            expect(UserModel.create).toHaveBeenCalledWith(expect.objectContaining({
+                username: 'ada',
+                email: 'ada@example.com',
+                password: 'unused-random-secret',
+                status: 'active',
+                hasLocalPassword: false,
+                mustChangePassword: true,
+                emailVerified: false,
+                roles: ['user']
+            }));
+            expect(UserModel.issueAccountInvite).toHaveBeenCalledWith(
+                mockReq,
+                expect.objectContaining({ username: 'ada' }),
+                { enforceSendLimit: false, awaitSend: true }
+            );
+            expect(mockRes.status).toHaveBeenCalledWith(201);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({
+                success: true,
+                data: expect.objectContaining({
+                    inviteUrl: 'https://example.com/invite',
+                    emailSent: true
+                })
+            }));
+            expect(JSON.stringify(mockRes.json.mock.calls[0][0])).not.toContain('unused-random-secret');
+        });
+
+        test('create() rejects missing fields and a role the site does not have', async () => {
+            mockReq.body = { firstName: 'Ada', email: 'ada@example.com' };
+            await UserController.create(mockReq, mockRes);
+            expect(mockRes.status).toHaveBeenCalledWith(400);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'MISSING_FIELDS' }));
+
+            mockRes.status.mockClear();
+            mockRes.json.mockClear();
+            mockReq.body = {
+                firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', username: 'ada', roles: ['owner']
+            };
+            await UserController.create(mockReq, mockRes);
+            expect(mockRes.status).toHaveBeenCalledWith(400);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_ROLE' }));
+            expect(UserModel.create).not.toHaveBeenCalled();
+        });
+
+        test('an active invite is issued; a suspended invite is not', () => {
+            UserModel.isInvitedAccount.mockReturnValue(true);
+            expect(UserController._classifyPasswordReset({
+                status: 'active', mustChangePassword: true, hasLocalPassword: false
+            })).toEqual({ verdict: 'issue', reason: 'accountInvite' });
+            expect(UserController._classifyPasswordReset({
+                status: 'terminated', mustChangePassword: true, hasLocalPassword: false
+            })).toEqual({ verdict: 'silent', reason: 'accountTerminated' });
+        });
+
+        test('an admin can require a password change; the user cannot set that flag on themselves', async () => {
+            const localUser = { ...activeUser, hasLocalPassword: true };
+            mockReq.params = { id: 'user-1' };
+            mockReq.session.user = { id: 'admin-1', username: 'adminuser', roles: ['admin'] };
+            mockReq.body = { mustChangePassword: true };
+            AuthController.isAuthorized.mockReturnValue(true);
+            UserModel.findById.mockResolvedValue(localUser);
+            UserModel.getSchemaExtensionsMetadata.mockReturnValue({});
+            UserModel.updateById.mockResolvedValue({ ...localUser, mustChangePassword: true });
+
+            await UserController.update(mockReq, mockRes);
+
+            expect(UserModel.updateById).toHaveBeenCalledWith('user-1', expect.objectContaining({
+                mustChangePassword: true
+            }));
+
+            UserModel.updateById.mockClear();
+            mockReq.session.user = { id: 'user-1', username: 'pruser', roles: ['user'] };
+            AuthController.isAuthorized.mockReturnValue(false);
+            await UserController.update(mockReq, mockRes);
+
+            const saved = UserModel.updateById.mock.calls.at(-1)[1];
+            expect(saved.mustChangePassword).toBeUndefined();
+        });
+
+        test('clearing the flag on an invite is refused unless the same request sets a password', async () => {
+            const invited = { ...activeUser, hasLocalPassword: false, mustChangePassword: true };
+            mockReq.params = { id: 'user-1' };
+            mockReq.session.user = { id: 'admin-1', username: 'adminuser', roles: ['admin'] };
+            mockReq.body = { mustChangePassword: false };
+            AuthController.isAuthorized.mockReturnValue(true);
+            UserModel.findById.mockResolvedValue(invited);
+            UserModel.getSchemaExtensionsMetadata.mockReturnValue({});
+
+            await UserController.update(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(409);
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({
+                code: 'PASSWORD_CHANGE_NOT_APPLICABLE'
+            }));
+            expect(UserModel.updateById).not.toHaveBeenCalled();
+
+            mockRes.status.mockClear();
+            mockRes.json.mockClear();
+            mockReq.body = { password: 'a-chosen-password', mustChangePassword: false };
+            UserModel.updateById.mockResolvedValue({
+                ...invited, hasLocalPassword: true, mustChangePassword: false
+            });
+
+            await UserController.update(mockReq, mockRes);
+
+            expect(UserModel.updateById).toHaveBeenCalledWith('user-1', expect.objectContaining({
+                password: 'a-chosen-password',
+                hasLocalPassword: true,
+                mustChangePassword: false
+            }));
         });
     });
 });

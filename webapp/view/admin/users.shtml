@@ -4,13 +4,13 @@
  * @tagline         Admin user management interface
  * @description     User management dashboard for site administrators
  * @file            webapp/view/admin/users.shtml
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.14, Claude Sonnet 5
+ * @genai           60%, Cursor 3.32, Grok 4.7
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -112,6 +112,26 @@
             cursor: help;
         }
 
+        .local-page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .local-add-user-panel {
+            margin-bottom: 20px;
+        }
+
+        .local-add-user-panel .jp-form-group {
+            margin-bottom: 12px;
+        }
+
+        .local-invite-url {
+            width: 100%;
+            margin: 8px 0 12px;
+        }
+
         /* Results info display */
         .local-results-info {
             display: flex;
@@ -163,8 +183,50 @@
     <div class="jp-main">
         <div class="jp-container-1200 local-admin-users">
           {{#if user.isAdmin}}
-            <div class="jp-page-header">
+            <div class="jp-page-header local-page-header">
                 <h1>{{components.jpIcons.usersSvg size="26"}} {{i18n.view.admin.users.title}}</h1>
+                <button type="button" class="jp-btn jp-btn-primary" id="addUserBtn">{{i18n.view.admin.users.addUser}}</button>
+            </div>
+
+            <div id="addUserPanel" class="jp-card local-add-user-panel jp-hidden">
+                <h2>{{i18n.view.admin.users.addUserTitle}}</h2>
+                <p>{{i18n.view.admin.users.addUserIntro}}</p>
+                <form id="addUserForm" class="jp-form">
+                    <div class="jp-form-group">
+                        <label for="addFirstName" class="jp-form-label">{{i18n.view.admin.users.addFirstName}}</label>
+                        <input type="text" id="addFirstName" class="jp-form-input" required>
+                    </div>
+                    <div class="jp-form-group">
+                        <label for="addLastName" class="jp-form-label">{{i18n.view.admin.users.addLastName}}</label>
+                        <input type="text" id="addLastName" class="jp-form-input" required>
+                    </div>
+                    <div class="jp-form-group">
+                        <label for="addEmail" class="jp-form-label">{{i18n.view.admin.users.addEmail}}</label>
+                        <input type="email" id="addEmail" class="jp-form-input" required>
+                    </div>
+                    <div class="jp-form-group">
+                        <label for="addUsername" class="jp-form-label">{{i18n.view.admin.users.addUsername}}</label>
+                        <input type="text" id="addUsername" class="jp-form-input" autocomplete="off" required>
+                    </div>
+                    <div class="jp-form-group">
+                        <label for="addRole" class="jp-form-label">{{i18n.view.admin.users.addRole}}</label>
+                        <select id="addRole" class="jp-form-select"></select>
+                    </div>
+                    <div id="addUserError" class="jp-error-box jp-hidden"></div>
+                    <div class="jp-btn-group">
+                        <button type="submit" class="jp-btn jp-btn-primary" id="addUserSubmit">{{i18n.view.admin.users.addUserSubmit}}</button>
+                        <button type="button" class="jp-btn jp-btn-secondary" id="addUserCancel">{{i18n.view.admin.users.addUserCancel}}</button>
+                    </div>
+                </form>
+                <div id="addUserSuccess" class="jp-hidden">
+                    <p id="addUserSuccessMessage"></p>
+                    <p>{{i18n.view.admin.users.addUserAfter}}</p>
+                    <input type="text" id="addUserInviteUrl" class="jp-form-input local-invite-url" readonly onclick="this.select()">
+                    <div class="jp-btn-group">
+                        <button type="button" class="jp-btn jp-btn-primary" id="copyInviteLinkBtn">{{i18n.view.admin.users.copyInviteLink}}</button>
+                        <a class="jp-btn jp-btn-secondary" id="addUserProfileLink" href="#">{{i18n.view.admin.users.openProfile}}</a>
+                    </div>
+                </div>
             </div>
 
             <!-- Admin user management content -->
@@ -272,6 +334,7 @@
         let showLockedFilter = false;
         // Third click on a column returns to the default (newest accounts first), with no arrow.
         let currentSort = { field: 'createdAt', order: 'desc' };
+        let usernameTouched = false;
 
         // W-205: hide the verified/unverified badge entirely when the site has turned
         // verification off - a permanently-unfixable warning icon on every row would be pure
@@ -281,6 +344,12 @@
 
         // Enhanced user management using jPulse utilities
         jPulse.dom.ready(() => {
+            document.getElementById('addUserBtn').addEventListener('click', openAddUser);
+            document.getElementById('addUserCancel').addEventListener('click', closeAddUser);
+            document.getElementById('addUserForm').addEventListener('submit', submitAddUser);
+            document.getElementById('addEmail').addEventListener('input', suggestUsername);
+            document.getElementById('addUsername').addEventListener('input', () => { usernameTouched = true; });
+            document.getElementById('copyInviteLinkBtn').addEventListener('click', copyInviteLink);
             // Initialize admin functionality directly (route-level auth handles access)
             loadRoles();
             loadStatuses();
@@ -421,6 +490,97 @@
             noResults.classList.add('jp-hidden');
         }
 
+        function openAddUser() {
+            usernameTouched = false;
+            document.getElementById('addUserForm').reset();
+            document.getElementById('addUserForm').classList.remove('jp-hidden');
+            document.getElementById('addUserSuccess').classList.add('jp-hidden');
+            document.getElementById('addUserError').classList.add('jp-hidden');
+            document.getElementById('addUserPanel').classList.remove('jp-hidden');
+            loadAddUserRoles();
+            document.getElementById('addFirstName').focus();
+        }
+
+        function closeAddUser() {
+            document.getElementById('addUserPanel').classList.add('jp-hidden');
+        }
+
+        function suggestUsername() {
+            if (usernameTouched) return;
+            const email = document.getElementById('addEmail').value.trim().toLowerCase();
+            const local = (email.split('@')[0] || '').replace(/[^a-z0-9_.-]/g, '');
+            document.getElementById('addUsername').value = local;
+        }
+
+        async function loadAddUserRoles() {
+            const select = document.getElementById('addRole');
+            select.innerHTML = '';
+            try {
+                const result = await jPulse.api.get('/api/1/user/enums?fields=roles');
+                const roles = (result && result.data && result.data.roles) || ['user'];
+                roles.forEach(role => {
+                    const option = document.createElement('option');
+                    option.value = role;
+                    option.textContent = role;
+                    if (role === 'user') option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                const option = document.createElement('option');
+                option.value = 'user';
+                option.textContent = 'user';
+                select.appendChild(option);
+            }
+        }
+
+        async function submitAddUser(event) {
+            event.preventDefault();
+            const errorBox = document.getElementById('addUserError');
+            errorBox.classList.add('jp-hidden');
+            const payload = {
+                firstName: document.getElementById('addFirstName').value.trim(),
+                lastName: document.getElementById('addLastName').value.trim(),
+                email: document.getElementById('addEmail').value.trim(),
+                username: document.getElementById('addUsername').value.trim(),
+                roles: [document.getElementById('addRole').value || 'user']
+            };
+            const btn = document.getElementById('addUserSubmit');
+            jPulse.form.setLoadingState(btn, true, `{{i18n.view.admin.users.addUserSaving}}`);
+            try {
+                const result = await jPulse.api.post('/api/1/user', payload);
+                if (!result.success) {
+                    errorBox.textContent = result.error || `{{i18n.view.admin.users.addUserFailed}}`;
+                    errorBox.classList.remove('jp-hidden');
+                    return;
+                }
+                document.getElementById('addUserForm').classList.add('jp-hidden');
+                document.getElementById('addUserSuccessMessage').textContent = result.message || '';
+                const inviteLink = document.getElementById('addUserInviteUrl');
+                inviteLink.value = result.data?.inviteUrl || '';
+                const profile = document.getElementById('addUserProfileLink');
+                profile.href = '/admin/user-profile.shtml?username=' + encodeURIComponent(result.data?.user?.username || '');
+                document.getElementById('addUserSuccess').classList.remove('jp-hidden');
+                loadUsers();
+                loadUserStats();
+            } catch (error) {
+                errorBox.textContent = `{{i18n.view.admin.users.networkError}}`;
+                errorBox.classList.remove('jp-hidden');
+            } finally {
+                jPulse.form.setLoadingState(btn, false);
+            }
+        }
+
+        async function copyInviteLink() {
+            const url = document.getElementById('addUserInviteUrl').value;
+            if (!url) return;
+            try {
+                await navigator.clipboard.writeText(url);
+                jPulse.UI.toast.success(`{{i18n.view.admin.users.inviteCopied}}`);
+            } catch (error) {
+                jPulse.UI.toast.error(`{{i18n.view.admin.users.inviteCopyFailed}}`);
+            }
+        }
+
         function createUserRow(user) {
             const tr = document.createElement('tr');
 
@@ -472,6 +632,9 @@
                 const lockedTitle = `{{i18n.view.admin.users.lockedUntilTooltip}}`
                     .replace('%DATE%', jPulse.date.formatLocalDateAndTime(lockedUntil));
                 statusHtml += ` <span class="local-lock-badge jp-tooltip" data-tooltip="${jPulse.string.escapeHtml(lockedTitle)}" data-tooltip-position="top">{{i18n.view.admin.users.lockedBadge}}</span>`;
+            }
+            if (user.mustChangePassword === true && user.hasLocalPassword === false) {
+                statusHtml += ` <span class="local-lock-badge" title="{{i18n.view.admin.users.invitedTooltip}}">{{i18n.view.admin.users.invitedBadge}}</span>`;
             }
             statusCell.innerHTML = statusHtml;
             const lockBadge = statusCell.querySelector('.local-lock-badge');

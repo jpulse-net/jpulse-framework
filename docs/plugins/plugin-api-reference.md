@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Plugins API Reference v2.0.17
+# jPulse Docs / Plugins / Plugins API Reference v2.0.18
 
 Complete API reference for jPulse plugin developers.
 

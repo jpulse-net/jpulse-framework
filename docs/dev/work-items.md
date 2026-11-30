@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.17
+# jPulse Docs / Dev / Work Items v2.0.18
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -11674,16 +11674,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - 20 panels is the capacity of one band (index 0–19). A 21st panel shares the last slot, `base + 49` still below the next band
   - release highlights and the changelog are written at release prep
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-202, v2.0.17, 2026-11-26: auth: add locked status
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - depends on: W-201 (centralized, per-status account-status check in `auth.js`'s `login()` - this
   work item adds a 5th branch to that same block rather than introducing a second check location)
@@ -11808,6 +11800,227 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 - benefits: gives legitimate users a clear, actionable, non-accusatory explanation when an
   automated security measure (not an admin decision) blocks their login, and gives the framework
   real brute-force protection on `/api/1/auth/login`, which has none today
+- notes:
+  - W-202, v2.0.17, 2026-11-26 released: commit `6d91a23b` on `main`, tag `v1.11.3`, pushed to origin
+
+
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-271, v2.0.18, 2026-11-29: auth: admin-invite onboarding and force password change at next login
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - let a site admin create a user account from the admin UI WITHOUT ever choosing or seeing a
+    password - the framework stores a random, never-shared hash and emails the new person a
+    single-use link to SET their own first password ("invite" onboarding)
+  - let a site admin force an EXISTING local-password user to change their password at their next
+    sign-in (compromise response / rotation), gated in the login flow before any session exists
+  - both goals share one new user field and reuse existing W-206 (password reset) and W-109/W-205
+    (multi-step login) machinery - minimal new security surface
+  - "don't make me think": the admin hands over a link (never a password); the new person clicks
+    it and picks a password; an expired/lost invite is never a dead end (always re-mintable)
+- prerequisits:
+  - W-109, v1.3.10, 2025-12-08: auth: multi-step login flow (`AuthController._getRequiredSteps()`,
+    per-step `page` field, `pendingAuth`) - the force-change step plugs in here
+  - W-195, v1.7.1, 2026-07-26: `hasLocalPassword` primitive + `changePassword()` current-password
+    skip when `false` - an invited account is `hasLocalPassword: false` until it sets a password
+  - W-205, v1.7.9, 2026-08-07: `EmailController.sendEmailFromTranslation()`, the core-step pattern
+    (email-verify added in `_getRequiredSteps()`, validated inline in `login()`), `emailVerified`
+  - W-206, v1.7.10, 2026-08-09: password-reset token (`issuePasswordReset()` / `resetPasswordByToken()`,
+    Redis path `controller:user:passwordResetLink`), the `/auth/reset-password.shtml` page and its
+    `setPassword` state, `_classifyPasswordReset()`, `AuthController.beginAuthenticatedSession()`,
+    admin "Send reset link" (`passwordResetSend()`) - ALL reused, not reinvented
+  - W-202, v2.0.17, 2026-11-26: the "Locked" badge pattern (mirrored for the new "Invited" badge)
+    and lockout-clear on a successful password set
+- rationale:
+  - today there is NO admin create-user path: `/admin/users.shtml` only searches/opens profiles,
+    and a profile can set a password (admin types it, therefore knows it) or mail a reset link.
+    Onboarding a teammate means either telling them a password over some channel or asking them to
+    self-signup. The first is a secret the admin shouldn't hold; the second doesn't fit a gated
+    site (`disableSignup: true`)
+  - the invite flow is almost entirely W-206 already: a single-use, bcrypt-hashed, page-based
+    (not API) token, confirmed on the `setPassword` state, handed to `beginAuthenticatedSession()`
+    so MFA / account-status / plugin steps still gate. The only genuinely new parts are the admin
+    Add-User form, the admin-create endpoint, one schema field, a longer-lived invite token, and
+    the invite email copy
+  - force-change-at-next-login is the one piece that needs a NEW login step, because that user DOES
+    know their current password and must be stopped mid-login
+- design decisions (locked in with the user):
+  - ONE field, `mustChangePassword` (boolean, default `false`, absent reads as `false`), meaning
+    "this person must establish their own password before their next session completes". Its
+    behavior is read together with `hasLocalPassword`:
+    - `mustChangePassword: true` + `hasLocalPassword: false` => INVITED: cannot pass the login
+      credential step (no password), so the emailed link is the only way in; no login-flow step
+      fires for them. This flag+state pair is also what distinguishes an invited LOCAL user from an
+      OAuth/LDAP JIT user (both are `hasLocalPassword: false`, but the JIT user is NOT invited)
+    - `mustChangePassword: true` + `hasLocalPassword: true` => FORCE-CHANGE: passes credentials,
+      then a `change-password` login step runs FIRST (ahead of email-verify/MFA), asks only for a
+      new password (current already proven at the credential step), rejects reuse of the current
+      password, then clears the flag and continues
+    - the field is server-owned: admin-settable (it's an admin field on `update()`), ignored from a
+      self/non-admin profile save, and cleared automatically on ANY successful local password write
+      (`resetPasswordByToken()`, `changePassword()`, admin Set Password)
+  - admin "Add user" form and the public signup form stay SEPARATE (different audience, fields,
+    auth, outcome); both funnel into `UserModel.create()` + the same `onUserBeforeSave`/
+    `onUserAfterSave` hooks. Terms acceptance moves to the invite set-password page (the invited
+    person's own act), not faked by the admin
+  - the invite set-password experience REUSES `/auth/reset-password.shtml` and the W-206 token path
+    (same Redis key, same `resetPasswordByToken()`/verify/confirm endpoints). An "invite" variant
+    only swaps the intro copy (welcome vs. reset) and adds a terms-acceptance checkbox; using the
+    link also stamps `emailVerified: true`/`emailVerifiedAt` (the click proves inbox ownership), so
+    no second email-verify prompt
+  - invited accounts are created `status: 'active'` (NOT `pending`): `pending` already carries the
+    "pending approval" login messaging and `beginAuthenticatedSession()` only completes a session
+    for `active`. "Not yet activated" is shown as an "Invited" badge in the Users list, derived from
+    `mustChangePassword && hasLocalPassword === false` (mirrors the W-202 "Locked" badge) - the
+    status enum stays honest
+  - expired/lost invite is re-mintable, never a dead end: the 7-day token is disposable, the invite
+    STATE lives durably on the user record. Two ways to mint a fresh link: (a) admin "Resend invite"
+    (the W-206 "Send reset link" button, relabeled for an invited account), and (b) SELF-SERVICE via
+    the public forgot-password request. For (b), `_classifyPasswordReset()` is special-cased so an
+    invited account (`mustChangePassword && hasLocalPassword === false && !passwordManagedBy`) returns
+    verdict `issue` instead of `ssoNotice`/`noLocalPassword` - BUT strictly behind the existing
+    status check, so suspended/terminated still refuse. The enumeration-safe generic response is
+    unchanged
+  - REVOKE needs no new action: delete the account (a mistake - frees email/username) or change
+    status to `suspended`/`inactive`/`terminated` (freeze). A status change automatically blocks BOTH
+    login AND self-service re-issue, because `_classifyPasswordReset()` refuses non-active accounts
+    (the re-issue special-case above sits behind that check)
+  - the whole invite path depends on email delivery, so Add User ALWAYS works: auto-email the invite
+    when SMTP is configured, and ALWAYS also show a single-use "Copy invite link" in the dialog
+    (backup / offline handoff). A link is not a password - the admin still never sees one
+  - invite link TTL is 7 days, configurable via `controller.user.inviteExpiryDays` (read live)
+- features:
+  - admin "Add user" button + dialog on `/admin/users.shtml`: first name, last name, email, username
+    (auto-filled from the email local-part, editable), role (from the site's effective roles, default
+    `user`). No password field, no terms field
+  - `POST /api/1/user` (admin-only) creates an `active` account with a random unseen hash,
+    `hasLocalPassword: false`, `mustChangePassword: true`, `emailVerified: false`; auto-emails the
+    invite and returns the one-time `inviteUrl`. The success panel shows that address in a text
+    box (not a link), **Copy invite link**, and **Open profile**. Opening the address in the same
+    browser signs that person in and replaces the admin session. If mail fails, the token is kept
+    and `inviteUrl` is still returned
+  - invited person opens the link => `/auth/reset-password.shtml` invite variant (welcome copy +
+    terms checkbox, required before the token is consumed) => sets a password =>
+    `hasLocalPassword: true`, `mustChangePassword` cleared, `emailVerified: true`, then
+    `beginAuthenticatedSession()` (MFA/status/plugin steps still gate). Sign-in before that fails
+    with the ordinary bad-credentials message
+  - resend / re-issue: admin "Resend invite" on the profile Security panel (the new address is a
+    text box on that page); self-service via "Forgot password?" for an invited account. Either
+    one replaces the previous link
+  - cancel an invite by setting status to `suspended` or `terminated`. Verify and confirm refuse
+    before any password is written (`ACCOUNT_SUSPENDED` / `ACCOUNT_TERMINATED`); the page titles
+    that status and hides "Request a New Link". The token stays, so `active` again makes the same
+    link work until it expires. `inactive` does not cancel an invite. There is no delete-user action
+  - force change at next login: Security-panel checkbox "Require a new password at next sign-in"
+    (default off, hidden for an invited account and for a directory-managed password) sets
+    `mustChangePassword` on a user who has a local password; next login inserts a
+    `change-password` step (new-password + confirm only; rejects reusing the current password) before
+    any session, including before MFA
+  - "Invited" badge in the Users list for not-yet-activated invites
+- deliverables:
+  - `webapp/model/user.js`:
+    - `baseSchema`: add `mustChangePassword: { type: 'boolean', default: false }` with a comment
+      documenting the server-owned semantics and the pairing with `hasLocalPassword`
+    - `applyDefaults()`: stamp `mustChangePassword: false` for new documents (parity with
+      `emailVerified`); absent-reads-as-false means no backfill needed
+    - new `static generateRandomPassword(length = 16)`: crypto-random, excludes ambiguous glyphs
+      (`0/O`, `1/l/I`), satisfies `validatePassword()` policy; used only for the never-shared
+      invite hash
+    - new `issueAccountInvite(req, user, { awaitSend } = {})`: mirrors `issuePasswordReset()` but
+      TTL = `inviteExpiryDays * 86400`, email key `model.user.accountInvite`, `invite=1` on the URL,
+      and the SAME Redis token path so verify/confirm are shared. The token is kept when mail
+      fails. Admin/resend send bypasses the per-account send budget (as admin reset send does)
+    - `isInvitedAccount()`: `mustChangePassword && hasLocalPassword === false && !passwordManagedBy`
+    - `resetPasswordByToken()`: on success, set `mustChangePassword: false` (and `hasLocalPassword:
+      true`, `emailVerified: true`). `suspended` and `terminated` are refused before the write;
+      the token is not consumed
+    - `verifyPasswordResetToken()`: the same status refusal, so the page never shows the password
+      form for those accounts
+    - `inviteExpiryDays` reader (config, default 7) for the TTL
+  - `webapp/controller/user.js`:
+    - new `static async create(req, res)` (admin-only): validate first/last/email, derive/validate
+      username, validate role ∈ effective roles (default `user`); generate random password; build
+      `userData` with `status: 'active'`, `hasLocalPassword: false`, `mustChangePassword: true`;
+      `UserModel.create()` (hooks `isCreate: true`, `isSignup: false`); `issueAccountInvite(..., { awaitSend: true })`;
+      return 201 `{ data: { user, inviteUrl, emailSent } }`; full logRequest/logInfo/logError
+    - `_classifyPasswordReset()`: add the invited-account => `issue` branch BELOW the
+      suspended/terminated checks and the `passwordManagedBy` check, ABOVE the generic
+      `hasLocalPassword === false` => `ssoNotice` branch
+    - `passwordReset()` (public) and `passwordResetSend()` (admin): route an invited account through
+      `issueAccountInvite()` (invite copy) instead of `issuePasswordReset()` (reset copy)
+    - `update()`: add `mustChangePassword` to `adminFields` (admin-only, ignored from self/non-admin);
+      ensure an explicit `mustChangePassword` in the payload wins even when a password is set in the
+      same admin request (break-glass "set + force change"); guard it to users with a local password
+  - `webapp/controller/auth.js`:
+    - `_getRequiredSteps()`: push a core `change-password` step
+      (`priority: 30`, ahead of email-verify and MFA, `page: '/auth/change-password.shtml'`) when
+      `user.mustChangePassword === true && user.hasLocalPassword !== false && !passwordManagedBy`
+    - `login()`: inline core-step handling for `step === 'change-password'` (mirrors the
+      `email-verify` branch): require `newPassword`, enforce policy, reject if it equals the current
+      password, write the new hash + clear `mustChangePassword` (+ `hasLocalPassword: true`), mark the
+      step complete, continue the flow
+  - `webapp/routes.js`:
+    - `router.post('/api/1/user', AuthController.requireAdminRole(), UserController.create)` placed
+      with the other user POST routes (before the parameterized `:id` routes)
+  - `webapp/view/admin/users.shtml`:
+    - "Add user" button + dialog; POST to `/api/1/user`; success panel with the invite address in
+      a readonly text box, Copy invite link, and Open profile; "Invited" badge in `createUserRow()`
+      from the two flags
+  - `webapp/view/admin/user-profile.shtml` (Security panel):
+    - "Require a new password at next sign-in" checkbox (default off) -> `mustChangePassword` via PUT
+    - invited-account state: the one-hour reset note is hidden; "Send reset link" is "Resend invite";
+      the returned address is a text box with Copy invite link
+    - plugin schema cards call `renderCardActions`, so actions such as Reset MFA render
+    - date and datetime field values use `jPulse.date.formatLocalDate` / `formatLocalDateAndTime`
+  - `webapp/view/auth/reset-password.shtml`:
+    - invite variant (detected via `invite=1` on the URL and/or the verify probe): welcome heading +
+      subtitle, required terms-acceptance checkbox gating submit (parity with signup's current
+      non-persisted terms gate)
+    - `ACCOUNT_SUSPENDED` / `ACCOUNT_TERMINATED` set the heading to that status and hide
+      "Request a New Link". A dead or used token still says the link expired
+  - `webapp/view/auth/change-password.shtml` (NEW, untracked in `tt-git-diff.txt` — include it):
+    forced-change login-step page modeled on `email-verify.shtml`; posts `step: 'change-password'`
+    to `/api/1/auth/login`; new-password + confirm; follows `nextStep`/redirect on success
+  - `webapp/app.conf`: `controller.user.inviteExpiryDays: 7` with an explanatory comment, beside
+    `emailVerification`/`disablePasswordReset`. Also `middleware.session.cookie.maxAge` is
+    28800000 (8 hours from sign-in; activity does not extend it), bundled in this working tree
+  - date display, bundled in this working tree, off `toLocaleDateString` / `toLocaleTimeString`:
+    `webapp/view/admin/logs.shtml`, `webapp/view/admin/websocket-test.shtml`,
+    `webapp/view/jpulse-examples/api.shtml`, `site/webapp/view/hello-app-cluster/notifications.shtml`
+  - `webapp/translations/en.conf`, `webapp/translations/de.conf`:
+    - `model.user.accountInvite` (unix-mail-style: `Subject:` + body; tokens `firstName`, `siteName`,
+      `inviteUrl`, `expiryDays`)
+    - `view.auth.resetPassword.*` invite-variant strings (invite title/subtitle, terms label)
+    - `view.auth.changePassword.*` (forced-change page)
+    - `view.admin.users.addUser*` (button, dialog fields, role, success, copyInviteLink, invitedBadge)
+    - `view.admin.userProfile.requirePasswordChange` / `resendInvite` / `invitePendingNote`
+    - `controller.user.create.*` (success / validation / invalidRole / emailExists / missingFields)
+  - tests (`webapp/tests/unit/**`):
+    - model: `generateRandomPassword()` (policy + no ambiguous glyphs), `issueAccountInvite()` (TTL,
+      email key, token path), `resetPasswordByToken()` clears `mustChangePassword` + stamps
+      `emailVerified` for an invite, schema default
+    - controller: `create()` happy-path + validation + invalid-role + admin-only; invited account
+      `_classifyPasswordReset()` => `issue` (and still refused when suspended/terminated); invite
+      branch of `passwordResetSend()`/`passwordReset()`; confirm sets a session + `emailVerified`;
+      verify and confirm of a `suspended` or `terminated` account return that status and do not
+      write a password or consume the token
+    - auth: `_getRequiredSteps()` adds `change-password` only for `mustChangePassword && hasLocalPassword !== false && !passwordManagedBy`;
+      an invited user (`hasLocalPassword: false`) gets NO login step; `login()` `change-password`
+      validates, rejects reuse, clears the flag, continues
+- notes:
+  - DEFERRED back to "### Pending" (not in this item): the admin "get notified by email on signup"
+    feature (`data.email.notifyOnSignup` + a signup-notice translation to `data.email.adminEmail`)
+  - OUT OF SCOPE: auto-expiry/cleanup of never-accepted invites; persisting terms acceptance (matches
+    signup's current behavior); delivery channels other than email; a Users-list "Invited" filter
+    (badge only for now)
+  - the invite and reset flows deliberately share one hardened token path; keep it that way - any
+    new behavior belongs behind the `invite` variant flag, not a second token type
 
 
 
@@ -11818,8 +12031,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 ### Pending
 
 - site: add test infrastructure by default to site/webapp/tests/ (unit, integration, manual), copy once
-- user registration: admin option to get notified by email
-- admin can register user: random password, "must change password" flag
+- user registration: admin option to get notified by email on signup
 
 ai pending:
 - voice input for user prompt
@@ -11843,7 +12055,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-202, v2.0.17, 2026-11-26
+- assume W-271, v2.0.18, 2026-11-29
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -11863,12 +12075,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.17 2026-11-26
+node bin/bump-version.js 2.0.18 2026-11-29
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.17; git push origin main --tags
+git tag v2.0.18; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

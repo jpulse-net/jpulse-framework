@@ -3,13 +3,13 @@
  * @tagline         User Controller for jPulse Framework WebApp
  * @description     This is the user controller for the jPulse Framework WebApp
  * @file            webapp/controller/user.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 import UserModel from '../model/user.js';
@@ -233,7 +233,9 @@ class UserController {
             const updateData = {
                 password: newPassword,
                 updatedBy: req.session.user.username,
-                hasLocalPassword: true
+                hasLocalPassword: true,
+                // W-271: a password the user just chose satisfies a force-change or an invite.
+                mustChangePassword: false
             };
 
             await UserModel.updateById(req.session.user.id, updateData);
@@ -469,8 +471,12 @@ class UserController {
      * anything. Worse than having no link at all.
      * @returns {boolean} True if the endpoints work and the login page should show the link
      */
+    static isPasswordResetEnabled() {
+        return !global.appConfig?.controller?.user?.disablePasswordReset;
+    }
+
     static isPasswordResetAvailable() {
-        if (global.appConfig?.controller?.user?.disablePasswordReset) {
+        if (!UserController.isPasswordResetEnabled()) {
             return false;
         }
         return !!global.EmailController?.isConfigured();
@@ -508,6 +514,13 @@ class UserController {
         // Suspended/terminated above still win: those accounts get no mail at all.
         if (user.passwordManagedBy) {
             return { verdict: 'ssoNotice', reason: 'passwordManagedExternally' };
+        }
+
+        // W-271: an invited local account has no password yet, but the invite link IS the way
+        // in. Behind the status and directory checks above, so a suspended invite still refuses
+        // and a fresh link can be minted the moment the account is active again.
+        if (UserModel.isInvitedAccount(user)) {
+            return { verdict: 'issue', reason: 'accountInvite' };
         }
 
         // W-195: JIT-provisioned by an external-auth plugin, with a synthetic passwordHash they
@@ -628,7 +641,9 @@ class UserController {
                 return sendGenericResponse();
             }
 
-            const issueResult = await UserModel.issuePasswordReset(req, user);
+            const issueResult = UserModel.isInvitedAccount(user)
+                ? await UserModel.issueAccountInvite(req, user)
+                : await UserModel.issuePasswordReset(req, user);
             if (!issueResult.success) {
                 // Per-account send budget exhausted. Still the generic response: telling the
                 // caller they hit a per-account limit would confirm the account exists.
@@ -664,7 +679,9 @@ class UserController {
         try {
             LogController.logRequest(req, 'user.passwordResetVerify', '');
 
-            if (!UserController.isPasswordResetAvailable()) {
+            // W-271: using a link that was already issued does not need SMTP. Mail is only
+            // required to send one. disablePasswordReset still closes the page.
+            if (!UserController.isPasswordResetEnabled()) {
                 LogController.logError(req, 'user.passwordResetVerify', 'error: password reset is unavailable');
                 const message = global.i18n.translate(req, 'controller.user.passwordReset.unavailable');
                 return global.CommonUtils.sendError(req, res, 403, message, 'PASSWORD_RESET_UNAVAILABLE');
@@ -673,9 +690,12 @@ class UserController {
             const result = await UserModel.verifyPasswordResetToken(req, req.query.token);
             if (!result.valid) {
                 LogController.logInfo(req, 'user.passwordResetVerify', `token not usable: ${result.errorCode}`);
-                const messageKey = result.errorCode === 'PASSWORD_RESET_EXPIRED'
-                    ? 'controller.user.passwordReset.expired'
-                    : 'controller.user.passwordReset.invalidToken';
+                const messageKeys = {
+                    PASSWORD_RESET_EXPIRED: 'controller.user.passwordReset.expired',
+                    ACCOUNT_SUSPENDED: 'controller.auth.accountSuspended',
+                    ACCOUNT_TERMINATED: 'controller.auth.accountTerminated'
+                };
+                const messageKey = messageKeys[result.errorCode] || 'controller.user.passwordReset.invalidToken';
                 return res.status(400).json({
                     success: false,
                     valid: false,
@@ -684,7 +704,8 @@ class UserController {
                 });
             }
 
-            return res.json({ success: true, valid: true, elapsed: Date.now() - startTime });
+            const invite = await UserModel.isInviteToken(req.query.token);
+            return res.json({ success: true, valid: true, invite: !!invite, elapsed: Date.now() - startTime });
 
         } catch (error) {
             LogController.logError(req, 'user.passwordResetVerify', `error: ${error.message}`);
@@ -711,7 +732,8 @@ class UserController {
         try {
             LogController.logRequest(req, 'user.passwordResetConfirm', '');
 
-            if (!UserController.isPasswordResetAvailable()) {
+            // W-271: consuming an already-issued link does not need SMTP. See passwordResetVerify.
+            if (!UserController.isPasswordResetEnabled()) {
                 LogController.logError(req, 'user.passwordResetConfirm', 'error: password reset is unavailable');
                 const message = global.i18n.translate(req, 'controller.user.passwordReset.unavailable');
                 return global.CommonUtils.sendError(req, res, 403, message, 'PASSWORD_RESET_UNAVAILABLE');
@@ -723,11 +745,20 @@ class UserController {
                 return global.CommonUtils.sendError(req, res, 403, message, 'LOGIN_DISABLED');
             }
 
-            const { token, newPassword } = req.body;
+            const { token, newPassword, acceptTerms } = req.body;
             if (!newPassword) {
                 LogController.logError(req, 'user.passwordResetConfirm', 'error: new password is required');
                 const message = global.i18n.translate(req, 'controller.user.passwordReset.missingPassword');
                 return global.CommonUtils.sendError(req, res, 400, message, 'MISSING_PASSWORD');
+            }
+
+            // W-271: an invite is the person's first acceptance of the terms. Checked before the
+            // token is consumed, so a missing checkbox leaves the link usable. A reset of an
+            // existing account already accepted terms at signup and does not ask again.
+            if (await UserModel.isInviteToken(token) && acceptTerms !== true) {
+                LogController.logError(req, 'user.passwordResetConfirm', 'error: terms not accepted');
+                const message = global.i18n.translate(req, 'controller.user.passwordReset.termsNotAccepted');
+                return global.CommonUtils.sendError(req, res, 400, message, 'TERMS_NOT_ACCEPTED');
             }
 
             const resetResult = await UserModel.resetPasswordByToken(req, token, newPassword);
@@ -851,6 +882,14 @@ class UserController {
             return global.CommonUtils.sendError(req, res, 409, message, 'PASSWORD_MANAGED_EXTERNALLY');
         }
 
+        if (result.errorCode === 'ACCOUNT_SUSPENDED' || result.errorCode === 'ACCOUNT_TERMINATED') {
+            const messageKey = result.errorCode === 'ACCOUNT_SUSPENDED'
+                ? 'controller.auth.accountSuspended'
+                : 'controller.auth.accountTerminated';
+            const message = global.i18n.translate(req, messageKey);
+            return global.CommonUtils.sendError(req, res, 403, message, result.errorCode);
+        }
+
         if (result.errorCode === 'PASSWORD_POLICY_ERROR') {
             const message = global.i18n.translate(req, 'controller.user.passwordReset.policyError', { details: result.error });
             return global.CommonUtils.sendError(req, res, 400, message, 'PASSWORD_POLICY_ERROR', result.error);
@@ -889,7 +928,9 @@ class UserController {
             LogController.logRequest(req, 'user.passwordResetSend',
                 JSON.stringify({ id: req.body.id, username: req.body.username }));
 
-            if (!UserController.isPasswordResetAvailable()) {
+            // W-271: disablePasswordReset closes every link, including an invite. SMTP is checked
+            // later, and only for a reset - an invite can still be copied when mail is down.
+            if (!UserController.isPasswordResetEnabled()) {
                 LogController.logError(req, 'user.passwordResetSend', 'error: password reset is unavailable');
                 const message = global.i18n.translate(req, 'controller.user.passwordReset.unavailable');
                 return global.CommonUtils.sendError(req, res, 403, message, 'PASSWORD_RESET_UNAVAILABLE');
@@ -935,6 +976,47 @@ class UserController {
                     code: 'PASSWORD_RESET_NOT_ELIGIBLE',
                     reason
                 });
+            }
+
+            // W-271: an invited account gets a fresh set-password link (longer TTL, invite copy).
+            // Mail failure still returns the URL - the copy link is the backup.
+            if (UserModel.isInvitedAccount(user)) {
+                const issueResult = await UserModel.issueAccountInvite(req, user, {
+                    enforceSendLimit: false,
+                    awaitSend: true
+                });
+                const maskedEmail = global.CommonUtils.maskEmail(user.email);
+                if (!issueResult.success || !issueResult.inviteUrl) {
+                    LogController.logError(req, 'user.passwordResetSend',
+                        `error: failed to issue invite for ${user.username}: ${issueResult.errorCode} ${issueResult.error || ''}`);
+                    const message = global.i18n.translate(req, 'controller.user.passwordReset.sendFailed', {
+                        details: issueResult.error || issueResult.errorCode
+                    });
+                    return res.status(503).json({
+                        success: false,
+                        error: message,
+                        code: issueResult.errorCode || 'EMAIL_SEND_FAILED'
+                    });
+                }
+                LogController.logInfo(req, 'user.passwordResetSend',
+                    `success: invite link issued for ${user.username} (${maskedEmail}) by admin ${req.session.user.username}, emailSent=${!!issueResult.emailSent}`);
+                const messageKey = issueResult.emailSent
+                    ? 'controller.user.passwordReset.adminInviteSent'
+                    : 'controller.user.passwordReset.inviteLinkReady';
+                return res.json({
+                    success: true,
+                    email: maskedEmail,
+                    inviteUrl: issueResult.inviteUrl,
+                    emailSent: !!issueResult.emailSent,
+                    message: global.i18n.translate(req, messageKey, { email: maskedEmail }),
+                    elapsed: Date.now() - startTime
+                });
+            }
+
+            if (!UserController.isPasswordResetAvailable()) {
+                LogController.logError(req, 'user.passwordResetSend', 'error: password reset is unavailable');
+                const message = global.i18n.translate(req, 'controller.user.passwordReset.unavailable');
+                return global.CommonUtils.sendError(req, res, 403, message, 'PASSWORD_RESET_UNAVAILABLE');
             }
 
             // The per-account send budget is the user's protection against a stranger
@@ -1400,6 +1482,145 @@ class UserController {
     }
 
     /**
+     * Admin creates an invited account. No password is chosen or returned.
+     * POST /api/1/user
+     * Body: { firstName, lastName, email, username?, roles? }
+     * The route requires an admin role. A random hash is stored, mustChangePassword is set,
+     * and a single-use invite link is issued. Mail is attempted when SMTP is configured; the
+     * link is always returned so the admin can copy it.
+     * @param {object} req - Express request object
+     * @param {object} res - Express response object
+     */
+    static async create(req, res) {
+        const startTime = Date.now();
+        try {
+            const body = req.body || {};
+            LogController.logRequest(req, 'user.create', JSON.stringify({
+                username: body.username, email: body.email
+            }));
+
+            const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : '';
+            const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : '';
+            const email = typeof body.email === 'string' ? body.email.trim() : '';
+            let username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+            if (!username && email.includes('@')) {
+                username = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+            }
+
+            if (!firstName || !lastName || !username || !email) {
+                LogController.logError(req, 'user.create', 'error: missing required fields');
+                const message = global.i18n.translate(req, 'controller.user.create.missingFields');
+                return global.CommonUtils.sendError(req, res, 400, message, 'MISSING_FIELDS');
+            }
+
+            let roles = body.roles;
+            if (roles === undefined || roles === null || roles === '') {
+                roles = ['user'];
+            } else if (!Array.isArray(roles)) {
+                roles = [roles];
+            }
+            const allowedRoles = ConfigModel.getEffectiveRoles();
+            const invalidRole = roles.find(role => !allowedRoles.includes(role));
+            if (roles.length === 0 || invalidRole) {
+                LogController.logError(req, 'user.create', `error: invalid role: ${invalidRole || '(none)'}`);
+                const message = global.i18n.translate(req, 'controller.user.create.invalidRole');
+                return global.CommonUtils.sendError(req, res, 400, message, 'INVALID_ROLE');
+            }
+
+            const userData = {
+                username,
+                email,
+                password: UserModel.generateRandomPassword(),
+                profile: {
+                    firstName,
+                    lastName,
+                    nickName: '',
+                    avatar: ''
+                },
+                roles,
+                preferences: {
+                    language: global.appConfig?.utils?.i18n?.default || 'en',
+                    theme: (() => {
+                        const raw = String(global.appConfig?.utils?.theme?.default || 'light');
+                        return /^[a-zA-Z0-9_-]+$/.test(raw) ? raw : 'light';
+                    })()
+                },
+                status: 'active',
+                hasLocalPassword: false,
+                mustChangePassword: true,
+                emailVerified: false,
+                updatedBy: req.session?.user?.username || ''
+            };
+
+            const newUser = await UserModel.create(userData);
+
+            let inviteUrl = null;
+            let emailSent = false;
+            try {
+                const issued = await UserModel.issueAccountInvite(req, newUser, {
+                    enforceSendLimit: false,
+                    awaitSend: true
+                });
+                if (issued?.inviteUrl) {
+                    inviteUrl = issued.inviteUrl;
+                    emailSent = !!issued.emailSent;
+                } else {
+                    LogController.logError(req, 'user.create',
+                        `error: invite not issued for ${newUser.username}: ${issued?.errorCode || 'unknown'}`);
+                }
+            } catch (inviteError) {
+                LogController.logError(req, 'user.create',
+                    `error: invite failed for ${newUser.username}: ${inviteError.message}`);
+            }
+
+            const message = global.i18n.translate(req, emailSent
+                ? 'controller.user.create.accountInvited'
+                : 'controller.user.create.accountCreated');
+            const elapsed = Date.now() - startTime;
+            LogController.logInfo(req, 'user.create',
+                `success: ${newUser.username} invited in ${elapsed}ms, emailSent=${emailSent}`);
+            return res.status(201).json({
+                success: true,
+                data: {
+                    user: {
+                        id: newUser._id.toString(),
+                        username: newUser.username,
+                        email: newUser.email,
+                        firstName: newUser.profile?.firstName,
+                        lastName: newUser.profile?.lastName,
+                        roles: newUser.roles,
+                        mustChangePassword: true,
+                        hasLocalPassword: false
+                    },
+                    inviteUrl,
+                    emailSent
+                },
+                message,
+                elapsed
+            });
+        } catch (error) {
+            LogController.logError(req, 'user.create', `error: ${error.message}`);
+            if (error.message.includes('Username already exists')) {
+                const message = global.i18n.translate(req, 'controller.user.create.usernameExists');
+                return global.CommonUtils.sendError(req, res, 409, message, 'USERNAME_EXISTS');
+            }
+            if (error.message.includes('Email address already registered')) {
+                const message = global.i18n.translate(req, 'controller.user.create.emailExists');
+                return global.CommonUtils.sendError(req, res, 409, message, 'EMAIL_EXISTS');
+            }
+            if (error.message.includes('Validation failed')) {
+                const message = global.i18n.translate(req, 'controller.user.create.validationFailed', { details: error.message });
+                return global.CommonUtils.sendError(req, res, 400, message, 'VALIDATION_ERROR', error.message);
+            }
+            if (error.hookName === 'onUserBeforeSave') {
+                return global.CommonUtils.sendError(req, res, 400, error.message, 'USER_SAVE_REJECTED');
+            }
+            const message = global.i18n.translate(req, 'controller.user.create.internalError', { details: error.message });
+            return global.CommonUtils.sendError(req, res, 500, message, 'INTERNAL_ERROR', error.message);
+        }
+    }
+
+    /**
      * Update user by ID, username, or current session user
      * PUT /api/1/user/:id, PUT /api/1/user?username=..., or PUT /api/1/user (current user)
      * @param {object} req - Express request object
@@ -1464,7 +1685,7 @@ class UserController {
             // Filter allowed fields based on user role
             const filteredData = {};
             // passwordManagedBy is deliberately not listed: only server code writes it (W-261).
-            const adminFields = ['email', 'roles', 'status', 'emailVerified'];
+            const adminFields = ['email', 'roles', 'status', 'emailVerified', 'mustChangePassword'];
             const regularFields = ['profile', 'preferences'];
 
             if (isAdmin) {
@@ -1498,6 +1719,29 @@ class UserController {
                     }
                     filteredData.password = updateData.password;
                     filteredData.hasLocalPassword = true;
+                    // W-271: a password the admin just set is the one the user keeps, unless this
+                    // same request explicitly asks them to replace it at next sign-in.
+                    if (updateData.mustChangePassword !== true) {
+                        filteredData.mustChangePassword = false;
+                    }
+                }
+
+                // W-271: force-change flag. Explicit value wins over the clear above, so
+                // { password, mustChangePassword: true } sets a password AND requires a change.
+                // Refused when the account has no local password (an invite is already in that
+                // state) or the directory owns the password.
+                if (updateData.mustChangePassword !== undefined) {
+                    const wantsChange = updateData.mustChangePassword === true;
+                    const willHaveLocal = filteredData.hasLocalPassword === true
+                        || currentUser.hasLocalPassword !== false;
+                    if (currentUser.passwordManagedBy || (wantsChange && !willHaveLocal)
+                        || (!wantsChange && currentUser.hasLocalPassword === false && filteredData.hasLocalPassword !== true)) {
+                        LogController.logError(req, 'user.update',
+                            `error: mustChangePassword not applicable for ${currentUser.username}`);
+                        const message = global.i18n.translate(req, 'controller.user.update.passwordChangeNotApplicable');
+                        return global.CommonUtils.sendError(req, res, 409, message, 'PASSWORD_CHANGE_NOT_APPLICABLE');
+                    }
+                    filteredData.mustChangePassword = wantsChange;
                 }
 
                 // W-107: Include plugin schema extension blocks (e.g., 'mfa')

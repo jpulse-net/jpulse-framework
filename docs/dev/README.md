@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Development Guide v2.0.17
+# jPulse Docs / Dev / Development Guide v2.0.18
 
 **For Framework Contributors & Core Developers**
 

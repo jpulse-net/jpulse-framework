@@ -3,13 +3,13 @@
  * @tagline         Unit tests for Auth Controller
  * @description     Tests for authentication controller middleware and utility functions
  * @file            webapp/tests/unit/controller/auth-controller.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.30, Grok 4.7
+ * @genai           80%, Cursor 3.32, Grok 4.7
  */
 
 // Import Jest globals and test utilities first
@@ -1100,6 +1100,96 @@ describe('AuthController', () => {
 
             expect(steps[0].data.email).toBe(global.CommonUtils.maskEmail(mockUser.email));
             expect(steps[0].data.email).not.toBe(mockUser.email);
+        });
+    });
+
+    describe('W-271: force-change step', () => {
+        const localUser = {
+            _id: 'user-cp-1',
+            username: 'cpuser',
+            email: 'cp@example.com',
+            emailVerified: true,
+            hasLocalPassword: true,
+            mustChangePassword: true,
+            passwordHash: 'hashed-old'
+        };
+
+        let previousRedis;
+
+        beforeEach(() => {
+            previousRedis = global.RedisManager;
+            global.HookManager = createFakeHookManager();
+            UserModel.getEmailVerificationPolicy.mockReturnValue('off');
+            global.RedisManager = null;
+        });
+
+        afterEach(() => {
+            global.RedisManager = previousRedis;
+        });
+
+        test('adds change-password ahead of email-verify only when the user has a local password', async () => {
+            UserModel.getEmailVerificationPolicy.mockReturnValue('required');
+            UserModel.hasValidEmailVerification.mockResolvedValue(true);
+
+            const steps = await AuthController._getRequiredSteps(mockReq, { ...localUser, emailVerified: false }, []);
+
+            expect(steps.map(step => step.step)).toEqual(['change-password', 'email-verify']);
+            expect(steps[0]).toEqual(expect.objectContaining({
+                priority: 30, page: '/auth/change-password.shtml'
+            }));
+        });
+
+        test('an invited user (no local password) gets no change-password step', async () => {
+            const steps = await AuthController._getRequiredSteps(mockReq, {
+                ...localUser, hasLocalPassword: false
+            }, []);
+
+            expect(steps.some(step => step.step === 'change-password')).toBe(false);
+        });
+
+        test('a directory-owned password gets no change-password step', async () => {
+            const steps = await AuthController._getRequiredSteps(mockReq, {
+                ...localUser, passwordManagedBy: 'auth-ldap'
+            }, []);
+
+            expect(steps.some(step => step.step === 'change-password')).toBe(false);
+        });
+
+        test('login change-password rejects reuse and accepts a new password', async () => {
+            const pendingUser = { ...localUser };
+            UserModel.findById.mockResolvedValue(pendingUser);
+            UserModel.validatePassword.mockImplementation(() => {});
+            UserModel.verifyPassword.mockResolvedValueOnce(true);
+            UserModel.updateById.mockResolvedValue({});
+            UserModel.invalidatePasswordReset.mockResolvedValue();
+            mockReq.session.pendingAuth = {
+                userId: 'user-cp-1',
+                username: 'cpuser',
+                authMethod: 'internal',
+                completedSteps: ['credentials'],
+                requiredSteps: ['credentials', 'change-password'],
+                createdAt: Date.now()
+            };
+            mockReq.body = { step: 'change-password', newPassword: 'same-password' };
+
+            await AuthController.login(mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(400);
+            expect(UserModel.updateById).not.toHaveBeenCalled();
+
+            UserModel.verifyPassword.mockResolvedValueOnce(false);
+            UserModel.findById.mockResolvedValue({ ...localUser, mustChangePassword: false });
+            mockRes.status.mockClear();
+            mockRes.json.mockClear();
+
+            await AuthController.login(mockReq, mockRes);
+
+            expect(UserModel.updateById).toHaveBeenCalledWith('user-cp-1', expect.objectContaining({
+                password: 'same-password',
+                mustChangePassword: false,
+                hasLocalPassword: true
+            }));
+            expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, nextStep: null }));
         });
     });
 

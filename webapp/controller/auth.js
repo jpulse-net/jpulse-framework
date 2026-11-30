@@ -3,13 +3,13 @@
  * @tagline         Authentication Controller for jPulse Framework WebApp
  * @description     This is the authentication controller for the jPulse Framework WebApp
  * @file            webapp/controller/auth.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 import UserModel from '../model/user.js';
@@ -276,6 +276,17 @@ class AuthController {
             if (!hasValid) {
                 await UserModel.issueEmailVerification(req, user);
             }
+        }
+
+        // W-271: force-change. Only a user who already has a local password can reach this -
+        // an invited account (hasLocalPassword false) cannot pass the credential step at all,
+        // so they never see it. Priority 30 runs it ahead of email-verify (50) and MFA (100).
+        if (user.mustChangePassword === true && user.hasLocalPassword !== false && !user.passwordManagedBy) {
+            context.requiredSteps.push({
+                step: 'change-password',
+                priority: 30,
+                page: '/auth/change-password.shtml'
+            });
         }
 
         const result = await global.HookManager.execute('onAuthGetSteps', context);
@@ -1044,7 +1055,47 @@ class AuthController {
             // producing the same { valid, error } shape the hook would so the shared
             // completion logic below stays uniform for both hook- and core-validated steps.
             let result;
-            if (step === 'email-verify') {
+            if (step === 'change-password') {
+                const newPassword = stepData.newPassword;
+                if (!newPassword) {
+                    result = {
+                        valid: false,
+                        error: global.i18n.translate(req, 'controller.user.password.missingNewPassword')
+                    };
+                } else {
+                    let policyError = null;
+                    try {
+                        UserModel.validatePassword(newPassword);
+                    } catch (error) {
+                        policyError = error;
+                    }
+                    if (policyError) {
+                        result = {
+                            valid: false,
+                            error: global.i18n.translate(req, 'controller.user.password.policyError', {
+                                details: policyError.message
+                            })
+                        };
+                    } else {
+                        const same = await UserModel.verifyPassword(newPassword, user.passwordHash);
+                        if (same) {
+                            result = {
+                                valid: false,
+                                error: global.i18n.translate(req, 'controller.auth.passwordReused')
+                            };
+                        } else {
+                            await UserModel.updateById(pending.userId, {
+                                password: newPassword,
+                                hasLocalPassword: true,
+                                mustChangePassword: false,
+                                updatedBy: user.username
+                            });
+                            await UserModel.invalidatePasswordReset(pending.userId);
+                            result = { valid: true, error: null };
+                        }
+                    }
+                }
+            } else if (step === 'email-verify') {
                 // user is reloaded from DB below regardless of outcome, so verifyResult.user
                 // (already reflects the flip) isn't needed here.
                 const verifyResult = await UserModel.verifyEmailByCode(req, pending.userId, stepData.code);

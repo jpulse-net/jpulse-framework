@@ -1,4 +1,4 @@
-# jPulse Docs / Security & Authentication v2.0.17
+# jPulse Docs / Security & Authentication v2.0.18
 
 Complete guide to security features, authentication, authorization, and security best practices in the jPulse Framework.
 
@@ -38,7 +38,7 @@ session: {
     cookie: {
         secure: false,                  // true in production (HTTPS only)
         httpOnly: true,                  // Prevents JavaScript access
-        maxAge: 3600000                  // 1 hour in milliseconds
+        maxAge: 28800000                 // 8 hours in milliseconds, from sign-in
     }
 }
 ```
@@ -287,9 +287,11 @@ the form, and the page strips the token from the address bar as soon as it reads
 opened a secret mailed to it, which is exactly the proof that flag asserts. The reset endpoint
 never creates a session itself; it hands off to the same machinery `login()` uses, so a required
 MFA step (or any plugin-provided step) still stands between the new password and a session.
-Account status and `localAuthRestriction` are re-checked before that hand-off, so a mailed link is
-never a way around either: a `pending` or `inactive` account gets its password fixed and is told,
-in the response, why it still cannot sign in.
+Account status and `localAuthRestriction` are re-checked before that hand-off. A `pending` or
+`inactive` account gets its password fixed and is told why it still cannot sign in. A
+`suspended` or `terminated` account is refused before any password is written; the link stays
+stored, so setting the account back to `active` makes that same link usable again until it
+expires. The page says the account is suspended or terminated, and does not offer a new link.
 
 **Administrator-initiated reset.** Admin → Users → *(user)* → Security offers "Email password
 reset link" beside the existing Set Password override. For most support cases the mailed link is
@@ -303,6 +305,20 @@ mailed-link path answers honestly (the masked recipient address, a specific elig
 a real SMTP failure), skips the per-account send budget so an administrator helping in real time is
 not blocked by a budget the user already spent, and logs every send with the acting administrator's
 username.
+
+**Adding a user.** Admin → Users → **Add user** creates an active account with no password the
+administrator ever sees. The person gets a link, valid for 7 days
+(`controller.user.inviteExpiryDays`), to choose a password and accept the terms. The same address
+is shown for copying when the email does not arrive. Until they finish, sign-in fails with the
+ordinary bad-credentials message, the Users list shows an **Invited** badge, and **Forgot
+password?** can issue a fresh link. **Resend invite** on the Security panel does the same and
+replaces the previous link. `suspended` or `terminated` cancels it. See
+[Adding a User](site-administration.md#adding-a-user).
+
+**Require a new password at next sign-in.** On the Security panel, for an account that already
+has a local password, the checkbox starts off. Turned on, the next sign-in accepts the current
+password and then asks for a different one before any session, including before MFA. It does not
+apply to an invited account or to a directory-managed password.
 
 **Endpoints:** see [REST API Reference — Password Reset](api-reference.md#password-reset).
 
@@ -711,7 +727,7 @@ Enable secure cookies in production:
 cookie: {
     secure: true,  // HTTPS only in production
     httpOnly: true,
-    maxAge: 3600000
+    maxAge: 28800000  // 8 hours, from sign-in
 }
 ```
 

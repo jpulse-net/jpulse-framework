@@ -4,13 +4,13 @@
  * @tagline         API integration examples and patterns
  * @description     Comprehensive examples of API integration, data handling, and dynamic UX in jPulse
  * @file            webapp/view/jpulse-examples/api.shtml
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 2.2, Claude Sonnet 4.5
+ * @genai           60%, Cursor 3.32, Grok 4.7
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -522,7 +522,7 @@ class RealtimeDataManager {
 
     updateUI(data) {
         document.getElementById('lastUpdate').textContent =
-            new Date(data.timestamp).toLocaleTimeString();
+            jPulse.date.formatLocalTime(data.timestamp);
         document.getElementById('updateCount').textContent = this.updateCount;
         document.getElementById('randomValue').textContent = data.value;
 
@@ -534,7 +534,7 @@ class RealtimeDataManager {
         const history = document.getElementById('dataHistory');
         const entry = document.createElement('div');
         entry.innerHTML = `
-            &lt;small&gt;${new Date(data.timestamp).toLocaleTimeString()}:
+            &lt;small&gt;${jPulse.date.formatLocalTime(data.timestamp)}:
             Value = ${data.value}&lt;/small&gt;
         `;
         history.appendChild(entry);
@@ -749,7 +749,7 @@ function updateButtonStates(isRunning) {
                         'Dynamic content item 1',
                         'Dynamic content item 2',
                         'Dynamic content item 3',
-                        `Loaded at ${new Date().toLocaleTimeString()}`
+                        `Loaded at ${jPulse.date.formatLocalTime(new Date())}`
                     ];
 
                     // Populate content
@@ -895,14 +895,14 @@ function updateButtonStates(isRunning) {
                 const now = new Date();
                 const randomValue = Math.floor(Math.random() * 1000);
 
-                document.getElementById('lastUpdate').textContent = now.toLocaleTimeString();
+                document.getElementById('lastUpdate').textContent = jPulse.date.formatLocalTime(now);
                 document.getElementById('updateCount').textContent = updateCount;
                 document.getElementById('randomValue').textContent = randomValue;
 
                 // Add to history
                 const history = document.getElementById('dataHistory');
                 const entry = document.createElement('div');
-                entry.innerHTML = `<small>${now.toLocaleTimeString()}: Value = ${randomValue}</small>`;
+                entry.innerHTML = `<small>${jPulse.date.formatLocalTime(now)}: Value = ${randomValue}</small>`;
                 history.appendChild(entry);
 
                 // Keep only last 10 entries

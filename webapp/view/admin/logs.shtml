@@ -4,13 +4,13 @@
  * @tagline         Admin logs viewer interface
  * @description     Log analysis and search interface for site administrators
  * @file            webapp/view/admin/logs.shtml
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -990,7 +990,7 @@
                 const row = document.createElement('tr');
                 row.innerHTML = `
                     <td>
-                        <div class="local-timestamp" title="${new Date(log.createdAt).toLocaleString()}">
+                        <div class="local-timestamp" title="${jPulse.date.formatLocalDateAndTime(log.createdAt)}">
                             ${formatRelativeTime(log.createdAt)}
                         </div>
                         <div style="font-size: 11px; color: #999;">

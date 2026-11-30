@@ -30427,3 +30427,417 @@ Reviewed the diff against W-202. Features and deliverables now match what shippe
 
 
 ============================================================
+2026-11-26 14:09
+
+released
+
+MacBook-Pro-4:jpulse-framework peterthoeny$ git add .
+MacBook-Pro-4:jpulse-framework peterthoeny$ git commit -F commit-message.txt
+[main 6d91a23b] W-202, v2.0.17, 2026-11-26: Auth: per-account login lockout
+ 374 files changed, 2559 insertions(+), 1008 deletions(-)
+ create mode 100644 webapp/tests/unit/user/user-lockout-schema.test.js
+MacBook-Pro-4:jpulse-framework peterthoeny$ git tag v2.0.17; git push origin main --tags
+Enumerating objects: 817, done.
+Counting objects: 100% (817/817), done.
+Delta compression using up to 16 threads
+Compressing objects: 100% (427/427), done.
+Writing objects: 100% (442/442), 415.48 KiB | 4.15 MiB/s, done.
+Total 442 (delta 326), reused 0 (delta 0), pack-reused 0
+remote: Resolving deltas: 100% (326/326), completed with 314 local objects.
+To github.com:jpulse-net/jpulse-framework.git
+   ef62bf72..6d91a23b  main -> main
+ * [new tag]           v2.0.17 -> v2.0.17
+
+v2.0.17 is on origin/main as 6d91a23b, tagged v2.0.17. The new test file was included. W-202 is still marked in progress; status was not changed.
+
+
+============================================================
+2026-11-26 15:08
+
+what could be next item? not big (reserved for January)
+
+Recommended the pending admin-invite item: an admin creates the account, the framework generates the password, and the person must change it on first login. The signup-notification email can ride along. January stays the MCP server. Thinner alternative: the signup rate-limit backstop left from W-204. Plugin alternative: GitHub sign-in.
+
+
+============================================================
+2026-11-28 21:16
+
+- noted on work item number, fixed
+
+Must change password:
+- why is the temp password shown to the admin?
+- "The existing Security panel Set password gains one checkbox, on by default" -- why on by default?
+
+Signup notice:
+- what about email template? define in translations? in app.conf? in site config?
+- only amdin in email section gets email
+
+The temporary password is shown because the admin is the person who has to hand it to the new user; a random password nobody sees cannot be used. Offered the set-password link as the alternative if the admin should never see a secret. The Set Password checkbox should start off, so that existing action keeps its current meaning; Add User always sets must-change with no checkbox. Signup mail uses a translation template (en/de, site override in site/webapp/translations), the on/off switch and recipient stay in site config Email, and only data.email.adminEmail receives it.
+
+
+============================================================
+2026-11-28 21:22
+
+- show password to admin: the admin should not know the password,
+- the user gets the email and must set (not changed) the new password if the flag is set
+- opus: please chime in
+
+Agreed the invite model is better and simpler. Account is created with a random hash nobody sees (hasLocalPassword: false); the new person gets an emailed single-use link to SET their first password, reusing W-206's token/page/beginAuthenticatedSession machinery. The login-flow "must change password" step is dropped (no admin-known password to gate). New field mustSetPassword (default false) distinguishes an invited local user from an OAuth/LDAP user, drives the admin-page label and a "Resend invite" button, and clears when any local password is written. Using the link stamps emailVerified: true, so no second prompt. Flagged the one real consequence: onboarding now depends on email delivery; recommended Add User always works with an auto-emailed invite plus a single-use "Copy invite link" backup (a link is not a password). Signup notice unchanged. Asked two decisions: SMTP-missing behavior, and invite link TTL (recommended 7 days).
+
+
+============================================================
+2026-11-28 21:50
+
+- ok for "copy invite link"
+- invite link validity: 7 days, configurable
+- add the "force an existing user to change their password at next login" feature to W-271
+- in return, defer the "admin option to get notified by email" feature
+- on invite email: what if the link expires or hits spam - the record exists, how to resend?
+
+Scope swap accepted: force-change joins W-271, signup-notification email returns to Pending. Proposed one field mustChangePassword covering both cases: with hasLocalPassword false it is the invite (set via link, no login gate possible); with hasLocalPassword true it is force-change (login-flow change-password step runs first, no current-password re-prompt, rejects reuse). The field also distinguishes invited-local from OAuth/LDAP users. Force-change is set from a Security-panel checkbox (default off). Resend answer: the 7-day token is disposable, the invite state lives durably on the user record, so a fresh link can always be minted - via admin "Resend invite" and via self-service forgot-password re-issue (special-case invited accounts so the enumeration-safe reset request mints a set-password link). No auto-expiry of unaccepted invites.
+
+
+============================================================
+2026-11-28 22:10
+
+- looks good, also with self-service re-issue
+- we already have a reset password feature - can that and signup form be the same? or separate?
+- ok on resend invite
+- what about revoke? simply set account status to "terminated"?
+- wait with work item doc and implementation
+
+Recommended sharing the reset-password page/machinery for the invite set-password flow (same single-use token path, invite-variant intro copy plus a terms-acceptance checkbox since an invited user never accepted terms), but keeping the admin Add User form separate from the public signup form (different audience/fields/auth; both still funnel into UserModel.create and the same hooks; terms moves to the set-password step for invites). Revoke: do not invent an action - delete the account for a mistake (frees email/username), or change status to suspended/inactive/terminated to freeze, which already blocks login AND self-service re-issue because the password-reset classifier refuses non-active accounts (the re-issue special-case must sit behind that status check). Advised against creating invited users as 'pending' (collides with pending-approval messaging and the active-only session gate); instead create 'active' and show an "Invited" badge derived from mustChangePassword + hasLocalPassword:false, mirroring the W-202 Locked badge. Holding on the work-item doc and implementation per request.
+
+
+============================================================
+2026-11-28 22:12
+
+[questionnaire responses] share-page: share; revoke: reuse-both
+
+Both forks settled: share the reset-password page/machinery for the invite (welcome copy + terms checkbox), and no dedicated revoke (delete, or status change to freeze). Summarized the final agreed W-271 shape (Add user dialog + POST /api/1/user, shared invite/set-password page, resend + self-service re-issue, force-change login step, revoke via delete/status, signup-notification deferred). Still holding on the work-item doc and implementation until the user gives the go-ahead.
+
+
+============================================================
+2026-11-28 22:59
+
+please create work item @work-items.md (11814-11825)
+- goal: hand over to grok for implementation
+
+Verified the exact reuse points first (issuePasswordReset/resetPasswordByToken token path and emailVerified/hasLocalPassword flips, _classifyPasswordReset verdicts, the email-verify core-step pattern in _getRequiredSteps()/login(), beginAuthenticatedSession), then filled in the W-271 stub with a full build-ready spec: objectives, prerequisites (W-109/W-195/W-205/W-206/W-202), rationale, locked-in design decisions (one mustChangePassword field read with hasLocalPassword, separate Add-User vs signup forms, shared reset page with invite variant + terms, active-not-pending + "Invited" badge, re-mintable invite via admin resend and self-service behind the status check, revoke via delete/status, Add User always works with Copy invite link, 7-day configurable TTL), features, and concrete deliverables keyed by file (model, controller, auth, routes, admin views, auth pages, app.conf, en/de translations, unit tests), plus notes marking the signup-notification email as deferred and listing out-of-scope items. Did not change status (left 🕑 PENDING) or section placement. Handing to Grok for implementation.
+
+
+============================================================
+2026-11-29 00:01
+
+thanks opus
+
+grok:
+- review work item @work-items.md (11813-12002)
+- ask questions if unclear
+- implement unless questions
+
+Finished W-271 and left the work item PENDING. German strings now match the English invite, add-user, force-change, and reset-page copy. Unit tests cover the random password and invite token, admin create, the invited-account reset classifier (including suspended/terminated), resend and public re-issue, terms on confirm, and the login change-password step. Those suites and the i18n audit passed. The admin and auth pages were not clicked through in a browser because no local server was listening.
+
+
+============================================================
+2026-11-29 00:43
+
+- test must change password with ptester11
+- ptester11 had to change password -- good
+- it asks for mfa, why?
+
+The force-change worked as designed. After the new password is saved, login reloads the user and asks for any remaining steps before a session exists. The MFA plugin adds its step (priority 100) whenever mfa.enabled is true, after change-password (priority 30). ptester11 was sent to the MFA page because that account has MFA on, not because the password change itself requires a second factor.
+
+
+============================================================
+2026-11-29 00:46
+
+I have many test users in dev, as an admin how can I find out if ptester11 has mfa set up?
+
+Told them to open the user and scroll the profile tabs to MFA Settings, which is after Directory Account. Status shows Enabled or Disabled. The Users list has no MFA column.
+
+
+============================================================
+2026-11-29 00:49
+
+- ah, found it, and it looks correct, mfa enabled
+- where is the reset button?
+
+The Reset MFA action is declared on the admin MFA card and handlePluginAction can apply it, but renderPluginCard never calls renderCardActions, so the button is not drawn. Status is read-only, so there is no other control on that screen to turn MFA off.
+
+
+============================================================
+2026-11-29 14:03
+
+I am not clear. from a usability perspective, an admin would go to the admin page for that user and reset mfa in case the user needs a reset
+
+Agreed that is the intended path: open the user, MFA Settings, Reset MFA, then Save Changes. The action and the save path already exist. The card renderer never draws the button, so an admin cannot do that reset from the page today.
+
+
+============================================================
+2026-11-29 14:05
+
+so that's a bug that needs to be fixed? in jpulse? in plugin?
+
+Yes. The bug is in the jPulse admin user profile page. The auth-mfa plugin already declares Reset MFA on the admin card. renderPluginCard never calls renderCardActions, so the button is not drawn. The same omission hides Unlock on that card. The plugin does not need a change.
+
+
+============================================================
+2026-11-29 14:18
+
+please fix the bug
+
+The admin user profile now renders plugin card actions. Reset MFA appears on MFA Settings when MFA is enabled, using the existing confirm-and-save handler. Unlock and other declared admin card actions render the same way. The auth-mfa plugin was left unchanged. The local app answered on port 8080, but this browser is not signed in, so the button was not clicked through on ptester11.
+
+
+============================================================
+2026-11-29 14:21
+
+- seems to work
+- is all text (also dialog) coming from the plugin config?
+
+No. The tab, description, field labels, Reset MFA label, confirm sentence, and save toast are English strings in the auth-mfa schema (mfaAuth.js), not the plugin config document and not translations. Cancel and Continue, Enabled/Disabled, and "remaining" are hardcoded in the admin profile page. The enrolled date is formatted by the page with toLocaleDateString().
+
+
+============================================================
+2026-11-29 14:29
+
+- ah, it's data driven by the plugin: mfaAuth.js (62-225)
+- so it seems like nothing is hard-coded in jpulse user admin page
+
+The card content in that schema is data-driven. The admin profile page still hardcodes Cancel/Continue, Enabled/Disabled, "remaining", and formats dates with toLocaleDateString().
+
+
+============================================================
+2026-11-29 14:35
+
+- ouch, toLocaleDateString() should NEVER be used, only iso-like dates provided by jpulse!
+
+Admin user-profile plugin cards now format dates with jPulse.date.formatLocalDate and datetimes with formatLocalDateAndTime. The admin logs timestamp tooltip used toLocaleString and now uses formatLocalDateAndTime. Number formatting and example-page clocks were left as they are.
+
+
+============================================================
+2026-11-29 14:41
+
+- looks good now
+- check other places for misses: egrep toLocaleDateString|toLocaleString
+- handlebar.js seems ok?
+
+handlebar.js uses sv-SE only to compute a timezone offset, not to display a date. system-status and websocket-status use toLocaleString on counts. The MFA plugin status page was the remaining date miss; enrolled and last-used now use jPulse.date.formatLocalDate. node_modules was ignored.
+
+
+============================================================
+2026-11-29 14:46
+
+- here it is again
+- all docs* seem ok
+- grep does not find on API examples page?
+
+The examples page calls toLocaleTimeString, which is not matched by toLocaleDateString or toLocaleString because Time sits between toLocale and String. Same method is in websocket-test.shtml and the hello-app-cluster notifications view. docs/genai-instructions.md only names the rule. Two design docs still contain the call in sample code.
+
+
+============================================================
+2026-11-29 14:50
+
+- I think the examples need to be updated
+- does jpulse have a time only formatter?
+
+Yes: jPulse.date.formatLocalTime() returns local HH:MM:SS (seconds optional). The API examples page now uses it for the live update clock, the history lines, the shown source, and the "Loaded at" sample. websocket-test and hello-app-cluster notifications still call toLocaleTimeString.
+
+
+============================================================
+2026-11-29 14:54
+
+- looks good
+- what about websocket-test.shtml and hello-app-cluster/notifications.shtml?
+
+Both now use jPulse.date.formatLocalTime(). The websocket test log stamp was a live clock. The notifications page only used toLocaleTimeString once an item was older than an hour; "Just now" and "Nm ago" are unchanged. No remaining toLocaleDateString or toLocaleTimeString in app views.
+
+
+============================================================
+2026-11-29 15:03
+
+ok, back to feature testing
+- manual "must change password" test is done
+- what other manual test should I do?
+
+Listed the invite path: Add user with no password field, Invited badge, set-password page with terms, email verified and no second verify step, login blocked until the link is used, resend replaces the old link, Forgot password re-issues for an active invite, suspended blocks both login and self-service re-issue. Also the Set password checkbox defaulting off, and rejecting reuse of the current password on the force-change page if that was not already tried.
+
+
+============================================================
+2026-11-29 15:16
+
+- ss1: created user
+- ss2: result with link. possibly add text how to resend, and how to revoke
+- ss3: admin user page says copy the link, but there is no copy link. add text how to revoke
+- I think I have a problem sending email from the dev app on my mac
+- ss4: I followed the invite url and got Link Expired
+- server log from the ptester21 create, profile open, verify, and Request a New Link
+
+Mail did send: transporter verified at startup, invite mailed at 15:06:20 with emailSent=true, and the later Request a New Link mailed again at 15:12:46. Verify of the first link returned PASSWORD_RESET_INVALID_TOKEN, so the secret did not match the stored hash. The success address was wrapping mid-token. It is now a real link, with text to use Copy or click, how to resend from the profile, and how to revoke by deleting the account or setting status to suspended or terminated. The profile note no longer says to copy a link that is not on the page, and the one-hour reset help is hidden for an invited account. Resend still reveals a copyable link. English and German strings updated.
+
+
+============================================================
+2026-11-29 15:28
+
+- well, it looks like it's sent, but I do not receive them
+- sent from other places I can receive peter09+anything@thoeny.org, but not if sent from my mac
+- shouldn't the invite token be valid for 7 days?
+- log: resend at 15:26, verify and password set at 15:27, ptester21 logged in
+
+Gmail's SMTP server accepted the messages; the log line is that acceptance, not proof the message was filed in Inbox. Mail sent through smtp.gmail.com from this Mac to a plus-address on the same mailbox usually stays in Sent. Invite links are stored for inviteExpiryDays, which is 7 in app.conf (604800 seconds). A normal reset stays 1 hour. The earlier expired page was an invalid secret, and this resend link was used about a minute later and completed login.
+
+
+============================================================
+2026-11-29 15:44
+
+- the emails are in my inbox
+- repeated the registration, waited 7 min, and it worked
+- does jpulse have the gui or docs how to delete users?
+- if not, we should only tell admin to set status
+
+There is no delete-user control, route, or UserModel.delete(). The admin guide listed delete as a feature; that bullet now says to disable by setting status. The invite success text and the profile note no longer tell the admin to delete the account. Revoke is status suspended or terminated.
+
+
+============================================================
+2026-11-29 15:46
+
+- what else is left? any more manual tests?
+- log of a repeated registration: ptester21 username already exists, ptester22 invited at 15:36, link used at 15:43, password set and logged in, then a second email
+
+That run covers create, duplicate username, a link still valid after 7 minutes, set-password plus immediate login, and the password-changed notice. Still open: Invited badge and email-verified on the profile, sign-in before the link is used, terms checkbox refused then accepted, resend killing the old link, Forgot password while still invited, suspended blocking the link, and Set Password with the force-change box off then on.
+
+
+============================================================
+2026-11-29 16:10
+
+- test 1-4 pass
+- screenshot of ptester23 success panel and the users list (Invited badge, unverified email)
+- log: create, resend, old link INVALID_TOKEN, new link sets the password and logs ptester23 in
+
+Tests 1-4 are done. Still open: Forgot password while invited, suspended blocking the link, and Set Password with the force-change box off then on. The success panel still showed "or delete the account" because translations load at startup; the file already says status only.
+
+
+============================================================
+2026-11-29 16:19
+
+- when adding a user, do not auto-link the invite link, the admin would activate it
+- instead, show a text box to copy the link
+- test 6 failed, I could set the password
+- screenshots: invalid credentials for ptester24, then Password Updated plus account suspended
+
+The add-user address and the profile resend address are readonly text boxes, not links. A suspended or terminated account no longer receives a password from an existing link; the page says the account is suspended and the token stays stored so setting the status back to active makes that same link work. Pending and inactive still set a password and get no session. ptester24 already completed the old path, so that account has the password that was chosen.
+
+
+============================================================
+2026-11-29 16:21
+
+- facepalm: why describe this from a programmer's perspective? it should be user focused! en.conf addUserAfter
+
+The success note now tells the admin to pass the address on if the email does not arrive, how to send a new one from the profile, and how to cancel the invite by setting the status. The same wording is on the Security note. German matches. The explanation that the address is text was removed.
+
+
+============================================================
+2026-11-29 16:31
+
+- test 5 ok
+- test 6 ok, screenshot of the suspended page
+- test 7 ok
+- log: ptester25 login refused, then suspended, verify returned ACCOUNT_SUSPENDED; ptester23 signed in directly, then after mustChangePassword was set the next login went through change-password and completed
+
+The manual invite checks are done. The suspended page body is the account-suspended message. Its heading still says Link Expired because that screen is shared with a dead link.
+
+
+============================================================
+2026-11-29 16:39
+
+anything else before release prep?
+
+The manual checks are finished. The suspended page still titles itself Link Expired and still offers Request a New Link, which a suspended account will not receive. The admin guide does not describe Add user, resend, or require-a-new-password. The work item still says revoke by deleting the account or setting inactive; the product cancels an invite by suspended or terminated only.
+
+
+============================================================
+2026-11-29 16:42
+
+- actually, my admin session got terminated once after adding a user, why? see previous server log
+- fix ux in suspended screen based on status
+- update admin docs
+
+Adding a user does not end the session. siteadmin signed in at 15:04:06, and the session cookie is one hour and is not extended by activity. The next admin request at 16:04:23 was a guest. The ptester22 logout in that same minute was the other test login. A suspended or terminated invite now shows Account Suspended or Account Terminated and hides Request a New Link. The admin guide and the password-reset section describe Add user, resend, cancel by suspended or terminated, and require-a-new-password.
+
+
+============================================================
+2026-11-29 16:48
+
+where do I increase the cookie validity? 1h is extremely short
+
+The session cookie lifetime is middleware.session.cookie.maxAge, in milliseconds. The running value is 3600000 from webapp/app.conf. This dev site does not override it. site/webapp/app.conf is the place to set a longer value for this app. touchAfter only throttles session-store writes. The clock starts at sign-in. Restart, then sign in again.
+
+
+============================================================
+2026-11-29 16:50
+
+- we should change the default
+- what is a reasonable default for enterprise apps?
+
+Eight hours is the new default: a work day, measured from sign-in. middleware.session.cookie.maxAge in webapp/app.conf is 28800000. The security guide and the admin guide sample match. A restart and a new sign-in are required before it applies.
+
+
+============================================================
+2026-11-29 16:58
+
+release prep:
+- assume W-271, v2.0.18, 2026-11-29
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-271. Features and deliverables now match what shipped: invite address is a text box, suspended and terminated refuse the password write and keep the token, inactive does not cancel, and there is no delete. Status was left IN_PROGRESS. README.md, docs/README.md, and docs/CHANGELOG.md have a v2.0.18 highlight. docs/api-reference.md documents POST /api/1/user and the suspended/terminated confirm errors. commit-message.txt is W-271. change-password.shtml is untracked and called out for inclusion. cursor_log.txt and tt-git-diff.txt stay out. Version headers were not bumped. Nothing was committed.
+
+
+============================================================
+2026-11-29 17:13
+
+some tests fail, please fix
+
+The unit suite's Handlebars tests crashed because global.appConfig.controller was replaced and never restored, so contextFilter was gone. The invite test now sets inviteExpiryDays on the existing controller and puts the old controller back. The log and markdown suites restore appConfig when they finish. Unit tests: 4226 passed.
+
+
+============================================================
+2026-11-29 17:17
+
+- 1. I am wondering why this failed now
+- 2. is the fix a proper fix or a workaround to make the tests pass
+
+It failed now because the new invite test replaced the shared global.appConfig.controller and left it that way. The full suite is one process, and Jest runs files in timing order, so Handlebars files after that one lost contextFilter. Run alone, those files still pass. The repair is in the tests: set inviteExpiryDays on the existing controller and restore it, and the older log and markdown suites now put appConfig back too. Handlebars itself was left alone.
+
+
+============================================================
+2026-11-29 17:24
+
+- that looks fragile
+- why not use/define appConfig once,
+- then add/remove or change/restore settings as needed?
+
+The suite config is left in place. The invite test only sets inviteExpiryDays and puts that field back. The log debug tests only set debug and debugTtl, and the log model tests put the same appConfig back after they clear globals. The markdown tests only swap system.appDir and system.siteDir for the fixture tree, then restore those two fields. Unit tests: 4226 passed.
+
+
+============================================================
+2026-11-29 17:36
+
+do we have a good test coverage for the new features?
+
+The server rules are covered: create, invite token, mail failure keeps the link, suspended and terminated refuse the write, terms, classifier, resend, and the change-password step including reuse. Gaps: a directory-owned password skipping the force-change step, an admin clearing the flag on an invite, a non-positive inviteExpiryDays falling back to 7, and the pages (text box, badge, suspended title).
+
+
+============================================================
+2026-11-29 17:43
+
+add low hanging fruit tests
+
+Added three tests. A directory-owned password does not get the change-password step. Clearing mustChangePassword on an invite is refused, and the same request with a password is saved. inviteExpiryDays falls back to 7 when missing, zero, negative, or not a number, and 10.9 becomes 10. Those three files: 209 passed.
+
+
+============================================================

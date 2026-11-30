@@ -7,13 +7,13 @@
  *                   limiters, the detached send, and the mechanism-only contract (no status,
  *                   hasLocalPassword or restriction checks anywhere in this layer)
  * @file            webapp/tests/unit/model/user-password-reset.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           85%, Cursor 3.21, Grok 4.7
+ * @genai           85%, Cursor 3.32, Grok 4.7
  */
 
 import { describe, test, expect, beforeAll, beforeEach, afterEach, jest } from '@jest/globals';
@@ -206,12 +206,23 @@ describe('UserModel password reset primitives (W-206)', () => {
 
         test('accepts a matching token and, crucially, does NOT consume it - a reload must not destroy the only way in', async () => {
             global.RedisManager.cacheGetToken.mockResolvedValue(await bcrypt.hash('the-real-secret', 10));
+            jest.spyOn(UserModel, 'findById').mockResolvedValue(mockUser);
 
             const first = await UserModel.verifyPasswordResetToken(mockReq, `${USER_ID}.the-real-secret`);
             const second = await UserModel.verifyPasswordResetToken(mockReq, `${USER_ID}.the-real-secret`);
 
             expect(first).toEqual({ valid: true, errorCode: null });
             expect(second).toEqual({ valid: true, errorCode: null });
+            expect(global.RedisManager.cacheDelToken).not.toHaveBeenCalled();
+        });
+
+        test('a suspended account is not a usable link, and the token is left in place', async () => {
+            global.RedisManager.cacheGetToken.mockResolvedValue(await bcrypt.hash('the-real-secret', 10));
+            jest.spyOn(UserModel, 'findById').mockResolvedValue({ ...mockUser, status: 'suspended' });
+
+            const result = await UserModel.verifyPasswordResetToken(mockReq, `${USER_ID}.the-real-secret`);
+
+            expect(result).toEqual({ valid: false, errorCode: 'ACCOUNT_SUSPENDED' });
             expect(global.RedisManager.cacheDelToken).not.toHaveBeenCalled();
         });
     });
@@ -272,6 +283,7 @@ describe('UserModel password reset primitives (W-206)', () => {
             expect(UserModel.updateById).toHaveBeenCalledWith(USER_ID, expect.objectContaining({
                 password: 'a-good-password',
                 hasLocalPassword: true,
+                mustChangePassword: false,
                 emailVerified: true,
                 emailVerifiedAt: expect.any(Date),
                 updatedBy: 'pruser'
@@ -293,12 +305,25 @@ describe('UserModel password reset primitives (W-206)', () => {
             expect(result.user).not.toHaveProperty('passwordHash');
         });
 
-        test('mechanism only: a suspended account is still reset here - eligibility is the controller\'s call, not the model\'s', async () => {
+        test('a suspended account is not given a password, and the link is left in place', async () => {
             UserModel.findById.mockResolvedValue({ ...mockUser, status: 'suspended', hasLocalPassword: false });
 
             const result = await UserModel.resetPasswordByToken(mockReq, validToken, 'a-good-password');
 
-            expect(result.success).toBe(true);
+            expect(result).toEqual(expect.objectContaining({
+                success: false, errorCode: 'ACCOUNT_SUSPENDED', user: null
+            }));
+            expect(UserModel.updateById).not.toHaveBeenCalled();
+            expect(global.RedisManager.cacheDelToken).not.toHaveBeenCalled();
+        });
+
+        test('a terminated account is not given a password either', async () => {
+            UserModel.findById.mockResolvedValue({ ...mockUser, status: 'terminated' });
+
+            const result = await UserModel.resetPasswordByToken(mockReq, validToken, 'a-good-password');
+
+            expect(result.errorCode).toBe('ACCOUNT_TERMINATED');
+            expect(UserModel.updateById).not.toHaveBeenCalled();
         });
 
         test('refuses a directory-owned password without writing one, and consumes the link (W-261)', async () => {
@@ -353,6 +378,105 @@ describe('UserModel password reset primitives (W-206)', () => {
 
             await expect(UserModel.sendPasswordResetSsoNotice(mockReq, mockUser)).resolves.toBeUndefined();
             await expect(UserModel.sendPasswordChangedNotice(mockReq, mockUser)).resolves.toBeUndefined();
+        });
+    });
+
+    describe('W-271: invite link', () => {
+        test('mustChangePassword defaults to false and is absent-as-false', () => {
+            expect(UserModel.baseSchema.mustChangePassword).toEqual({ type: 'boolean', default: false });
+            const stamped = UserModel.applyDefaults({});
+            expect(stamped.mustChangePassword).toBe(false);
+            const invited = UserModel.applyDefaults({ mustChangePassword: true });
+            expect(invited.mustChangePassword).toBe(true);
+        });
+
+        test('isInvitedAccount is an invited local user and not an external-auth user', () => {
+            expect(UserModel.isInvitedAccount({
+                mustChangePassword: true, hasLocalPassword: false, passwordManagedBy: ''
+            })).toBe(true);
+            expect(UserModel.isInvitedAccount({
+                mustChangePassword: false, hasLocalPassword: false
+            })).toBe(false);
+            expect(UserModel.isInvitedAccount({
+                mustChangePassword: true, hasLocalPassword: false, passwordManagedBy: 'auth-ldap'
+            })).toBe(false);
+            expect(UserModel.isInvitedAccount({
+                mustChangePassword: true, hasLocalPassword: true
+            })).toBe(false);
+        });
+
+        test('getInviteExpiryDays falls back to 7 unless the setting is a positive number', () => {
+            const userConfig = global.appConfig.controller.user;
+            const hadExpiry = Object.prototype.hasOwnProperty.call(userConfig, 'inviteExpiryDays');
+            const previousExpiry = userConfig.inviteExpiryDays;
+            try {
+                delete userConfig.inviteExpiryDays;
+                expect(UserModel.getInviteExpiryDays()).toBe(7);
+                userConfig.inviteExpiryDays = 0;
+                expect(UserModel.getInviteExpiryDays()).toBe(7);
+                userConfig.inviteExpiryDays = -3;
+                expect(UserModel.getInviteExpiryDays()).toBe(7);
+                userConfig.inviteExpiryDays = 'nope';
+                expect(UserModel.getInviteExpiryDays()).toBe(7);
+                userConfig.inviteExpiryDays = 10.9;
+                expect(UserModel.getInviteExpiryDays()).toBe(10);
+            } finally {
+                if (hadExpiry) userConfig.inviteExpiryDays = previousExpiry;
+                else delete userConfig.inviteExpiryDays;
+            }
+        });
+
+        test('generateRandomPassword meets policy and skips ambiguous glyphs', () => {
+            const password = UserModel.generateRandomPassword();
+            expect(() => UserModel.validatePassword(password)).not.toThrow();
+            expect(password).toHaveLength(16);
+            expect(password).not.toMatch(/[0O1lI]/);
+        });
+
+        test('issueAccountInvite stores the token for inviteExpiryDays and mails the invite key', async () => {
+            const userConfig = global.appConfig.controller.user;
+            const hadExpiry = Object.prototype.hasOwnProperty.call(userConfig, 'inviteExpiryDays');
+            const previousExpiry = userConfig.inviteExpiryDays;
+            userConfig.inviteExpiryDays = 7;
+            let result;
+            try {
+                result = await UserModel.issueAccountInvite(mockReq, mockUser, {
+                    enforceSendLimit: false,
+                    awaitSend: true
+                });
+            } finally {
+                if (hadExpiry) userConfig.inviteExpiryDays = previousExpiry;
+                else delete userConfig.inviteExpiryDays;
+            }
+
+            expect(result.success).toBe(true);
+            expect(result.emailSent).toBe(true);
+            expect(result.inviteUrl).toMatch(
+                new RegExp(`^https://example\\.com/auth/reset-password\\.shtml\\?token=${USER_ID}\\..+&invite=1$`)
+            );
+            expect(global.RedisManager.cacheSetToken).toHaveBeenCalledWith(
+                'controller:user:passwordResetLink', USER_ID, expect.any(String), 7 * 86400
+            );
+            expect(EmailController.sendEmailFromTranslation).toHaveBeenCalledWith(mockReq, expect.objectContaining({
+                key: 'model.user.accountInvite',
+                context: expect.objectContaining({ expiryDays: '7', inviteUrl: result.inviteUrl })
+            }));
+        });
+
+        test('keeps the token when mail fails so the copy link still works', async () => {
+            EmailController.sendEmailFromTranslation.mockResolvedValue({
+                success: false, error: 'connect ECONNREFUSED'
+            });
+
+            const result = await UserModel.issueAccountInvite(mockReq, mockUser, {
+                enforceSendLimit: false,
+                awaitSend: true
+            });
+
+            expect(result.success).toBe(true);
+            expect(result.emailSent).toBe(false);
+            expect(result.inviteUrl).toEqual(expect.any(String));
+            expect(global.RedisManager.cacheDelToken).not.toHaveBeenCalled();
         });
     });
 });

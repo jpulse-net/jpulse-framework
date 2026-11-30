@@ -3,32 +3,26 @@
  * @tagline         Unit tests for Markdown Controller
  * @description     Tests for markdown controller functions
  * @file            webapp/tests/unit/controller/markdown.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.14, Claude Sonnet 5
+ * @genai           80%, Cursor 3.32, Grok 4.7
  */
 
-import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, afterAll, jest } from '@jest/globals';
 import fs from 'fs/promises';
 import path from 'path';
 import MarkdownController from '../../../controller/markdown.js';
 
-// Mock global appConfig - use relative path from webapp directory
-global.appConfig = {
-    system: {
-        appDir: path.resolve(__dirname, '../../..'),
-        siteDir: path.resolve(__dirname, '../../../site/webapp')
-    },
-    controller: {
-        markdown: {
-            cache: true
-        }
-    }
-};
+// Point the docs roots at this fixture tree for this file, then put them back.
+const systemConfig = global.appConfig.system;
+const previousAppDir = systemConfig.appDir;
+const previousSiteDir = systemConfig.siteDir;
+systemConfig.appDir = path.resolve(__dirname, '../../..');
+systemConfig.siteDir = path.resolve(__dirname, '../../../site/webapp');
 
 // Mock LogController
 jest.mock('../../../controller/log.js', () => ({
@@ -42,6 +36,11 @@ jest.mock('../../../utils/common.js', () => ({
 }));
 
 describe('MarkdownController', () => {
+    afterAll(() => {
+        systemConfig.appDir = previousAppDir;
+        systemConfig.siteDir = previousSiteDir;
+    });
+
     // Use appConfig.system.siteDir as the base for all paths
     const testSiteDir = path.join(global.appConfig.system.siteDir, 'static', 'assets', 'test-docs');
 

@@ -3,16 +3,16 @@
  * @tagline         Unit tests for log model and controller basic functionality
  * @description     This file contains unit tests for the log model and controller
  * @file            webapp/tests/unit/log/log-basic.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.20, Grok 4.6
+ * @genai           80%, Cursor 3.32, Grok 4.7
  */
 
-import { describe, test, expect, beforeEach, afterEach, beforeAll, jest } from '@jest/globals';
+import { describe, test, expect, beforeEach, afterEach, beforeAll, afterAll, jest } from '@jest/globals';
 import LogModel from '../../../model/log.js';
 import ConfigModel from '../../../model/config.js';
 import CommonUtils from '../../../utils/common.js';
@@ -20,14 +20,7 @@ import LogController from '../../../controller/log.js';
 import TestUtils from '../../helpers/test-utils.js';
 import CounterManager from '../../../utils/time-based-counters.js';
 
-// Set up global appConfig for tests
-global.appConfig = {
-    controller: {
-        log: {
-            maxMsgLength: 256
-        }
-    }
-};
+const suiteConfig = global.appConfig;
 
 describe('Log Model Basic Functionality', () => {
     let mockCollection;
@@ -56,6 +49,7 @@ describe('Log Model Basic Functionality', () => {
             LogModel.getCollection = originalGetDb;
         }
         TestUtils.cleanupGlobalMocks();
+        global.appConfig = suiteConfig;
         jest.resetModules();
     });
 
@@ -962,18 +956,17 @@ describe('Log Controller debug areas (W-243)', () => {
         ip: '192.168.1.100'
     };
 
+    const createdLog = !global.appConfig.controller.log;
+    if (createdLog) global.appConfig.controller.log = {};
+    const logConfig = global.appConfig.controller.log;
+    const savedDebug = logConfig.debug;
+    const savedDebugTtl = logConfig.debugTtl;
+
     beforeEach(() => {
         originalEnv = process.env.JPULSE_LOG_DEBUG;
         delete process.env.JPULSE_LOG_DEBUG;
-        global.appConfig = {
-            controller: {
-                log: {
-                    maxMsgLength: 256,
-                    debug: [],
-                    debugTtl: 30
-                }
-            }
-        };
+        logConfig.debug = [];
+        logConfig.debugTtl = 30;
         LogController._resetDebugStateForTests();
         originalConsoleLog = console.log;
         consoleLogs = [];
@@ -983,6 +976,8 @@ describe('Log Controller debug areas (W-243)', () => {
     });
 
     afterEach(() => {
+        logConfig.debug = savedDebug;
+        logConfig.debugTtl = savedDebugTtl;
         console.log = originalConsoleLog;
         LogController._resetDebugStateForTests();
         if (originalEnv === undefined) {
@@ -991,6 +986,10 @@ describe('Log Controller debug areas (W-243)', () => {
             process.env.JPULSE_LOG_DEBUG = originalEnv;
         }
         jest.useRealTimers();
+    });
+
+    afterAll(() => {
+        if (createdLog) delete global.appConfig.controller.log;
     });
 
     test('logDebug is suppressed by default and prints when its area is enabled', async () => {

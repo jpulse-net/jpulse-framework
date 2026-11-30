@@ -1,4 +1,4 @@
-# jPulse Docs / Site Administration v2.0.17
+# jPulse Docs / Site Administration v2.0.18
 
 Complete guide to managing your jPulse site through the admin interface.
 
@@ -170,19 +170,38 @@ See **Broadcast Message Configuration** section above.
 
 Manage user accounts, roles, and permissions through the admin interface.
 
-**Access**: `/admin/user.shtml` (requires `admin` or `root` role)
+**Access**: `/admin/users.shtml` (requires `admin` or `root` role)
 
 ### Features
 
 - View all users with search and filtering
-- Create new user accounts
+- Add a user and let them choose their own password from an emailed link
 - Edit user profiles and roles
-- Disable/delete user accounts
-- Last admin protection (prevents removing the last admin)
+- Disable a user account by setting its status
+- Require a new password at the next sign-in
+- Last admin protection (prevents removing the last admin role, and prevents suspending the last admin)
 - See which accounts are temporarily locked (a Locked badge next to the account status), and filter the list to locked accounts from the status filter
 - Unlock an account that was locked by repeated failed logins (see below)
 
-See [Security & Authentication Guide](security-and-auth.md) for detailed information about roles, permissions, and authentication.
+See [Security & Authentication Guide](security-and-auth.md) for roles, permissions, and authentication.
+
+### Adding a User
+
+**Users** → **Add user** asks for first name, last name, email, username, and role. There is no password field. The administrator never sees or chooses the password.
+
+The account is created active. The person cannot sign in until they open the invite and choose a password. The Users list shows an **Invited** badge beside Active until they do. The email address stays unverified until that same step; opening the link is the proof, so they are not asked to verify the address a second time.
+
+**The link.** An email is sent when mail is configured. The same address is shown in a box under the form so it can be copied if the email does not arrive. Use **Copy invite link**. Opening that address in the same browser signs the new person in and replaces the admin session, so try it in a private window. The link lasts 7 days (`controller.user.inviteExpiryDays` in `app.conf`, read live). A normal password-reset link is still one hour.
+
+**Send it again.** Open the user's profile, **Security**, **Resend invite**. That emails a new link, shows it in a box on the page, and the previous link stops working. While the invite is still open, **Forgot password?** on the login page also sends a new link. The reply is the same generic sentence used for any address.
+
+**Cancel the invite.** Set the account status to `suspended` or `terminated`. The existing link then refuses to set a password, and **Forgot password?** does not send a new one. The link is kept: setting the status back to `active` makes that same link work again until it expires. `inactive` blocks sign-in, but an invite link can still set a password, so it does not cancel an invite. There is no delete-user action.
+
+**After they choose a password.** The Invited badge goes away, the address is verified, and the next sign-in goes straight in (any later sign-in step, such as MFA, still applies).
+
+### Require a New Password at Next Sign-in
+
+On the profile **Security** panel, for someone who already has a password, **Require a new password at next sign-in** starts unchecked. Leave it unchecked when setting a password and that password signs them in. Check it and the next sign-in asks for a different password before the session starts. The password they just typed is refused. The row is hidden for an invited account and for an account whose password is managed by a directory.
 
 ### Unlocking an Account
 
@@ -380,7 +399,9 @@ Application configuration is stored in JavaScript files, not MongoDB. This is fo
     middleware: {
         session: {
             secret: process.env.SESSION_SECRET,
-            maxAge: 3600000  // 1 hour
+            cookie: {
+                maxAge: 28800000  // 8 hours, from sign-in
+            }
         }
     },
 

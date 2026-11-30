@@ -3,8 +3,8 @@
  * @tagline         Structure tests for the UrlFetch demo page
  * @description     Page, admin-only API, dashboard card, and nav entry
  * @file            webapp/tests/unit/site/hello-fetch-structure.test.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

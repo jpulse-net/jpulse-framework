@@ -4,13 +4,13 @@
  * @tagline         Admin user profile management with view and edit capabilities
  * @description     Admin user profile management (always-edit, aligned with /user/settings)
  * @file            webapp/view/admin/user-profile.shtml
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -87,6 +87,11 @@
             font-size: 0.85em;
         }
 
+        .local-invite-url {
+            width: 100%;
+            margin: 8px 0 12px;
+        }
+
         /* W-174: header right block (avatar + name + status) */
         .local-admin-header-info {
             display: flex;
@@ -136,6 +141,7 @@
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
+            margin-top: 16px;
         }
 
         .local-plugin-card-description {
@@ -283,12 +289,27 @@
                 <!-- Panel: Security (admin password override, W-206 mailed reset link) -->
                 <div id="panel-security" class="jp-panel">
                     <div class="jp-card jp-schema-section">
-                        <div class="jp-info-box">
+                        <div class="jp-info-box" id="adminResetHelp">
                             <p>{{i18n.view.admin.userProfile.resetLinkNote}}</p>
                             <p id="adminSecurityNote">{{i18n.view.admin.userProfile.securityNote}}</p>
                         </div>
                         <div id="adminPasswordManagedNote" class="jp-info-box jp-hidden">
                             <p>{{i18n.view.admin.userProfile.securityNoteManagedExternally}}</p>
+                        </div>
+                        <div id="adminInviteNote" class="jp-info-box jp-hidden">
+                            <p>{{i18n.view.admin.userProfile.invitePendingNote}}</p>
+                            <p class="jp-hidden" id="inviteLinkRow">
+                                <input type="text" id="inviteLinkUrl" class="jp-form-input local-invite-url" readonly onclick="this.select()">
+                            </p>
+                            <button type="button" class="jp-btn jp-btn-secondary jp-hidden" id="copyProfileInviteBtn" onclick="copyProfileInviteLink()">
+                                {{i18n.view.admin.userProfile.copyInviteLink}}
+                            </button>
+                        </div>
+                        <div id="forceChangeRow" class="jp-form-group">
+                            <label class="jp-form-label" for="mustChangePassword">
+                                <input type="checkbox" id="mustChangePassword">
+                                {{i18n.view.admin.userProfile.requirePasswordChange}}
+                            </label>
                         </div>
                         {{!-- W-206: mailing a link is the better default - the admin never learns
                              the password, it expires in an hour, and only the mailbox holder can
@@ -402,6 +423,11 @@
                 document.getElementById('loadingState').style.display = 'none';
                 document.getElementById('errorState').classList.remove('jp-hidden');
                 return;
+            }
+
+            const forceChangeBox = document.getElementById('mustChangePassword');
+            if (forceChangeBox) {
+                forceChangeBox.addEventListener('change', saveForceChange);
             }
 
             await loadRoles();
@@ -724,6 +750,7 @@
 
             // Build fields display
             const fieldsHtml = renderCardFields(blockKey, blockDef, userData);
+            const actionsHtml = renderCardActions(blockKey, cardConfig.actions || [], userData);
 
             return `
                 <div class="jp-card local-plugin-card" id="card-${blockKey}"${styleAttr}>
@@ -731,6 +758,7 @@
                     <div class="local-plugin-field-grid">
                         ${fieldsHtml}
                     </div>
+                    ${actionsHtml ? `<div class="local-plugin-card-actions">${actionsHtml}</div>` : ''}
                 </div>
             `;
         }
@@ -745,7 +773,7 @@
                     const style = action.style || 'secondary';
                     const icon = action.icon ? `${action.icon} ` : '';
                     const btnClass = `jp-btn jp-btn-${style} jp-btn-sm`;
-                    return `<button class="${btnClass}" onclick="handlePluginAction('${blockKey}', ${JSON.stringify(action).replace(/'/g, "\\'").replace(/"/g, '&quot;')})">${icon}${action.label}</button>`;
+                    return `<button type="button" class="${btnClass}" onclick="handlePluginAction('${blockKey}', ${JSON.stringify(action).replace(/'/g, "\\'").replace(/"/g, '&quot;')})">${icon}${action.label}</button>`;
                 })
                 .join('');
         }
@@ -945,11 +973,11 @@
 
                 case 'date':
                     if (!value) return '<span style="color: var(--jp-theme-text-muted, #999);">—</span>';
-                    return new Date(value).toLocaleDateString();
+                    return jPulse.date.formatLocalDate(value);
 
                 case 'datetime':
                     if (!value) return '<span style="color: var(--jp-theme-text-muted, #999);">—</span>';
-                    return new Date(value).toLocaleString();
+                    return jPulse.date.formatLocalDateAndTime(value);
 
                 case 'count':
                     if (Array.isArray(value)) {
@@ -1051,6 +1079,8 @@
             updateEmailVerifiedAtLine(user);
             updateSendResetLinkButton(user);
             updateDirectoryManagedPassword(user);
+            updateInviteState(user);
+            updateForceChangeCheckbox(user);
             updateLockStatus(user);
 
             // W-174: Set roles select (options already populated by loadRoles)
@@ -1108,24 +1138,82 @@
         // check the login page uses for "Forgot password?".
         const PASSWORD_RESET_AVAILABLE = {{#if passwordResetAvailable}}true{{else}}false{{/if}};
 
+        function isInvitedUser(user) {
+            return !!(user && user.mustChangePassword === true && user.hasLocalPassword === false && !user.passwordManagedBy);
+        }
+
         function updateSendResetLinkButton(user) {
             const btn = document.getElementById('sendResetLinkBtn');
             const wrap = document.getElementById('sendResetLinkWrap');
             if (!btn || !wrap) return;
+            const invited = isInvitedUser(user);
+            btn.textContent = invited
+                ? `{{i18n.view.admin.userProfile.resendInvite}}`
+                : `{{i18n.view.admin.userProfile.sendResetLink}}`;
             let title = '';
-            if (!PASSWORD_RESET_AVAILABLE) {
-                title = `{{i18n.view.admin.userProfile.sendResetLinkUnavailable}}`;
-            } else if (user.status === 'suspended') {
+            if (user.status === 'suspended') {
                 title = `{{i18n.view.admin.userProfile.sendResetLinkBlockedSuspended}}`;
             } else if (user.status === 'terminated') {
                 title = `{{i18n.view.admin.userProfile.sendResetLinkBlockedTerminated}}`;
             } else if (user.passwordManagedBy) {
                 title = `{{i18n.view.admin.userProfile.sendResetLinkBlockedManaged}}`;
-            } else if (user.hasLocalPassword === false) {
+            } else if (!invited && user.hasLocalPassword === false) {
                 title = `{{i18n.view.admin.userProfile.sendResetLinkBlockedSso}}`;
+            } else if (!invited && !PASSWORD_RESET_AVAILABLE) {
+                title = `{{i18n.view.admin.userProfile.sendResetLinkUnavailable}}`;
             }
             btn.disabled = !!title;
             wrap.title = title;
+        }
+
+        function updateInviteState(user) {
+            const invited = isInvitedUser(user);
+            const note = document.getElementById('adminInviteNote');
+            const fields = document.getElementById('adminPasswordFields');
+            if (note) note.classList.toggle('jp-hidden', !invited);
+            const resetHelp = document.getElementById('adminResetHelp');
+            if (resetHelp) resetHelp.classList.toggle('jp-hidden', invited);
+            if (fields && !user.passwordManagedBy) fields.classList.toggle('jp-hidden', invited);
+        }
+
+        function updateForceChangeCheckbox(user) {
+            const row = document.getElementById('forceChangeRow');
+            const box = document.getElementById('mustChangePassword');
+            if (!row || !box) return;
+            const applicable = user.hasLocalPassword !== false && !user.passwordManagedBy;
+            row.classList.toggle('jp-hidden', !applicable);
+            box.checked = user.mustChangePassword === true;
+        }
+
+        async function saveForceChange() {
+            const box = document.getElementById('mustChangePassword');
+            if (!box || !currentUsername) return;
+            try {
+                const result = await jPulse.api.put(
+                    `/api/1/user?username=${encodeURIComponent(currentUsername)}`,
+                    { mustChangePassword: box.checked }
+                );
+                if (result.success) {
+                    jPulse.UI.toast.success(`{{i18n.view.admin.userProfile.requirePasswordChangeSaved}}`);
+                } else {
+                    box.checked = !box.checked;
+                    jPulse.UI.toast.error(result.error || `{{i18n.view.admin.userProfile.passwordSetFailed}}`);
+                }
+            } catch (error) {
+                box.checked = !box.checked;
+                jPulse.UI.toast.error(`{{i18n.view.admin.userProfile.networkError}}`.replace('%ERROR%', error.message));
+            }
+        }
+
+        async function copyProfileInviteLink() {
+            const url = document.getElementById('inviteLinkUrl').value;
+            if (!url) return;
+            try {
+                await navigator.clipboard.writeText(url);
+                jPulse.UI.toast.success(`{{i18n.view.admin.userProfile.inviteCopied}}`);
+            } catch (error) {
+                jPulse.UI.toast.error(`{{i18n.view.admin.userProfile.inviteCopyFailed}}`);
+            }
         }
 
         // W-261: a directory-owned password has no form. The reset-link button stays, disabled.
@@ -1144,20 +1232,36 @@
              exists, so a generic failure would just leave them waiting for mail that isn't coming. --}}
         async function sendPasswordResetLink() {
             const btn = document.getElementById('sendResetLinkBtn');
-            if (!PASSWORD_RESET_AVAILABLE || btn?.disabled) return;
+            if (btn?.disabled) return;
+            const invited = btn.textContent === `{{i18n.view.admin.userProfile.resendInvite}}`;
 
             const confirmResult = await jPulse.UI.confirmDialog({
-                title: `{{i18n.view.admin.userProfile.sendResetLinkConfirmTitle}}`,
-                message: `{{i18n.view.admin.userProfile.sendResetLinkConfirmMessage}}`.replace('%USERNAME%', currentUsername),
-                buttons: [`{{i18n.view.admin.userProfile.cancel}}`, `{{i18n.view.admin.userProfile.sendResetLinkConfirmButton}}`]
+                title: invited
+                    ? `{{i18n.view.admin.userProfile.resendInviteConfirmTitle}}`
+                    : `{{i18n.view.admin.userProfile.sendResetLinkConfirmTitle}}`,
+                message: (invited
+                    ? `{{i18n.view.admin.userProfile.resendInviteConfirmMessage}}`
+                    : `{{i18n.view.admin.userProfile.sendResetLinkConfirmMessage}}`).replace('%USERNAME%', currentUsername),
+                buttons: [`{{i18n.view.admin.userProfile.cancel}}`, invited
+                    ? `{{i18n.view.admin.userProfile.resendInviteConfirmButton}}`
+                    : `{{i18n.view.admin.userProfile.sendResetLinkConfirmButton}}`]
             });
-            if (confirmResult.button !== `{{i18n.view.admin.userProfile.sendResetLinkConfirmButton}}`) return;
+            const confirmLabel = invited
+                ? `{{i18n.view.admin.userProfile.resendInviteConfirmButton}}`
+                : `{{i18n.view.admin.userProfile.sendResetLinkConfirmButton}}`;
+            if (confirmResult.button !== confirmLabel) return;
 
             jPulse.form.setLoadingState(btn, true, `{{i18n.view.admin.userProfile.sendingResetLink}}`);
             try {
                 const result = await jPulse.api.post('/api/1/user/password-reset/send', { username: currentUsername });
                 if (result.success) {
                     jPulse.UI.toast.success(result.message);
+                    if (result.inviteUrl) {
+                        const inviteLink = document.getElementById('inviteLinkUrl');
+                        inviteLink.value = result.inviteUrl;
+                        document.getElementById('inviteLinkRow').classList.remove('jp-hidden');
+                        document.getElementById('copyProfileInviteBtn').classList.remove('jp-hidden');
+                    }
                 } else {
                     jPulse.UI.toast.error(result.error, { duration: 8000 });
                 }
@@ -1165,8 +1269,10 @@
                 jPulse.UI.toast.error(`{{i18n.view.admin.userProfile.networkError}}`.replace('%ERROR%', error.message));
             } finally {
                 jPulse.form.setLoadingState(btn, false);
-                // setLoadingState re-enables the control - put the site-wide veto back
-                if (!PASSWORD_RESET_AVAILABLE) btn.disabled = true;
+                // setLoadingState re-enables the control - put the eligibility veto back.
+                // The wrapper title is set only when the button should stay disabled.
+                const wrap = document.getElementById('sendResetLinkWrap');
+                if (wrap && wrap.title) btn.disabled = true;
             }
         }
 
@@ -1492,9 +1598,14 @@
             }
 
             try {
+                const forceBox = document.getElementById('mustChangePassword');
+                const payload = { password: newPassword };
+                if (forceBox && !document.getElementById('forceChangeRow').classList.contains('jp-hidden')) {
+                    payload.mustChangePassword = forceBox.checked;
+                }
                 const result = await jPulse.api.put(
                     `/api/1/user?username=${encodeURIComponent(currentUsername)}`,
-                    { password: newPassword }
+                    payload
                 );
                 if (result.success) {
                     jPulse.UI.toast.success('{{i18n.view.admin.userProfile.passwordSetSuccess}}');

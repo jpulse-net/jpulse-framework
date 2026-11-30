@@ -3,13 +3,13 @@
  * @tagline         Routes of the jPulse Framework
  * @description     This is the routing file for the jPulse Framework
  * @file            webapp/route.js
- * @version         2.0.17
- * @release         2026-11-26
+ * @version         2.0.18
+ * @release         2026-11-29
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 import path from 'path';
@@ -109,6 +109,8 @@ router.get('/api/1/cache/stats', CacheController.getStats);
 // User API routes (with authentication middleware where needed)
 // IMPORTANT: Specific routes must come before parameterized routes (:id)
 router.post('/api/1/user/signup', UserController.signup);
+// W-271: admin creates an invited account (random unseen hash + set-password link)
+router.post('/api/1/user', AuthController.requireAdminRole(), UserController.create);
 router.put('/api/1/user/password', AuthController.requireAuthentication, UserController.changePassword);
 // W-205: email verification - confirm route needs no auth (token proves identity on its own);
 // the other two ride an existing session (self-service resend/verify, e.g. 'nag' mode)

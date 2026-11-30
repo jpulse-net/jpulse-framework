@@ -1,4 +1,4 @@
-# jPulse Docs / REST API Reference v2.0.17
+# jPulse Docs / REST API Reference v2.0.18
 
 Complete REST API documentation for the jPulse Framework `/api/1/*` endpoints with routing, authentication, and access control information.
 
@@ -84,6 +84,7 @@ AuthController.userIsAuthorized(user, roleOrRoles) // roleOrRoles: string or arr
 #### Admin Endpoints (Admin/Root Roles Required)
 Admin roles are defined in **site config** (Admin → Site Configuration → General, `/admin/config.shtml#general-tab`) and read at runtime via `ConfigModel.getEffectiveAdminRoles()`. They are not read from app.conf.
 
+- `POST /api/1/user` - Create an invited user (no password is chosen by the admin)
 - `GET /api/1/user/search` - User management and search
 - `POST /api/1/user/password-reset/send` - Email a user a password reset link
 - `POST /api/1/user/unlock` - Clear a brute-force account lock
@@ -1125,13 +1126,17 @@ follows `page`.
 ```
 
 Returned when the account's status (or `localAuthRestriction`) would make a sign-in fail anyway.
-`accountStatus` is absent for the restriction case; `accountMessage` explains either.
+`pending` and `inactive` are this case: the password is written, and `accountMessage` explains why
+there is no session. `accountStatus` is absent for the restriction case.
 
 **Error Responses:**
 - **400**: Missing new password (`MISSING_PASSWORD`), dead link (`PASSWORD_RESET_INVALID_TOKEN` /
-  `PASSWORD_RESET_EXPIRED`), or a password that fails the policy (`PASSWORD_POLICY_ERROR` — the
+  `PASSWORD_RESET_EXPIRED`), an invite link submitted without accepting the terms
+  (`TERMS_NOT_ACCEPTED`), or a password that fails the policy (`PASSWORD_POLICY_ERROR` — the
   token is **not** consumed, so the same link can be used again)
-- **403**: `PASSWORD_RESET_UNAVAILABLE` or `LOGIN_DISABLED`
+- **403**: `PASSWORD_RESET_UNAVAILABLE`, `LOGIN_DISABLED`, `ACCOUNT_SUSPENDED`, or
+  `ACCOUNT_TERMINATED`. A suspended or terminated account is refused before any password is
+  written, and the token stays valid until it expires
 - **409**: The password is owned by a directory plugin (`PASSWORD_MANAGED_EXTERNALLY`); the link is consumed and no password is written
 - **429**: Too many attempts (`PASSWORD_RESET_RATE_LIMITED` — see [Rate Limiting](security-and-auth.md#rate-limiting)); response includes `retryAfter` (seconds)
 
@@ -1211,6 +1216,39 @@ acting administrator's username.
 - **500**: Internal server error
 
 ### Administrative User Management
+
+#### Create an Invited User
+Creates an active account and a set-password link. The admin does not choose or see a password.
+
+**Route:** `POST /api/1/user`
+**Middleware:** `AuthController.requireAdminRole()`
+**Authentication:** Required (admin role)
+
+**Request Body:**
+```json
+{
+    "profile": { "firstName": "Jane", "lastName": "Doe" },
+    "email": "jane@example.com",
+    "username": "jane",
+    "role": "user"
+}
+```
+
+`username` defaults to the email local-part. `role` must be one of the site's effective roles and defaults to `user`.
+
+**Success Response (201):**
+```json
+{
+    "success": true,
+    "data": {
+        "user": { "username": "jane", "email": "jane@example.com" },
+        "inviteUrl": "https://example.com/auth/reset-password.shtml?token=...&invite=1",
+        "emailSent": true
+    }
+}
+```
+
+The account cannot sign in until that link is used. The link lasts `controller.user.inviteExpiryDays` days (default 7). If mail fails, `emailSent` is false and `inviteUrl` is still returned; the token is kept. Hand the address over in a private window. Opening it in the admin's own browser signs the new person in and replaces the admin session. See [Adding a User](site-administration.md#adding-a-user).
 
 #### Get Public User Profile
 Get a public user profile by ObjectId or username with config-controlled access and field filtering.

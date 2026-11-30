@@ -1,6 +1,28 @@
-# jPulse Docs / Version History v2.0.17
+# jPulse Docs / Version History v2.0.18
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.18, W-271, 2026-11-29
+
+**Commit:** `W-271, v2.0.18, 2026-11-29: Auth: admin invite and force password change`
+
+**FEATURE RELEASE**: An admin can add a user without choosing a password. The person gets a set-password link. A separate checkbox forces a new password at the next sign-in for someone who already has one.
+
+**Objective**: Replace the shared-password handoff. An invited account cannot sign in until the link is used. A force-change happens before any session, including MFA. A suspended or terminated account cannot use a link that was already issued.
+
+**Key features**:
+- `POST /api/1/user` (admin) creates an active account with a random unseen hash, `hasLocalPassword: false`, `mustChangePassword: true`, `emailVerified: false`. The admin never sees a password
+- The success panel shows the address in a text box with Copy invite link and Open profile. Opening it in the same browser signs that person in and replaces the admin session
+- The link lasts `controller.user.inviteExpiryDays` days (default 7). A password-reset link stays 1 hour. If mail fails, the token is kept and `inviteUrl` is still returned
+- The invite reuses `/auth/reset-password.shtml` with welcome copy and a required terms checkbox, then `beginAuthenticatedSession()` so MFA and account status still gate the session
+- Resend invite, or Forgot password for that account, replaces the previous link. The profile shows the new address only after a resend, because only the hash is stored
+- Cancel by setting status to suspended or terminated. Verify and confirm refuse before any password is written, and the token stays, so active again reuses the same link until it expires. inactive does not cancel an invite. There is no delete
+- Require a new password at next sign-in is off by default, and hidden for an invite and for a directory-managed password. The change-password step runs at priority 30 and rejects the password just set
+- The session cookie default is 8 hours from sign-in (`middleware.session.cookie.maxAge` 28800000). Activity does not extend it. An existing cookie keeps its old expiry until the next sign-in after a restart
+- Admin logs, the user profile, the API examples, and the hello-app-cluster notifications page format dates with `jPulse.date`. Plugin cards on the user profile render their actions, including Reset MFA
+
+**Documentation**: `docs/security-and-auth.md`, `docs/site-administration.md`, `docs/api-reference.md`
 
 ________________________________________________
 ## v2.0.17, W-202, 2026-11-26

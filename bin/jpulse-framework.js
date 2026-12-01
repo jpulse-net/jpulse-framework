@@ -4,13 +4,13 @@
  * @tagline         Command dispatcher for jPulse Framework tools
  * @description     Dispatches commands to appropriate shell scripts
  * @file            bin/jpulse-framework.js
- * @version         2.0.19
- * @release         2026-11-30
+ * @version         2.0.20
+ * @release         2026-12-01
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 1.7, Claude Sonnet 4
+ * @genai           60%, Cursor 3.32, GPT-Sol 5.6
  */
 
 import { spawn } from 'child_process';
@@ -33,6 +33,8 @@ const commands = {
     'mongodb-setup': './mongodb-setup.sh',
     'db-setup': './mongodb-setup.sh',
     'validate': './jpulse-validate.sh',
+    'test-init': './site-test-init.js',
+    'examples-init': './site-examples-init.js',
     'plugin': './plugin-manager-cli.js'
 };
 
@@ -85,6 +87,8 @@ function showHelp(context) {
         console.log('  setup           - Setup system dependencies (run as root)');
         console.log('  mongodb-setup   - Setup MongoDB database');
         console.log('  validate        - Validate deployment installation');
+        console.log('  test-init       - Initialize or reset site test infrastructure');
+        console.log('  examples-init  - Reinstall bundled hello examples');
         console.log('');
         console.log('Usage:');
         console.log('  npx jpulse <command> [options]');
@@ -94,6 +98,8 @@ function showHelp(context) {
         console.log('  npx jpulse update');
         console.log('  npx jpulse plugin install auth-mfa');
         console.log('  npx jpulse plugin list');
+        console.log('  npx jpulse test-init');
+        console.log('  npx jpulse examples-init --reset');
         console.log('  npx jpulse validate');
     } else {
         // Unknown context - show all commands
@@ -105,6 +111,8 @@ function showHelp(context) {
         console.log('  setup           - Setup system dependencies (run as root)');
         console.log('  mongodb-setup   - Setup MongoDB database');
         console.log('  validate        - Validate deployment installation');
+        console.log('  test-init       - Initialize or reset site test infrastructure');
+        console.log('  examples-init  - Reinstall bundled hello examples');
         console.log('');
         console.log('Usage:');
         console.log('  npx jpulse <command> [options]');

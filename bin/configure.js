@@ -4,13 +4,13 @@
  * @tagline         Interactive site configuration and deployment setup CLI tool
  * @description     Creates and configures jPulse sites with smart detection (W-054)
  * @file            bin/configure.js
- * @version         2.0.19
- * @release         2026-11-30
+ * @version         2.0.20
+ * @release         2026-12-01
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.15, Grok 4.6
+ * @genai           60%, Cursor 3.32, GPT-Sol 5.6
  */
 
 import fs from 'fs';
@@ -20,6 +20,8 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { CONFIG_REGISTRY, buildCompleteConfig, expandAllVariables } from './config-registry.js';
 import { ensureSiteGitignore } from './site-gitignore.js';
+import { copySiteExamples } from './site-examples-init.js';
+import { initializeSiteTests, wireSiteTestPackage } from './site-test-init.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -803,11 +805,12 @@ function createSitePackageJson(config) {
             "@jpulse-net/jpulse-framework": frameworkPackage.version.startsWith('0.') ? `~0` : `^${frameworkPackage.version}`
         },
         engines: {
-            node: ">=16.0.0"
+            node: frameworkPackage.engines.node
         },
         private: true
     };
 
+    wireSiteTestPackage(sitePackage, frameworkPackage, { overwrite: true });
     fs.writeFileSync('package.json', JSON.stringify(sitePackage, null, 4));
 }
 
@@ -894,81 +897,14 @@ function copySiteTemplates(config, frameworkVersion, deploymentType) {
         fs.copyFileSync(licensePath, 'LICENSE');
     }
 
-    // Copy hello controller examples (all hello*.js files)
-    const helloControllerDir = path.join(packageRoot, 'site/webapp/controller');
-    if (fs.existsSync(helloControllerDir)) {
-        // Ensure destination directory exists
-        fs.mkdirSync('site/webapp/controller', { recursive: true });
-
-        // Copy all hello*.js controller files
-        const controllerFiles = fs.readdirSync(helloControllerDir).filter(file =>
-            file.startsWith('hello') && file.endsWith('.js')
-        );
-        controllerFiles.forEach(file => {
-            const srcPath = path.join(helloControllerDir, file);
-            const destPath = path.join('site/webapp/controller', file);
-            const templateContent = fs.readFileSync(srcPath, 'utf8');
-        const processedContent = expandAllVariables(templateContent, config, deploymentType);
-            fs.writeFileSync(destPath, processedContent);
-        });
-    }
-
-    // Copy hello model examples (all hello*.js files)
-    const helloModelDir = path.join(packageRoot, 'site/webapp/model');
-    if (fs.existsSync(helloModelDir)) {
-        // Ensure destination directory exists
-        fs.mkdirSync('site/webapp/model', { recursive: true });
-
-        // Copy all hello*.js model files
-        const modelFiles = fs.readdirSync(helloModelDir).filter(file =>
-            file.startsWith('hello') && file.endsWith('.js')
-        );
-        modelFiles.forEach(file => {
-            const srcPath = path.join(helloModelDir, file);
-            const destPath = path.join('site/webapp/model', file);
-            const templateContent = fs.readFileSync(srcPath, 'utf8');
-            const processedContent = expandAllVariables(templateContent, config, deploymentType);
-            fs.writeFileSync(destPath, processedContent);
-        });
-    }
-
-    // Helper function to recursively copy directory with template processing
-    function copyDirRecursive(srcDir, destDir) {
-        // Ensure destination directory exists
-        fs.mkdirSync(destDir, { recursive: true });
-
-        const entries = fs.readdirSync(srcDir, { withFileTypes: true });
-        entries.forEach(entry => {
-            const srcPath = path.join(srcDir, entry.name);
-            const destPath = path.join(destDir, entry.name);
-
-            if (entry.isDirectory()) {
-                // Recursively copy subdirectories
-                copyDirRecursive(srcPath, destPath);
-            } else {
-                // Copy and process files
-                const templateContent = fs.readFileSync(srcPath, 'utf8');
-                const processedContent = expandAllVariables(templateContent, config, deploymentType);
-                fs.writeFileSync(destPath, processedContent);
-            }
-        });
-    }
-
-    // Copy hello view examples (all hello* directories, recursively)
-    const viewBaseDir = path.join(packageRoot, 'site/webapp/view');
-    if (fs.existsSync(viewBaseDir)) {
-        // Find all hello* directories
-        const viewDirs = fs.readdirSync(viewBaseDir, { withFileTypes: true })
-            .filter(dirent => dirent.isDirectory() && dirent.name.startsWith('hello'))
-            .map(dirent => dirent.name);
-
-        // Copy each hello* directory recursively
-        viewDirs.forEach(dirName => {
-            const srcDir = path.join(viewBaseDir, dirName);
-            const destDir = path.join('site/webapp/view', dirName);
-            copyDirRecursive(srcDir, destDir);
-        });
-    }
+    // Copy hello controller, model, and view examples
+    copySiteExamples({
+        siteRoot: process.cwd(),
+        frameworkRoot: packageRoot,
+        config,
+        deploymentType,
+        expand: expandAllVariables
+    });
 
     // Copy jpulse-common templates (W-098 append mode)
     const siteCommonCssSrc = path.join(packageRoot, 'site/webapp/view/jpulse-common.css.tmpl');
@@ -1285,6 +1221,20 @@ async function setup() {
         // Create site configuration
         console.log('⚙️  Generating site configuration...');
         createSiteConfiguration(deploymentType, config, frameworkPackage.version);
+
+        if (setupType === 'new-site') {
+            // Copy site-owned test infrastructure once, after app.conf identifies this as a site
+            console.log('🧪 Initializing site test infrastructure...');
+            const testInitResult = initializeSiteTests({
+                siteRoot: process.cwd(),
+                frameworkRoot: packageRoot
+            });
+            if (testInitResult.action === 'unchanged') {
+                console.log('ℹ️  Site test infrastructure already exists; keeping it unchanged');
+            } else {
+                console.log('✅ Site test infrastructure initialized');
+            }
+        }
 
         // Generate deployment files if requested
         if (config.generateDeployment) {

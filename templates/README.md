@@ -1,4 +1,4 @@
-# %SITE_NAME% - Site based on jPulse Framework v2.0.19
+# %SITE_NAME% - Site based on jPulse Framework v2.0.20
 
 A production-ready jPulse Framework site created with `npx jpulse configure`.
 
@@ -50,6 +50,7 @@ ___________________________________________________________
 ### Development Deployment
 ```bash
 npm install          # Install dependencies
+npm test             # Run this site's unit and integration tests
 npm run dev          # Start development server
 open http://localhost:8080/
 ```
@@ -78,6 +79,7 @@ pm2 start deploy/ecosystem.prod.config.cjs && pm2 save  # Start production
 - **Main Docs**: https://%DOMAIN_NAME%/jpulse/
 - **Deployment Guide**: https://%DOMAIN_NAME%/jpulse/deployment
 - **Site Customization**: https://%DOMAIN_NAME%/jpulse/site-customization
+- **Site Testing**: https://%DOMAIN_NAME%/jpulse/site-testing
 
 ### Deployment Guides
 - **Site Integration**: `deploy/README.md` (comprehensive deployment procedures)
@@ -96,7 +98,7 @@ pm2 start deploy/ecosystem.prod.config.cjs && pm2 save  # Start production
  * @site            %SITE_NAME%
  * @generated       %GENERATION_DATE%
  * @file            templates/README.md
- * @release         2026-11-30
+ * @release         2026-12-01
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

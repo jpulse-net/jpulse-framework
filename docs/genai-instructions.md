@@ -1,4 +1,4 @@
-# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.19
+# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.20
 
 Instructions for AI assistants working with jPulse Framework site development. This document contains critical framework conventions, patterns, and guidance for generating correct code suggestions.
 
@@ -16,12 +16,17 @@ This is not the in-site agent. For a scoped agent that calls site tools from a c
    - Details: [Site Customization Guide](site-customization.md)
    - Framework files in `webapp/` are managed by jpulse-update and should never be modified
 
-2. **API-First Development**: All data operations use `/api/1/*` REST endpoints
+2. **Site Tests Stay in the Site Tree**: Put tests for site code in `site/webapp/tests/`
+   - Run `npm test`; it runs site unit and integration tests only
+   - Never add site tests to the framework-managed `webapp/tests/`
+   - Details: [Site Testing](site-testing.md)
+
+3. **API-First Development**: All data operations use `/api/1/*` REST endpoints
    - Client-side JavaScript calls APIs for data
    - Server-side only renders initial page structure
    - See [API Reference](api-reference.md) for complete endpoint documentation
 
-3. **Client-Side Heavy (Application Pages)**: For CRUD interfaces and dashboards, the **V in MVC resides in the browser**
+4. **Client-Side Heavy (Application Pages)**: For CRUD interfaces and dashboards, the **V in MVC resides in the browser**
    - **Views**: Client-side JavaScript loads and renders data dynamically
    - **Controllers**: Server-side handles API endpoints, returns JSON data (not rendered HTML)
    - **Models**: Server-side handles database operations
@@ -32,12 +37,12 @@ This is not the in-site agent. For a scoped agent that calls site tools from a c
    - See [Front-End Development Guide](front-end-development.md)
    - See [Handlebars Templating](handlebars.md) for server-side template handling
 
-4. **Auto-Discovery**: Controllers auto-register via `static async api*()` methods
+5. **Auto-Discovery**: Controllers auto-register via `static async api*()` methods
    - Never manually register routes in routes.js
    - Method naming convention determines HTTP method and endpoint
    - Framework logs all auto-discovered endpoints on startup
 
-5. **CSS Conventions** (CRITICAL):
+6. **CSS Conventions** (CRITICAL):
    - `local-*` prefix for styles in `<style>` tags within view files (`.shtml` and `.tmpl`)
    - `site-*` prefix for shared site styles in `site/webapp/view/jpulse-common.css` (appended to framework CSS)
    - Never define `jp-*` prefix (reserved for framework only in `webapp/view/jpulse-common.css`)
@@ -48,7 +53,7 @@ This is not the in-site agent. For a scoped agent that calls site tools from a c
      - Custom themes override these variables via `[data-theme="name"]` selector
      - See [Style Reference - Theme System](style-reference.md#-theme-system) for complete variable list
 
-6. **JavaScript Conventions**:
+7. **JavaScript Conventions**:
    - Use framework utilities from `webapp/view/jpulse-common.js` (read-only, use jPulse.* methods)
    - Create site utilities in `site/webapp/view/jpulse-common.js` if needed (appended to framework JS)
    - Never modify `webapp/view/jpulse-common.js` (framework-managed)
@@ -65,11 +70,11 @@ This is not the in-site agent. For a scoped agent that calls site tools from a c
      - Full reference: [Schema-Driven Form Generator](jpulse-ui-reference.md#schema-driven-form-generator) in `jpulse-ui-reference.md`
      - **`type` vs `inputType`**: `type` is the data type (`'string'` / `'number'` / `'boolean'` / `'array'`) used by `getFormData` for value coercion; `inputType` is the rendering widget. They are orthogonal — use both keys explicitly in JS schemas (e.g. `{ type: 'string', inputType: 'jpCombo' }`).
 
-7. **ISO Dates**: Always use YYYY-MM-DD format via `jPulse.date.formatLocalDate()`
+8. **ISO Dates**: Always use YYYY-MM-DD format via `jPulse.date.formatLocalDate()`
    - Never use browser's toLocaleDateString() or localized formats
    - For date+time: `jPulse.date.formatLocalDateAndTime()`
 
-8. **Application Logging**:
+9. **Application Logging**:
    - Every user-facing action in controllers requires logging
    - Log API requests to log file:
      - Initial request with `LogController.logRequest(req, 'myController.apiCreate', 'description')`
@@ -84,26 +89,26 @@ This is not the in-site agent. For a scoped agent that calls site tools from a c
    - See site/webapp/controller/helloTodo.js reference implementations for patterns
    - See [Server Logging](logging.md) for areas, `controller.log.debug`, and the admin toggle
 
-9. **Code Quality**:
+10. **Code Quality**:
    - No tabs - always 4 spaces for indentation
    - No trailing spaces or spaces on blank lines (violations caught by `/ +$/` search)
    - Proper error handling in all API endpoints
 
-10. **Chain of Thought**: Use reasoning process before responding
+11. **Chain of Thought**: Use reasoning process before responding
     - Think through problems step-by-step
     - Consider multiple approaches before suggesting solutions
 
-11. **No Guessing or Hallucination**:
+12. **No Guessing or Hallucination**:
     - Ask for details if information is insufficient
     - Do not invent or assume details
     - Respond with: "I don't know", "I'm not sure, but I can look it up", or "I need more details"
 
-12. **Gen-AI History Log** (if user requests):
+13. **Gen-AI History Log** (if user requests):
     - Maintain `genai-log.txt` or `cursor-log.txt` in project root when requested
     - Format: Timestamp (YYYY-MM-DD HH:MM), user prompt, summary of output, acceptance status
     - Separate entries with 60 "=" characters
 
-13. **Theme-Aware Development**:
+14. **Theme-Aware Development**:
     - **Use CSS Variables**: Always use `--jp-theme-*` CSS variables instead of hard-coded colors
       - Backgrounds: `var(--jp-theme-bg-primary)`, `var(--jp-theme-bg-secondary)`, etc.
       - Text: `var(--jp-theme-text-primary)`, `var(--jp-theme-text-muted)`, etc.
@@ -739,6 +744,11 @@ Organize your response guidance by user question type:
 → [Plugin API Reference](plugins/plugin-api-reference.md) for API details
 → Reference: `plugins/hello-world/` for complete example
 
+**"How do I test site code?"**
+→ Put automated tests under `site/webapp/tests/unit/` or `site/webapp/tests/integration/`
+→ Run `npm test`; never put site tests in framework-managed `webapp/tests/`
+→ [Site Testing](site-testing.md) for test types, safe integration data, and reset/recovery
+
 **"How do I add an AI agent?"**
 → [AI Agent](ai-agent.md) for install, configure, and the one-controller case
 → [AI Core](installed-plugins/ai-core/README.md) for tools, adapter, propose/apply, attachments, conversations
@@ -759,6 +769,7 @@ Organize your response guidance by user question type:
 Verify your suggestion meets these criteria:
 
 - [ ] Uses `site/webapp/` directory structure (never `webapp/`)
+- [ ] Adds site tests under `site/webapp/tests/` (never `webapp/tests/`)
 - [ ] Points to reference implementation file instead of large code snippet
 - [ ] Describes pattern at high level with key points
 - [ ] References relevant documentation

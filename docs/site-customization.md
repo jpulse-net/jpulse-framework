@@ -1,4 +1,4 @@
-# jPulse Docs / Site Customization Guide v2.0.19
+# jPulse Docs / Site Customization Guide v2.0.20
 
 This guide covers jPulse's powerful site override architecture for creating custom sites while maintaining clean framework updates.
 
@@ -932,6 +932,31 @@ Images are automatically served by the static file system:
 
 
 ________________________________________________
+## Bundled examples
+
+A new site receives the framework hello examples: `hello*.js` controllers,
+`hello*.js` models, and `hello*` view directories. Later framework updates leave
+those copies alone, because the site owns them.
+
+To reinstall the current framework copies on a showcase site:
+
+```bash
+npx jpulse examples-init --reset
+```
+
+The command asks for confirmation, copies each framework example that already
+exists into the next free `site/webapp/examples.save1` snapshot, then writes the
+current framework examples in their place. A hello file the framework does not
+ship, and an extra file inside an example directory, stays where it is. README,
+LICENSE, the bump configuration, and the `jpulse-common` templates are outside
+this command.
+
+`npx jpulse examples-init` without `--reset` installs the examples only when none
+of them are present. `npx jpulse update` never runs this command.
+
+The HelloTodo example also ships with starter tests. See [Site Testing](site-testing.md).
+
+________________________________________________
 ## Best Practices
 
 ### 1. Minimal Overrides
@@ -945,9 +970,12 @@ ________________________________________________
 - Follow framework naming conventions
 
 ### 3. Testing
-- Test site customizations thoroughly
-- Include both unit and integration tests
+- Run `npm test` from the site root; it discovers only `site/webapp/tests/**/*.test.js`
+- Put isolated tests in `site/webapp/tests/unit/` and cross-module tests in
+  `site/webapp/tests/integration/`
+- Keep browser and shell checks under `site/webapp/tests/manual/`; they are never run automatically
 - Verify framework updates don't break customizations
+- See [Site Testing](site-testing.md) for the full workflow, safe test data, and scaffold reset
 
 ________________________________________________
 ## Troubleshooting

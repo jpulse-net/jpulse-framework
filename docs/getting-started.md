@@ -1,4 +1,4 @@
-# jPulse Docs / Getting Started with jPulse v2.0.19
+# jPulse Docs / Getting Started with jPulse v2.0.20
 
 This tutorial will guide you through creating your first jPulse site, from basic setup to implementing site-specific customizations using the site override system.
 
@@ -526,11 +526,12 @@ Now that you have a working jPulse site, explore these topics:
 
 1. **[Gen-AI Development Guide](genai-development.md)** - Accelerate development with AI assistance ("vibe coding")
 2. **[Site Customization Guide](site-customization.md)** - Deep dive into the site override system
-3. **[Examples](app-examples.md)** - Real-world implementation patterns
-4. **[API Reference](api-reference.md)** - Complete framework API documentation
-5. **[Security & Authentication](security-and-auth.md)** - Authentication, authorization, and security best practices
-6. **[Sending Email](sending-email.md)** - Configure and send emails from your application
-7. **[Deployment Guide](deployment.md)** - Production deployment strategies
+3. **[Site Testing](site-testing.md)** - Run `npm test` for the site-owned unit and integration tests
+4. **[Examples](app-examples.md)** - Real-world implementation patterns
+5. **[API Reference](api-reference.md)** - Complete framework API documentation
+6. **[Security & Authentication](security-and-auth.md)** - Authentication, authorization, and security best practices
+7. **[Sending Email](sending-email.md)** - Configure and send emails from your application
+8. **[Deployment Guide](deployment.md)** - Production deployment strategies
 
 ## Key Concepts Learned
 

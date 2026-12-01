@@ -1,4 +1,4 @@
-# jPulse Docs / Site Administrator & Developer Documentation v2.0.19
+# jPulse Docs / Site Administrator & Developer Documentation v2.0.20
 
 **For Site Administrators & Site Developers**
 
@@ -70,7 +70,7 @@ jPulse is a **MEVN stack** (MongoDB, Express, Vue.js, Node.js) web application f
 - See [AI Agent](ai-agent.md)
 
 ### 🧪 **Testing & Quality**
-- 4300+ tests with 100% pass rate
+- 4400+ tests with 100% pass rate
 - Automated test cleanup and isolation
 - CI/CD ready with Jest integration
 - Coverage reporting and analysis
@@ -153,6 +153,7 @@ my-jpulse-site/
 
 ### 👨‍💻 **Site Development**
 - **[Site Customization](site-customization.md)** - Override system for update-safe customizations
+- **[Site Testing](site-testing.md)** - Site-only unit, integration, and manual test workflow
 - **[Markdown Documentation](markdown-docs.md)** - Create custom doc spaces (`/help/`, `/faq/`, etc.)
 - **[Gen-AI Development Guide](genai-development.md)** - AI-assisted development ("vibe coding")
 - **[MPA vs. SPA Guide](mpa-vs-spa.md)** - Architecture comparison with diagrams and use cases
@@ -249,6 +250,7 @@ jPulse is designed for:
 
 ## Latest Release Highlights
 
+- **v2.0.20, W-273, 2026-12-01: Tests: site test infrastructure out of the box**: A new site gets `site/webapp/tests/` and `npm test` runs the site tests. The HelloTodo example ships real unit and integration tests. Removing the example skips those suites. A tree with no automated tests still exits successfully. `npx jpulse test-init` creates the scaffold when it is missing and leaves an existing one alone. `--reset` moves that tree to `tests.saveN` and writes a fresh one. `npx jpulse examples-init --reset` reinstalls the bundled hello examples into `examples.saveN`. `npx jpulse update` never runs either command. A site that already has Jest keeps that range when a missing Jest package is added. In the framework checkout, `npm test` stays the framework suite and `npm run test:site` previews the site scaffold. Docs: [Site Testing](site-testing.md), [Site Customization](site-customization.md).
 - **v2.0.19, W-272, 2026-11-30: User admin: email the admin when someone signs up**: Admin → Site Configuration → Email has **Notify admin on new signup** (`data.email.notifyOnSignup`), off until an admin turns it on. When it is on and mail is configured, each self-registration emails that admin address with the new person's name, username, email, time, status, and a link to their admin profile. The signup response is already sent; a mail failure is logged and does not fail signup. An account an admin creates from the Users page does not send this notice. After signup, the login page shows a green note ("Your {username} account has been created successfully! Please sign in."), fills the username, and focuses the password. Docs: [Security and Auth](security-and-auth.md), [Site Administration](site-administration.md), [Sending Email](sending-email.md).
 - **v2.0.18, W-271, 2026-11-29: Auth: admin-invite onboarding and force password change at next login**: Admin → Users → Add user creates an active account with no password. The person gets a set-password email, and the dialog shows that address in a text box with Copy invite link. Opening it in the same browser signs them in and replaces the admin session, so hand it over in a private window. The link lasts `controller.user.inviteExpiryDays` days (default 7). A password-reset link stays 1 hour. If mail fails, the token is kept and the address is still returned. The Users list shows an Invited badge until the link is used. Sign-in before that fails as bad credentials. Resend invite, or Forgot password for that account, replaces the link. Cancel by setting status to suspended or terminated: the link refuses to set a password and stays valid, so active again reuses it until it expires. inactive does not cancel it. There is no delete. Require a new password at next sign-in (off by default, hidden for an invite and for a directory-managed password) inserts a change-password step before any session, including MFA, and rejects the password just set. The session cookie default is 8 hours from sign-in (`middleware.session.cookie.maxAge` 28800000); activity does not extend it. Admin log, profile, and example timestamps use `jPulse.date` instead of the browser locale. Plugin cards on the user profile render their actions, including Reset MFA. Docs: [Security and Auth](security-and-auth.md), [Site Administration](site-administration.md), [API Reference](api-reference.md).
 - **v2.0.17, W-202, 2026-11-26: Auth: per-account login lockout**: After 5 failed local-password attempts in 15 minutes (both set in `app.conf` under `controller.auth.lockout`), the account stays locked until `security.lockedUntil`. The rolling counter is in Redis, keyed by user id. Unknown identifiers and directory-owned accounts are not counted. The check runs before the password compare and returns `403 ACCOUNT_LOCKED` with `retryAfter`. A lock already stored still applies when Redis is down; no new lock is created without Redis. A successful local login, a password reset, or a successful external login clears it. External auth is never blocked by the lock. Admins see a Locked badge on the users list and the profile, can filter with `locked=1`, and can unlock from the profile or `POST /api/1/user/unlock`. Users and logs filters sit in the table header. A comma list on an enum field, such as `status=active,pending`, is an OR. Docs: [Security and Auth](security-and-auth.md), [Site Administration](site-administration.md), [API Reference](api-reference.md).

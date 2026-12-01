@@ -63,6 +63,7 @@ genai-instructions.md       Generative AI  Instructions
 # Site Customization
 site-administration.md
 site-customization.md
+site-testing.md
 site-navigation.md
 sidebars.md
 sidebar-components.md

@@ -1,4 +1,4 @@
-# jPulse Docs / Examples & Use Cases v2.0.19
+# jPulse Docs / Examples & Use Cases v2.0.20
 
 Real-world examples of building applications with the jPulse Framework, targeting enterprise and government scenarios.
 
@@ -47,6 +47,8 @@ The Hello To-Do example is designed to be easily cloned:
 5. Add your new route to the navigation
 
 **Location**: Available at `/hello-todo/` after installation
+
+**Tests**: `npm test` runs the unit and integration tests that ship with this example. They live under `site/webapp/tests/`. Removing the example makes those suites skip. See [Site Testing](site-testing.md).
 
 ---
 

@@ -1,6 +1,46 @@
-# jPulse Docs / Version History v2.0.19
+# jPulse Docs / Version History v2.0.20
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.20, W-273, 2026-12-01
+
+**Commit:** `W-273, v2.0.20, 2026-12-01: tests: site test infrastructure out of the box`
+
+**FEATURE RELEASE**: A new site can run `npm test` immediately. The command discovers only `site/webapp/tests/**/*.test.js`.
+
+**Objective**: Testing should be present on day one, the way the hello examples are, and a site's tests must never run the framework suite.
+
+**Key features**:
+- New-site configure copies `site/webapp/tests/` once. `npx jpulse update` does not refresh it
+- `npm test` runs unit tests, then integration tests, and prints a warning summary and a grand total
+- HelloTodo ships real model, controller, view, and in-memory MVC tests. Missing example files skip those suites. Present but broken files fail. A tree with no `*.test.js` files reports that no automated tests exist yet and exits 0
+- Jest uses `roots: ["<rootDir>/site"]` and does not load the framework global setup, teardown, or setup files. Manual scripts must not use the `*.test.js` suffix
+- `npx jpulse test-init` creates the scaffold when it is absent and changes nothing when it exists. A conflicting custom test script or Jest config is refused. `--reset` renames the tree to the next free `site/webapp/tests.saveN` and writes a fresh scaffold
+- `npx jpulse examples-init` reinstalls the bundled hello examples. Without `--reset` it installs only when none of them exist. `--reset` snapshots replaced framework hello files to `site/webapp/examples.saveN` and leaves site-authored hello files in place. Update never runs this command
+- If a site already has `jest`, `babel-jest`, or `@jest/globals`, a missing member of that set is added at the site's existing range. Existing entries are not rewritten
+- In the framework checkout, `npm test` remains the framework suite. `npm run test:site` previews the site scaffold
+
+**Documentation**: `docs/site-testing.md`, `docs/site-customization.md`, `docs/getting-started.md`, `docs/app-examples.md`, `docs/genai-development.md`, `docs/genai-instructions.md`
+
+**Files changed**:
+- `site/webapp/tests/**`: runner, READMEs, HelloTodo starters, example-availability helper
+- `bin/site-test-init.js`, `bin/site-examples-init.js`, `bin/site-save.js`, `bin/test-site.js`
+- `bin/configure.js`: shared hello copy, new-site test init, generated scripts, Jest config, and `engines.node`
+- `bin/jpulse-framework.js`: `test-init` and `examples-init`
+- `bin/test-cli.js`: scaffold, site-only Jest, starter pass, skip, empty tree, framework-test exclusion
+- `package.json`: `test:site`
+- `bin/bump-version.conf`, `templates/webapp/bump-version.conf.tmpl`: site test `.js` and `.md`
+- `webapp/tests/unit/bin/site-test-init.test.js`, `webapp/tests/unit/bin/site-examples-init.test.js`
+- `docs/site-testing.md`, `docs/.markdown`, `docs/README.md`, `docs/site-customization.md`, `docs/getting-started.md`, `docs/app-examples.md`, `docs/genai-development.md`, `docs/genai-instructions.md`, `docs/dev/README.md`, `templates/README.md`
+- `docs/dev/work-items.md`: W-273 features and deliverables as-built
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.20 / W-273
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-273
+- Version: v2.0.20
+- Release Date: 2026-12-01
 
 ________________________________________________
 ## v2.0.19, W-272, 2026-11-30

@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Development Guide v2.0.19
+# jPulse Docs / Dev / Development Guide v2.0.20
 
 **For Framework Contributors & Core Developers**
 
@@ -21,7 +21,7 @@ Technical documentation for developers working on the jPulse Framework itself. T
 - **Configuration**: JavaScript-based `.conf` files with dynamic evaluation
 - **Templating**: Custom Handlebars implementation with security features
 - **Utilities**: CommonUtils framework for data processing and schema-based queries
-- **Testing**: Jest with automated cleanup, global setup/teardown, and 4300+ tests
+- **Testing**: Jest with automated cleanup, global setup/teardown, and 4400+ tests
 - **Build Tools**: npm scripts, native ES modules, version management
 - **Distribution**: npm package (@jpulse-net/jpulse-framework) with CLI tools (W-051)
 - **Production**: nginx reverse proxy + PM2 process management
@@ -205,6 +205,7 @@ For detailed implementation guides, see:
 # Development
 npm start                # Start development server
 npm test                 # Run test suite
+npm run test:site        # Preview site tests with installed-site isolation
 npm run test:watch       # Watch mode for tests
 
 # Production

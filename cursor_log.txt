@@ -31195,3 +31195,447 @@ Added the uncovered branches. Signup notice: failed send with no error text, suc
 
 
 ============================================================
+2026-11-29 23:54
+
+next: W-273
+- add test infrastructure by default to site/webapp/tests/ (unit, integration, manual), copy once
+- site deverlopers should be encouraged to use jpulse test infra
+- for reference, see @tmp-bubblemap-app/site/webapp/tests , temporarily linked from bubblemap site app
+- it fits the don't make me think, ease of onboarding
+- suggest spec, goal is a good DX; use the "don't make me think" paradigm
+- plan how to implement (wait for my go ahead)
+
+inspect also @tmp-jpulse.net , linked here temporarily,
+- it also contains the test infra, but currently empty scaffolding
+
+the tests should be purely for the site, e.g. not include the framework tests
+
+Inspected the framework setup/test runner plus the linked BubbleMap and jpulse.net site-test implementations. Proposed W-273 as a copy-once, site-owned scaffold under site/webapp/tests with unit, integration, setup, and manual browser/shell areas; a site-only Jest config constrained with roots: ["<rootDir>/site"]; npm test/test:unit/test:integration/test:coverage scripts; compatible Jest/Babel development dependencies; generic documentation; and a green, explicit zero-test state. Recommended keeping framework webapp/tests and its global setup/teardown completely outside site runs, omitting product-specific tests/manual scripts and unsafe global auth/WebSocket mappings, and testing copy-once/no-overwrite plus generated-package behavior. No implementation, work-item edit, git command, or version-header change was made.
+
+
+============================================================
+2026-11-30 00:12
+
+- the installer already has a copy-once mode, already used for site examples,
+- so this could be re-used for consistency,
+- it's the don't make me think for testing, it's just there to get started
+- however I also like the idea for existing sites: npx jpulse test-init
+  - although we do not need backward compat at this time
+  - would it make sense to add this to "start over" with site test infra?
+- how would we test this here in framework code? we can't use npm test,
+  - or enhance npm test to run framework tests here, and site tests on a site install?
+  - and offer a arg switch to npm test here to run the site tests instead?
+
+Verified that the existing example behavior is the configure new-site branch around copySiteTemplates(), while copyDirectory() itself always overwrites and has no copy-once flag. Recommended extracting one idempotent site-test initializer used by both configure and npx jpulse test-init. Proposed test-init as useful even without migration support: no arguments initializes only when absent; --reset backs up the current site/webapp/tests tree and recreates the starter scaffold. Recommended keeping npm test context-specific: framework checkout runs framework/CLI tests, installed sites run only site tests. Framework validation should extend the existing isolated test-site-temp CLI test plus focused unit tests for initialize/no-op/reset and strict Jest site-only discovery; an optional npm run test:site-scaffold can provide a fast target. Advised against npm test -- --site because running the empty source scaffold in the framework checkout would not validate generated package configuration or copy behavior and could give false confidence. No implementation or work-item edit was made.
+
+
+============================================================
+2026-11-30 00:18
+
+that looks good
+- write work item @work-items.md (12112-12123)
+
+Wrote the complete W-273 specification in docs/dev/work-items.md. It defines the copy-once site/webapp/tests scaffold, strict site-only Jest boundary, zero-test behavior, package scripts/dependencies, shared test-init initializer with safe --reset backup, framework-side validation through unit and isolated CLI tests, documentation deliverables, and explicit non-goals. Changed the type to Infrastructure and replaced the FIXME title/content; preserved status PENDING and section placement exactly. No implementation, version-header change, test run, or git command was performed. The edited Markdown has no IDE linter errors.
+
+
+============================================================
+2026-11-30 01:56
+
+looks good, implement
+
+Implemented W-273. New sites receive a copy-once, site-owned site/webapp/tests scaffold with unit, integration, setup, manual/browser, manual/shell, concise READMEs, and a framework-style run.js. Generated package.json now has test/test:unit/test:integration/test:coverage, Jest/Babel dev dependencies, Node engine parity with the framework, roots limited to <rootDir>/site, and exact site/webapp/tests/**/*.test.js discovery with no framework setup/teardown. Empty suites report NO TESTS YET and pass without fake placeholder tests. Added bin/site-test-init.js plus the jpulse test-init CLI command: initialize if absent, no-op if present, and --reset confirmation with timestamped backup and canonical test wiring while preserving unrelated package fields. Configure calls the same initializer after app.conf creation. Added isolated initializer tests and expanded test-cli.js to validate generated scaffolding, empty-run behavior, and that bare Jest discovers a site fixture but excludes webapp/tests. Added docs/site-testing.md and linked/guided it from the docs index, site customization, generated README, and Gen-AI instructions; reset backups are gitignored in new sites. Verification: initializer unit suite 5/5 passed, CLI suite 11/11 passed, full npm test exited 0, npm pack dry-run includes the initializer/docs/full scaffold, and IDE lint reported no errors. Preserved W-273 status/placement and all existing version/release headers; no git commands were run.
+
+
+============================================================
+2026-11-30 13:04
+
+- we should expand the dir structure with:
+  - model, view, controller, utils below unit,
+  - what about helpers? needed or overkill?
+  - what about mocks? needed or overkill?
+- an empty directory is not "don't make me think",
+  - it's a head scratcher
+  - we should add at least one test in unit/model, unit/view, unit/controller, possibly in unit/utils
+  - how about using one of the examples as the guinee pig, one that covers model. view, controller?
+  - maybe with automatic test bailout, if a side developers deleted or renamed those examples?
+
+Expanded the copy-once scaffold with unit/model, unit/controller, unit/view, and unit/utils. Added 10 working starter tests around the bundled HelloTodo MVC example: model schema/validation/defaults, isolated controller routes/validation/create behavior, view structure/framework API usage, and optional-example helper behavior. Added a shared helpers directory because three suites reuse the availability guard; kept controller mocks local and documented when a future shared __mocks__ directory would be justified. Starter suites skip descriptively only when required example files are missing; present but broken examples still fail. Updated site-testing documentation and initializer/CLI assertions. Verification passed: 10/10 starter tests, 5/5 initializer tests, 13/13 generated-site CLI validations including removed-example bailout and zero-test fallback, full npm test exit 0, no IDE lints, and no tabs or trailing spaces. All new JavaScript files have the run.js-style header and EOF line. No git commands were run.
+
+
+============================================================
+2026-11-30 13:20
+
+- the framework bump script should bump all new files (.md, .js), enhance the bump config
+- can I test run the site tests here to see how it would look like in a site install?
+
+Enhanced bin/bump-version.conf with root and recursive site/webapp/tests JS/Markdown patterns and Markdown heading-version replacement rules. Mirrored the coverage in templates/webapp/bump-version.conf.tmpl so generated sites can bump their site-owned test files too. Both configs parse successfully, all 14 current site-test JS/Markdown files are covered, and IDE lint/whitespace checks are clean. Did not run the prohibited bump-version script. Previewed the site runner from the framework checkout: 10 unit tests passed, integration correctly reported NO TESTS YET, and the grand total passed; framework bootstrap output appears here because this checkout uses the framework Jest config, while an installed site's npm test output is cleaner. No git commands were run.
+
+
+============================================================
+2026-11-30 13:32
+
+- bump behavior:
+  - framework: bump all framework delivered files, including site tests
+  - site: bump all site files, excluding examples and tests delivered by framework
+    - if not easy to do, bump all site tests would be ok since this is a copy once
+
+- is it easy to add a integration test for the hello-todo example?
+
+- for convenience we should have an easy shortcut to run the site tests here , as it would run on a site, such as with: npm test:site (or the like)
+
+- site test run ends in:
+
+⏱️  Cache cleanup: CacheManager timers stopped successfully
+⏱️  Counter cleanup: TimeBasedCounter timers stopped successfully
+📊 Test cleanup completed at: 2026-11-30T21:23:21.686Z
+✅ Jest Global Teardown: Cleanup completed successfully!
+-	2026-11-30 13:23:22	info	(guest)	ip:0.0.0.0	vm:0	id:0	email.initialize	Email transporter verified: smtp.gmail.com:587
+PASS site/webapp/tests/unit/model/hello-todo.test.js
+PASS site/webapp/tests/unit/controller/hello-todo.test.js
+PASS site/webapp/tests/unit/view/hello-todo.test.js
+PASS site/webapp/tests/unit/utils/example-availability.test.js
+
+Test Suites: 4 passed, 4 total
+Tests:       10 passed, 10 total
+Snapshots:   0 total
+Time:        0.512 s, estimated 1 s
+Ran all test suites matching site/webapp/tests/unit.
+✅ Unit Tests - PASSED
+
+🚀 Integration Tests
+============================================================
+No tests found, exiting with code 0
+⚪ Integration Tests - NO TESTS YET
+
+============================================================
+⚠️  WARNING SUMMARY
+============================================================
+
+No warnings encountered in this test run
+
+============================================================
+📊 TEST SUMMARY
+============================================================
+✅ PASSED Unit Tests
+  - 10 passed, 0 failed, 0 skipped, 10 total, 1.6 sec
+⚪ NO TESTS YET Integration Tests
+  - 0 passed, 0 failed, 0 skipped, 0 total, 0.4 sec
+
+⏩ Grand Total:
+  - 10 passed, 0 failed, 0 skipped, 10 total, 2.1 sec total time
+
+🎉 All site tests passed.
+
+
+fyi, bubblemap-app test ends in:
+
+PASS site/webapp/tests/unit/utils/documentPreview.test.js
+PASS site/webapp/tests/unit/ai/aiConverterDropIn.test.js
+PASS site/webapp/tests/unit/view/map-canvas-overscroll.test.js
+PASS site/webapp/tests/unit/model/bubbleSynapse.test.js
+
+Test Suites: 88 passed, 88 total
+Tests:       3237 passed, 3237 total
+Snapshots:   0 total
+Time:        27.699 s, estimated 28 s
+Ran all test suites matching /site\/webapp\/tests\/unit/i.
+
+✅ Unit Tests (models, controllers) - PASSED
+
+📋 Test Suite 2: Integration Tests
+
+🚀 Integration Tests (API, database)
+============================================================
+PASS site/webapp/tests/integration/controller/mapAccess.integration.test.js
+  Q4 — bubble.js: returns 404 (not 403) for access-denied map reads
+    ✓ apiRead: sends 404 when authenticated user has no map read access (3 ms)
+    ✓ apiRead: sends 404 (not 403) — confirms 403 is NOT used for bubble endpoints (1 ms)
+    ✓ api (list): sends 404 when map access denied
+  Q4 — bubble.js: returns 404 (not 403) for access-denied map writes
+    ✓ apiCreate: sends 404 when authenticated user has no map write access
+    ✓ apiCreate: sends 404 when unauthenticated (write is never public) (1 ms)
+  Q4 — bubbleMap.js: map-level endpoints still return 403 for access denial
+    ✓ apiRead: sends 403 (not 404) when authenticated user has no map read access
+    ✓ apiRead: status code is 403, confirming different policy from bubble endpoints
+  Q7 — bubble.js apiMetrics: returns {} for unauthenticated with no ids
+    ✓ returns { success: true, data: {} } for unauthenticated caller with no bubblemapIds (1 ms)
+    ✓ returns global metrics for authenticated caller with no bubblemapIds
+    ✓ data: {} is empty — confirms platform scale is hidden from unauthenticated (1 ms)
+  Q6 — bubbleWebsocket.js: join message goes through access check first
+    ✓ sends error for join when map not found (access check runs, join handler does not) (1 ms)
+    ✓ sends error for join when access denied (not found sent, not joined)
+    ✓ sends joined response when access is granted
+    ✓ admin bypass: join succeeds even when hasReadAccess returns false (admin role bypasses model)
+
+Test Suites: 1 passed, 1 total
+Tests:       14 passed, 14 total
+Snapshots:   0 total
+Time:        1.53 s, estimated 2 s
+Ran all test suites matching /site\/webapp\/tests\/integration/i.
+
+✅ Integration Tests (API, database) - PASSED
+
+============================================================
+⚠️  WARNING SUMMARY
+============================================================
+
+No warnings encountered in this test run
+
+============================================================
+📊 TEST SUMMARY
+============================================================
+✅ Unit Tests -- PASSED
+  - 3237 passed, 0 failed, 0 skipped, 3237 total, 29.4 sec
+✅ Integration Tests -- PASSED
+  - 14 passed, 0 failed, 0 skipped, 14 total, 2.8 sec
+
+⏩ Grand Total:
+  - 3251 passed, 0 failed, 0 skipped, 3251 total, 32.1 sec total time
+
+🎉 All site tests passed.
+
+Clarified bump behavior: framework bumping covers all 302 currently versioned delivered JS/Markdown files, including the copy-once site scaffold; site bumping keeps the existing bundled hello-example exclusions and bumps all site tests because copied tests are site-owned and may be customized. Added a HelloTodo integration starter that runs the real controller and model through an in-memory collection while mocking only framework logging/error/WebSocket boundaries; it automatically skips with the other starters if HelloTodo is removed. Added the framework-only `npm run test:site` shortcut, which injects installed-site Jest isolation and removes framework global setup/teardown noise. Its clean result is 10 unit plus 1 integration test, all passing. Updated scaffold/docs/initializer/CLI coverage. Validation: initializer 5/5, generated-site CLI 13/13, full npm test exit 0, bump coverage audit 302/302, no lints or whitespace issues. Did not run bump-version or git commands.
+
+
+============================================================
+2026-11-30 13:50
+
+- what is the command again on a site to re-install default site tests?
+- for jpulse.net site, it would be useful to have an equiv command to re-install all site examples (on jpulse update I'd run this on jpulse.net only because it is the showcase site for jpulse)
+
+The site-test reinstall command is `npx jpulse test-init --reset`; it confirms, backs up the current test tree, recreates the defaults, and restores canonical package wiring. Proposed an explicit `npx jpulse examples-init --reset` companion for showcase maintenance: back up and refresh only framework-delivered `hello*.js` controllers/models and `hello*` view directories, while leaving all other site files untouched. Configure and the command should share one example initializer; updates should never invoke it automatically. No implementation or git command was performed pending approval.
+
+
+============================================================
+2026-11-30 13:53
+
+- yes, please implement the examples-init
+- let's first discuss what to do with backups, what form
+- I usually use file.save1, .save2, etc
+- no code yet, let's discuss
+
+Recommended one numbered snapshot directory, site/webapp/examples.save1, examples.save2, and so on, preserving controller/, model/, and view/ paths inside it. This keeps the familiar .saveN sequence while backing up the example set as one restorable unit; per-file suffixes do not fit view directories. The next number is always one higher than the highest existing snapshot, with no overwrite or automatic deletion. Back up only framework-shipped hello files that currently exist and will be replaced; leave site-only hello files, README, LICENSE, bump config, and jpulse-common templates untouched. Noted that test-init currently uses tests.backup-YYYYMMDD-HHMMSS and asked whether to align it to tests.saveN before implementation. No code or git command was run.
+
+
+============================================================
+2026-11-30 13:55
+
+- .gitignore already exludes this:
+*.save[0-9]
+*.save[0-9][0-9]
+*.bak
+
+- please implement, and change the site backup extensions as well
+
+Implemented `npx jpulse examples-init` and `--reset`. Reset copies existing framework hello examples into the next free `site/webapp/examples.saveN` (1-99), then reinstalls current hello controllers, models, and view files. Site-authored hello files and extra files inside an example directory stay in place. README, LICENSE, bump config, and jpulse-common templates are untouched. Plain `examples-init` installs examples only when none are present. Configure uses the same copier; `jpulse update` does not call it. Changed test reset backups from `tests.backup-YYYYMMDD-HHMMSS` to `tests.saveN` and removed the old site gitignore pattern because `*.saveN` is already ignored. Initializer tests: 13 passed. The command refuses the framework checkout. No git command was run.
+
+
+============================================================
+2026-11-30 16:52
+
+what manual test do you recommend?
+
+Recommended one reset on a throwaway site created from this checkout. jpulse.net is on framework 2.0.14, so the new command is not installed there. Mark helloTodo.js, add helloMine.js and view/hello-todo/local-note.shtml, mark README, then run examples-init with no flag and with --reset twice. Expect examples.save1 and examples.save2, restored framework files, and the site-authored files left in place. On the same site, mark a site test and run test-init --reset, then npm test. No command was run and no files were changed.
+
+
+============================================================
+2026-11-30 16:56
+
+- I want to verify on my dev machine before I build and publish, because every bug would require a new package
+- we can use jpulse.net dev site on my mac to test
+- how can we fake a release for jpulse.net without an actual build, i.e. without `npx jpulse update`?
+
+Explained that no package install or update is required. From the jpulse.net directory, run the checkout scripts directly: node /Users/peterthoeny/Dev/jpulse-framework/bin/site-examples-init.js and the test-init script. The site is the current directory and the example source is the checkout. Plain examples-init is a no-op there. --reset writes examples.saveN and replaces framework hello files. test-init --reset would also replace jpulse.net's current npm test script and Jest config. npm link would make npx jpulse see the checkout, but update must stay unused while linked because update copies webapp from the installed package. No command was run.
+
+
+============================================================
+2026-11-30 16:59
+
+no, jpulse.net is already on 2.0.18
+[webapp/app.js header shows version 2.0.18, release 2026-11-29]
+maybe we can copy relevant files needed by npx into here?
+[ls of node_modules/@jpulse-net/jpulse-framework]
+
+The site webapp is 2.0.18, while node_modules/@jpulse-net/jpulse-framework is still package 2.0.14, which is what npx launches. Copied the new CLI files, hello example sources, and site test scaffold into that package without replacing webapp or config-registry. npx jpulse examples-init --help works, and examples-init with no flag reported that examples already exist and changed no site files. --reset was not run. An npm install will replace these overlaid files.
+
+
+============================================================
+2026-11-30 17:04
+
+[peterthoeny@vm1-twiki-org jpulse.net]$ npx jpulse examples-init
+[published CLI help with no test-init and no examples-init]
+
+That output is from vm1, which still has the published dispatcher. The unpublished files were copied only into the Mac checkout's jpulse.net node_modules. The missing test-init line shows the VM package predates this work. Run the command on the Mac, or copy the same bin, hello example, and site test files into the VM package. No files were changed.
+
+
+============================================================
+2026-11-30 17:05
+
+oops, ignore that, wrong server!
+
+MacBook-Pro-4:jpulse.net peterthoeny$ pwd
+/Users/peterthoeny/Dev/jpulse.net
+MacBook-Pro-4:jpulse.net peterthoeny$ npx jpulse examples-init
+✅ Framework examples already exist; no files changed.
+   To reinstall safely: npx jpulse examples-init --reset
+
+Confirmed the Mac jpulse.net site runs the overlaid command. With no --reset it found existing framework examples and changed no files. The reset path is still untested on this site. No command was run.
+
+
+============================================================
+2026-11-30 17:07
+
+MacBook-Pro-4:jpulse.net peterthoeny$ npx jpulse examples-init --reset
+[backup to site/webapp/examples.save1, listings of site/webapp and controller]
+
+The reset on the Mac jpulse.net site worked. examples.save1 holds the previous hello controller, model, and view files. Live helloTodo.js matches the framework checkout; the snapshot differs only in the version header (2.0.8 / 2026-09-20 versus 2.0.19 / 2026-11-30). contact.js and siteMonitor.js were left in place and were not copied into the snapshot. app.conf, bump-version.conf, README, and tests were not touched. No further command was run.
+
+
+============================================================
+2026-11-30 17:09
+
+next: update tests
+- I do not mind to blow away the existing tests
+[old placeholder unit/integration tests and manual shell scripts; npm test via bin/test-site.js passed 2 tests]
+
+Ran npx jpulse test-init --reset --yes on the Mac jpulse.net site. The previous tree is site/webapp/tests.save1, including the manual site-monitor, dashboard, and geoip scripts. The fresh scaffold is in place. package.json test script is now node site/webapp/tests/run.js, with site-only Jest config, and @jest/globals was added to devDependencies. npm test passed: 10 unit and 1 integration, 11 total. bin/test-site.js was left in place. npm install was not run.
+
+
+============================================================
+2026-11-30 17:11
+
+oh, I intended to run the command to test!
+- how did you install? with npx?
+- if not I can do a git restore
+
+Told the user the tests were installed by npx jpulse test-init --reset --yes in /Users/peterthoeny/Dev/jpulse.net, which also updated package.json, followed by npm test. No npm install. To replay it, restore package.json and site/webapp/tests and remove tests.save1, then run the command without --yes. examples.save1 stays. No command was run.
+
+
+============================================================
+2026-11-30 17:13
+
+no need to repeat if you are positive that the feature test is complete
+[jpulse.net git status after examples-init --reset and test-init --reset, plus helloTodo.js header-only diff]
+
+The live feature test is complete. Status matches both resets: hello examples refreshed, helloTodo.js differs only by the version header, site controllers and config files are untouched, and examples.save1 and tests.save1 are gitignored. npm test already passed 11 tests. Old manual scripts remain on disk in tests.save1/manual. cursor_log.txt was not part of either command. No command was run.
+
+
+============================================================
+2026-11-30 17:18
+
+actually, looking at git diff, I need to restore the manual tests; the other tests were just placehodlers though
+[git status of jpulse.net tests and a diff of the old manual README]
+
+Compared the saved tree with the new scaffold. Restored the four manual shell scripts into site/webapp/tests/manual/shell/ and added a site script index to the jpulse.net manual README, using the ports in the scripts (8086 and 3000) rather than the README's stale 8081. Left the placeholder tests and the old unit, integration, setup, and root READMEs unrestored. The old READMEs plan a test framework and files that were never added; the framework scaffold already covers that. No framework files were changed.
+
+
+============================================================
+2026-11-30 17:49
+
+thanks. to be consistent, we should use the sub-dirs under manual, and move the existing .sh to manual/shell ?
+
+The four jpulse.net scripts were already in site/webapp/tests/manual/shell/. Removed a duplicated script section from the manual README and updated the geoip script's EOF path to the shell directory. No framework files were changed.
+
+
+============================================================
+2026-11-30 20:06
+
+- review jpulse.net's @tmp-jpulse.net/tt-git-diff.txt for accuracy
+- are we good with testing the test-init --reset ?
+
+Reviewed the jpulse.net diff. package.json, deleted placeholders, and untracked scaffold match test-init --reset. Hello files are the examples reset and are header-only except hello-app-cluster/notifications.shtml, which also switches to jPulse.date.formatLocalTime. cursor_log.txt is an unrelated v1.1.12 note. The manual scripts show as deleted because the restored copies are untracked under manual/shell/. tests.save1 is gitignored. test-init --reset is sufficiently tested: the live run passed 11 tests, and the prompt and save2 numbering are covered elsewhere. No command was run.
+
+
+============================================================
+2026-11-30 21:17
+
+I reviewed the changes in jpulse.net, mostly good. 3 items
+
+1. Remove the extra heading in the copy-once scaffold helpers README. Already fixed.
+2. Do not mix Jest majors when wiring an existing site. Match @jest/globals to the site's Jest major.
+3. The scaffold README does not need a change.
+
+Confirmed helpers/README.md has one title and left the site-testing doc link unchanged. test-init now copies an existing jest, babel-jest, or @jest/globals range onto whichever of those three it adds. A site with jest ^29.7.0 gets @jest/globals ^29.7.0. A site with none of them still receives the framework's matching ^30 set. Unit tests: 7 passed.
+
+
+============================================================
+2026-11-30 21:20
+
+does this look ok?
+
+MacBook-Pro-4:jpulse-framework peterthoeny$ npm install
+up to date, audited 567 packages in 4s
+26 vulnerabilities (1 low, 14 moderate, 9 high, 2 critical)
+
+The framework checkout install is fine. "up to date" means node_modules already matches package-lock.json, so the Jest-range fix needed no install here. The audit summary is advisory and did not fail the install. No command was run.
+
+
+============================================================
+2026-11-30 21:24
+
+I am talking about site specific docs, NOT official framework docs served under /jpulse-docs/
+review site doc structure in tmp-bubblemap-app and tmp-jpulse.net
+
+Site docs are not part of a new install, and the two sites do not share one layout. BubbleMap publishes docs/user at /docs/ and docs/admin at /admin-docs/ through symlinks into site/webapp/static/assets, each with a viewer page and a .markdown file. docs/dev is not served. jpulse.net has only docs/dev, and its /docs/ page is a marketing page that links to the framework docs. The framework guide offers more than one place to put site docs. A small copy-once starter matching BubbleMap's user and admin spaces would make the choice once. No files were changed.
+
+
+============================================================
+2026-11-30 21:27
+
+wondering if we should add this now, defer to future release
+
+Defer the site-docs starter. This release already has examples-init and test-init to verify before publish. A new site can add docs by hand; the starter is polish for the next release. No files were changed.
+
+
+============================================================
+2026-11-30 21:30
+
+ok deferred, I added this to pending section:
+- site docs: install once doc structure to provide doc structure guidance to site developers
+
+- anything left before release prep?
+- are the docs in good shape to document test infra?
+
+Feature work is done. Release prep is the remaining work: run tests, update W-273 features and deliverables to the as-built behavior, then changelog, release highlights, and commit message. The site-testing guide covers the scaffold, commands, starter skip/fail behavior, site-versus-framework boundary, manual tests, and test-init saveN. examples-init is in site-customization. One gap: site-testing.md is not in the docs publish list beside site customization, so the sidebar will not group it there. No files were changed.
+
+
+============================================================
+2026-11-30 21:32
+
+what are other unpublished pages?
+- fix, and place pages in proper sequence
+
+site-testing.md was the only public page missing from the publish list. It now sits after site-customization.md. dev/roadmap.md and docs/dev/design/ stay unpublished on purpose.
+
+
+============================================================
+2026-11-30 21:34
+
+- do we have enough cross-links in docs for site-tests?
+
+The index, site customization, Gen-AI instructions, the generated site README, and the scaffold README already point at site testing. Three site-developer pages do not: getting-started next steps, the HelloTodo section of app-examples, and the Gen-AI development guide. That guide also tells an assistant to copy webapp/tests/unit/controller/, which is the framework tree. No files were changed.
+
+
+============================================================
+2026-11-30 21:36
+
+please fix the docs
+
+Added site-testing links in getting-started next steps, the HelloTodo section of app-examples, the bundled-examples section of site-customization, and the Gen-AI development guide. The Gen-AI prompts that pointed at webapp/tests/unit/controller/ now follow site/webapp/tests/unit/controller/hello-todo.test.js. Site testing links back to the examples and site-customization guides.
+
+
+============================================================
+2026-11-30 21:44
+
+release prep:
+- assume W-273, v2.0.20, 2026-12-01
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-273. Updated features and deliverables to the as-built scaffold, HelloTodo starters, tests.saveN, examples-init, Jest range alignment, and test:site. Status stays IN_PROGRESS. Added the v2.0.20 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. Version headers were not bumped. Nothing was committed.
+
+
+============================================================

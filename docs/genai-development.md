@@ -1,4 +1,4 @@
-# jPulse Docs / Generative-AI Development Guide v2.0.19
+# jPulse Docs / Generative-AI Development Guide v2.0.20
 
 Complete guide for site developers building jPulse applications with Gen-AI assistance, aka vibe coding, using IDEs like Cline, Cursor, GitHub Copilot, or Windsurf.
 
@@ -249,6 +249,8 @@ Use jPulse.date.formatLocalDate() for date display."
 
 ## 🧪 Testing with AI
 
+Site tests belong under `site/webapp/tests/`. See [Site Testing](site-testing.md).
+
 ### Test-Driven Development
 
 **Ask AI to write tests first**:
@@ -260,7 +262,8 @@ Use jPulse.date.formatLocalDate() for date display."
 - Updating project fields
 - Deleting projects
 
-Follow the test structure in webapp/tests/unit/controller/"
+Follow site/webapp/tests/unit/controller/hello-todo.test.js
+and docs/site-testing.md. Put the file under site/webapp/tests/."
 ```
 
 ### Debugging Failing Tests
@@ -270,7 +273,7 @@ Follow the test structure in webapp/tests/unit/controller/"
 "This test is failing: [paste test code and output]
 
 The test expects 200 but gets 500. Review against the working pattern
-in webapp/tests/unit/controller/user.test.js"
+in site/webapp/tests/unit/controller/hello-todo.test.js"
 ```
 
 ## 📚 Documentation and Code Quality
@@ -385,7 +388,7 @@ use site.utils namespace instead of jPulse."
 - [ ] Check that logging is included
 
 ### Before Committing
-- [ ] Run full test suite: `npm test`
+- [ ] Run the site test suite: `npm test` ([Site Testing](site-testing.md))
 - [ ] Verify no framework file modifications: `git status webapp/`
 - [ ] Check error handling is complete
 - [ ] Review all logging calls
@@ -419,10 +422,11 @@ Developer: "Add a confirmation dialog when deleting members using
 
 AI: Updates view with confirmation pattern
 
-Developer: "Write tests for the API endpoints following the test structure
-           in webapp/tests/unit/controller/"
+Developer: "Write tests for the API endpoints. Follow
+           site/webapp/tests/unit/controller/hello-todo.test.js
+           and docs/site-testing.md. Put the file under site/webapp/tests/."
 
-AI: Creates test file with comprehensive tests
+AI: Creates site/webapp/tests/unit/controller/team-member.test.js
 ```
 
 ### Session 2: Debugging Production Issue
@@ -468,7 +472,8 @@ Developer: "Now update the view to use client-side heavy pattern:
 
 AI: Refactors view with client-side logic
 
-Developer: "Add tests and verify everything still works"
+Developer: "Add tests under site/webapp/tests/ and verify everything still works.
+           Follow docs/site-testing.md."
 
 AI: Creates tests, runs npm test, confirms passing
 ```
@@ -496,6 +501,7 @@ AI: Creates tests, runs npm test, confirms passing
 ### Framework Documentation
 - [Getting Started Guide](getting-started.md) - Framework basics
 - [Site Customization](site-customization.md) - Override system details
+- [Site Testing](site-testing.md) - Site-owned unit, integration, and manual tests
 - [API Reference](api-reference.md) - REST endpoint documentation
 - [Front-End Development](front-end-development.md) - jPulse.* utilities
 - [Style Reference](style-reference.md) - CSS framework and components

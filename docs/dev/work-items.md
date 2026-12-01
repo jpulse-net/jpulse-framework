@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.19
+# jPulse Docs / Dev / Work Items v2.0.20
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12014,16 +12014,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - the invite and reset flows deliberately share one hardened token path; keep it that way - any
     new behavior belongs behind the `invite` variant flag, not a second token type
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-272, v2.0.19, 2026-11-30: user admin: admin option to get notified by email on signup
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - a site admin can opt in to receive an email whenever a new user self-registers, so they learn
@@ -12114,10 +12106,120 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-273, v2.0.20, 2026-12-01: tests: site test infrastructure out of the box
+- status: 🚧 IN_PROGRESS
+- type: Infrastructure
+- objectives:
+  - give every new jPulse site a ready-to-use, site-owned test scaffold under
+    `site/webapp/tests/` for unit, integration, and manual tests
+  - make testing a "don't make me think" default: after `npm install`, a site developer runs
+    `npm test` without first choosing a test framework, creating directories, or wiring Jest
+  - keep the boundary unambiguous: a site's test commands discover ONLY
+    `site/webapp/tests/**/*.test.js`, never the framework's managed `webapp/tests/`
+- prerequisits:
+  - `bin/configure.js` already has the initial-site path that copies the framework-supplied
+    `site/webapp/` examples once into a new site; reuse that path and its conventions
+  - Jest/Babel and the framework-style summary runner already exist for framework development;
+    BubbleMap and jpulse.net provide working site-runner/scaffold references
+- rationale:
+  - testing should be present on day one like the hello examples: visible, documented, and runnable,
+    rather than an optional setup task a site developer must discover and design later
+  - site tests are site code and therefore belong under the update-safe `site/webapp/` tree; the
+    framework's `webapp/tests/` validate framework internals and are the wrong scope for a site
+  - the two reference sites prove the structure, but also expose the traps this item must remove:
+    stale README commands, empty suites failing, and a broad Jest `testMatch` that lets bare
+    `npx jest` discover framework tests unless `roots` is constrained
+  - one shared initializer for configure and `npx jpulse test-init` prevents the automatic and
+    manual paths from drifting
+- features:
+  - copy-once starter tree:
+    - `site/webapp/tests/unit/` - model, controller, view, and utils
+    - `site/webapp/tests/integration/` - tests that exercise multiple real site layers together
+    - `site/webapp/tests/manual/browser/` and `manual/shell/` - checks run only when asked
+    - `site/webapp/tests/helpers/` and `setup/`
+    - a README at the root and in each area
+    - real HelloTodo tests for the model, controller, view, and the MVC path through an in-memory
+      collection; no `expect(true)` placeholders
+    - a helper skips a starter suite when its example source files are missing, and a present but
+      broken example fails normally
+    - a tree with no `*.test.js` files reports that no automated site tests exist yet and exits 0
+  - generated site `package.json`:
+    - `test`, `test:unit`, `test:integration`, and `test:coverage`
+    - `npm test` runs unit then integration and prints the warning and grand-total summary
+    - Jest `roots: ["<rootDir>/site"]` and an exact `site/webapp/tests/**/*.test.js` match
+    - no framework `globalSetup`, `globalTeardown`, or `setupFiles`
+    - `engines.node` follows the framework package
+    - Jest, babel-jest, and `@jest/globals` are added together; if the site already has one of
+      them, a missing member uses that existing range and existing entries are not rewritten
+    - `@babel/core` and `@babel/preset-env` use the framework range
+    - `test-init` leaves unrelated `package.json` fields unchanged
+  - the scaffold is copied once on new-site configure, after `app.conf` exists, and becomes
+    site-owned; `npx jpulse update` never refreshes site tests or hello examples
+  - `npx jpulse test-init` uses the same initializer:
+    - when the scaffold is absent, create it and wire the package
+    - when it already exists, change nothing and point to `--reset`
+    - a conflicting custom `test` script or Jest config is refused before any file is created
+    - `--reset` asks for confirmation (`--yes` skips the prompt), renames the whole tree to the
+      next free `site/webapp/tests.saveN` (`tests.save1` through `tests.save99`), and writes a
+      fresh scaffold; it never deletes an older snapshot
+  - `npx jpulse examples-init` uses the same hello copy as configure:
+    - without `--reset`, install only when none of the framework hello destinations exist
+    - `--reset` asks for confirmation, copies each framework hello file that will be replaced into
+      the next free `site/webapp/examples.saveN`, then writes the current framework copies
+    - a hello file the framework does not ship, and an extra file inside an example directory,
+      stays in place; README, LICENSE, bump config, and the `jpulse-common` templates are outside
+      this command
+  - both snapshot names match the site's existing `*.saveN` gitignore rules
+  - in the framework checkout, `npm test` remains the framework and CLI suite; `npm run test:site`
+    previews the site scaffold with the checkout Jest binary and a site config that does not load
+    framework setup or teardown
+- deliverables:
+  - `site/webapp/tests/**`: runner, area READMEs, `helpers/example-availability.js`, HelloTodo unit
+    tests, and the in-memory HelloTodo integration test
+  - `bin/site-test-init.js`: create, no-op, conflict refusal, `tests.saveN` reset, Jest-range
+    alignment, and package wiring; used by configure and `npx jpulse test-init`
+  - `bin/site-examples-init.js`: shared hello copy for configure and `npx jpulse examples-init`,
+    including `examples.saveN` on `--reset`
+  - `bin/site-save.js`: lowest free `saveN` from 1 to 99
+  - `bin/test-site.js` and `package.json` `test:site`
+  - `bin/configure.js`: hello copy and new-site test init; generated `package.json` scripts, Jest
+    config, dev dependencies, and `engines.node`
+  - `bin/jpulse-framework.js`: `test-init` and `examples-init` on the site and unknown help
+  - `bin/bump-version.conf`, `templates/webapp/bump-version.conf.tmpl`: site test `.js` and `.md`
+  - `webapp/tests/unit/bin/site-test-init.test.js`: create, no-op, preserved developer file,
+    `tests.save1` then `tests.save2`, package wiring, Jest-range alignment, refusal outside a site
+  - `webapp/tests/unit/bin/site-examples-init.test.js`: create, no-op, reset of replaced files only,
+    site-authored files left in place, numbered snapshots, refusal outside a site
+  - `bin/test-cli.js`: generated scaffold and scripts, site-only Jest config, starter tests passing,
+    skip when the example is removed, empty tree exiting 0, and bare Jest ignoring `webapp/tests/`
+  - `docs/site-testing.md`, `docs/.markdown`, `docs/README.md`, `docs/site-customization.md`,
+    `docs/getting-started.md`, `docs/app-examples.md`, `docs/genai-development.md`,
+    `docs/genai-instructions.md`, `docs/dev/README.md`, `templates/README.md`:
+    layout, `npm test`, starter skip/fail behavior, manual tests, `test-init` and `examples-init`
+    with `saveN`, and the site-versus-framework boundary
+- notes:
+  - use the linked BubbleMap and jpulse.net trees as behavior/structure references, not files to
+    copy wholesale; omit their domain tests, manual scripts, stale commands, and global auth/
+    WebSocket mappings
+  - integration means multiple real site layers; do not promise a full HTTP/DB harness until one is
+    actually provided. Live database/Redis use must be explicit, isolated, and documented
+  - OUT OF SCOPE: CI workflow generation, coverage thresholds, browser automation, running
+    framework tests from a site, automatic migration of existing custom test stacks, or default
+    production/development database access
+  - do NOT touch `@version`/`@release` headers; the bump-version script handles those at build
+
+
+
+
+
+
 
 ### Pending
 
-- site: add test infrastructure by default to site/webapp/tests/ (unit, integration, manual), copy once
+- site docs: install once doc structure to provide doc structure guidance to site developers
 
 ai pending:
 - voice input for user prompt
@@ -12141,7 +12243,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-272, v2.0.19, 2026-11-30
+- assume W-273, v2.0.20, 2026-12-01
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12161,12 +12263,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.19 2026-11-30
+node bin/bump-version.js 2.0.20 2026-12-01
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.19; git push origin main --tags
+git tag v2.0.20; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

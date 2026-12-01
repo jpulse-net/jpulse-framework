@@ -1,4 +1,4 @@
-# jPulse Framework / WebApp / Tests / Manual / Manual Testing Guide v2.0.19
+# jPulse Framework / WebApp / Tests / Manual / Manual Testing Guide v2.0.20
 
 ## Overview
 

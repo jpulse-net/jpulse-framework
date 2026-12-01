@@ -1,0 +1,15 @@
+# %TITLE%
+
+This documentation collection lives in `docs/%DIRECTORY%/`.
+
+Add a Markdown page in this directory, then list it in `.markdown` under `[publish-list]` to set its order and reader-facing title. Separate the filename and the title with two spaces:
+
+```
+getting-started.md  Getting Started
+```
+
+Every directory needs a `README.md`.
+
+When this collection is published, the Markdown API serves it to anyone who can open the public URL. The reader-facing title is not an access control. Do not put secrets in a published collection.
+
+This scaffold is site-owned. `npx jpulse update` does not refresh it.

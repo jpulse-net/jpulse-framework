@@ -4,8 +4,8 @@
  * @description     Confirms the baseSchema field, that new local users are not stamped with it,
  *                   and that authenticate() returns null without checking the hash when it is set
  * @file            webapp/tests/unit/model/user-password-managed-by.test.js
- * @version         2.0.20
- * @release         2026-12-01
+ * @version         2.0.21
+ * @release         2026-12-02
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

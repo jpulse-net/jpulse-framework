@@ -1,4 +1,4 @@
-# jPulse Docs / Markdown Documentation System v2.0.20
+# jPulse Docs / Markdown Documentation System v2.0.21
 
 **For Site Developers**
 
@@ -18,6 +18,46 @@ jPulse provides a complete markdown documentation infrastructure that:
 - **Named HTML anchors** - Deep-link to a table cell, glossary term, or other non-heading target with `<a id="...">` and `[text](#id)`
 
 ## Quick Start
+
+### Initialize with docs-init
+
+From an installed jPulse site (not the framework repository):
+
+```bash
+npx jpulse docs-init
+```
+
+The command asks for three things:
+
+- a directory slug under `docs/`, such as `admin`, `faq`, or `kb`
+- a reader-facing title, such as `Admin Docs`
+- an optional website URI, such as `admin-docs`
+
+Leave the URI empty to keep the collection in the repository only. Run the command again later with a URI to publish that same directory. Existing pages are left in place.
+
+Noninteractive example:
+
+```bash
+npx jpulse docs-init --dir admin --title "Admin Docs" --uri admin-docs --yes
+```
+
+Published tree:
+
+```
+docs/admin/
+├── README.md
+└── .markdown
+site/webapp/view/admin-docs/index.shtml
+site/webapp/static/assets/admin-docs -> ../../../../docs/admin
+```
+
+Public URL: `/admin-docs/`
+
+`docs-init` does not edit `site/webapp/view/jpulse-navigation.js`. Add the page there when you want it in the menu. A matching rerun writes nothing. If a view or symlink already points somewhere else, the command stops before it writes. There is no reset flag. `npx jpulse configure` and `npx jpulse update` do not create or refresh these files.
+
+Published Markdown is publicly readable at `/api/1/markdown/admin-docs/`. The reader-facing title is not an authorization boundary. Do not store secrets in a published collection.
+
+The sections below are the manual setup, for a layout the command does not generate.
 
 ### 1. Create Your Documentation Directory
 

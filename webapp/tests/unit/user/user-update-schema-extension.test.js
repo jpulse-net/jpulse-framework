@@ -4,8 +4,8 @@
  * @description     Tests for the update() filteredData logic: regular users may now persist
  *                  schema-extension blocks where _meta.userCard.visible is true on self-update.
  * @file            webapp/tests/unit/user/user-update-schema-extension.test.js
- * @version         2.0.20
- * @release         2026-12-01
+ * @version         2.0.21
+ * @release         2026-12-02
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

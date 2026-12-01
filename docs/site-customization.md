@@ -1,4 +1,4 @@
-# jPulse Docs / Site Customization Guide v2.0.20
+# jPulse Docs / Site Customization Guide v2.0.21
 
 This guide covers jPulse's powerful site override architecture for creating custom sites while maintaining clean framework updates.
 
@@ -640,6 +640,22 @@ ________________________________________________
 jPulse includes a powerful markdown-based documentation system that allows sites to create multiple documentation namespaces for different audiences.
 
 > 📚 **Comprehensive Guide**: See [Markdown Documentation](markdown-docs.md) for complete documentation including dynamic content, `.markdown` configuration, styling, and best practices.
+
+### Initialize a Collection
+
+From an installed site, create one collection at a time:
+
+```bash
+npx jpulse docs-init
+```
+
+The command asks for a directory under `docs/` (such as `admin` or `faq`), a reader-facing title (such as `Admin Docs`), and an optional website URI (such as `admin-docs`). An empty URI keeps the files in the repository. A URI also creates `site/webapp/view/{uri}/index.shtml` and a relative symlink at `site/webapp/static/assets/{uri}`.
+
+Run it again to add another collection, or to publish an existing directory later. Existing Markdown is kept. The command does not edit site navigation, and it is not part of `npx jpulse configure` or `npx jpulse update`.
+
+Published Markdown is publicly readable through the Markdown API. A title such as Admin Docs does not restrict access.
+
+The quick start below is the manual alternative.
 
 ### Quick Start: Adding Site Documentation
 

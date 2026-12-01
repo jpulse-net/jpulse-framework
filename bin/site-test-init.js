@@ -4,8 +4,8 @@
  * @tagline         Initializes or resets site-owned test infrastructure
  * @description     Shared copy-once initializer for configure and test-init
  * @file            bin/site-test-init.js
- * @version         2.0.20
- * @release         2026-12-01
+ * @version         2.0.21
+ * @release         2026-12-02
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

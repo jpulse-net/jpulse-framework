@@ -4,8 +4,8 @@
  * @tagline         Command dispatcher for jPulse Framework tools
  * @description     Dispatches commands to appropriate shell scripts
  * @file            bin/jpulse-framework.js
- * @version         2.0.20
- * @release         2026-12-01
+ * @version         2.0.21
+ * @release         2026-12-02
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -35,6 +35,7 @@ const commands = {
     'validate': './jpulse-validate.sh',
     'test-init': './site-test-init.js',
     'examples-init': './site-examples-init.js',
+    'docs-init': './site-docs-init.js',
     'plugin': './plugin-manager-cli.js'
 };
 
@@ -89,6 +90,7 @@ function showHelp(context) {
         console.log('  validate        - Validate deployment installation');
         console.log('  test-init       - Initialize or reset site test infrastructure');
         console.log('  examples-init  - Reinstall bundled hello examples');
+        console.log('  docs-init       - Initialize a site documentation collection');
         console.log('');
         console.log('Usage:');
         console.log('  npx jpulse <command> [options]');
@@ -100,6 +102,7 @@ function showHelp(context) {
         console.log('  npx jpulse plugin list');
         console.log('  npx jpulse test-init');
         console.log('  npx jpulse examples-init --reset');
+        console.log('  npx jpulse docs-init --dir admin --title "Admin Docs" --uri admin-docs');
         console.log('  npx jpulse validate');
     } else {
         // Unknown context - show all commands
@@ -113,6 +116,7 @@ function showHelp(context) {
         console.log('  validate        - Validate deployment installation');
         console.log('  test-init       - Initialize or reset site test infrastructure');
         console.log('  examples-init  - Reinstall bundled hello examples');
+        console.log('  docs-init       - Initialize a site documentation collection');
         console.log('');
         console.log('Usage:');
         console.log('  npx jpulse <command> [options]');

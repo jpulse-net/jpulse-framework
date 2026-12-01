@@ -31639,3 +31639,166 @@ Reviewed tt-git-diff.txt against W-273. Updated features and deliverables to the
 
 
 ============================================================
+2026-12-01 00:10
+
+next: W-274, v2.0.21, 2026-12-02: docs: site doc infrastructure
+- we currently have docs how to create site docs,
+- but no easy onboarding like we have for site tests and site examples
+- challenge is that not all sites will have docs, user facing docs, admin facing docs
+- see example site doc structure:
+  - bubblemap-app @tmp-bubblemap-app/docs
+  - jpulse.net @tmp-jpulse.net/docs
+- site tests and examples are copied once at install time,
+- and can be updated with: npx jpulse test-init --reset
+- because doc structure s site specific, what is a good onboarding process?
+- pre-install default? what is default?
+- ask at site configure time?
+- when site developer is ready for docs, run this for interactive session? npx jpulse docs-init
+- suggest spec, goal is a good DX, good usability, good onboarding & learning experience for site admins and developers; use the "don't make me think" paradigm
+- plan how to implement (wait for my go ahead)
+
+I got the dreaded blocked again from anthropic
+
+gpt-sol: please continue
+
+Recommended an opt-in, one-question npx jpulse docs-init wizard instead of preinstalling docs or adding a configure prompt. It lets the developer select user, admin, and/or internal developer docs; defaults to user docs; creates the BubbleMap-style docs/user, docs/admin, and docs/dev convention; publishes selected user/admin libraries through site-owned views and relative symlinks; and adds safe marked navigation entries. It is additive and rerunnable to add another audience, never runs from configure/update, and deliberately has no reset because authored documentation must not be replaced. Existing paths cause a preflight refusal with no partial writes. Admin-facing docs are identified as audience-specific, not access-controlled, because the current Markdown API is public. The implementation plan covers the initializer, templates, CLI help, isolated tests, documentation updates, and W-274 features/deliverables. No implementation files were changed.
+
+
+============================================================
+2026-12-01 00:28
+
+- yes for interactive script
+- instead of assuming a list doc names,
+- we should ask for doc name and its docs uri
+- example:
+  enter document directory name (lower case, such as: docs/user or docs/admin)
+  directory: docs/_________
+  do you want to publish this on the website? if so, enter the uri, such as: /docs
+  uri: /__________
+- the script would:
+  - create the docs directory under docs/
+  - copy scaffolding files
+  - if uri entered, create view dir, index.shtml spa page, and sym link
+- this allows site developers to create other docs, such as faq, kb, ...
+  - all residing under docs/
+
+Revised the plan to a generic interactive docs-init command. It asks for a lowercase relative directory under docs/ and an optional one-segment website URI. It creates only generic README.md and .markdown scaffolding; when a URI is supplied, it also creates the matching site view and relative static-assets symlink. It does not assume user/admin/FAQ/KB document names or modify site navigation. Existing content is preserved, allowing an internal docs directory to be published by rerunning the command later. Conflicts are detected before writes, and there is no reset option. No implementation files were changed.
+
+
+============================================================
+2026-12-01 00:33
+
+- looks good
+- we need to ask also for user facing doc title
+- example for bubblemap's admin-facing docs: Admin Docs
+- create work item @work-items.md (12214-12225)
+
+Completed the W-274 specification in docs/dev/work-items.md without changing its IN_PROGRESS status or section placement. The work item now defines the interactive directory, reader-facing title, and optional public URI prompts; generic README.md and .markdown scaffolding; optional SPA view and calculated relative symlink; preservation and later publication of existing docs; conflict preflight, rollback, no reset, no navigation mutation, and the public-access warning. It lists implementation templates, CLI dispatch, isolated tests, documentation updates, exclusions, and the no-version-header rule. Lint check reported no errors.
+
+
+============================================================
+2026-12-01 00:36
+
+- looks good
+- we need to ask also for user facing doc title
+- example for bubblemap's admin-facing docs: Admin Docs
+- create work item @work-items.md (12214-12225)
+
+Filled and refined W-274 in docs/dev/work-items.md (status left IN_PROGRESS). Spec now requires interactive prompts for docs/<slug>, reader-facing title (e.g. Admin Docs for README H1, browser title, and docs-nav heading), and optional publish URI; optional --dir/--title/--uri/--yes flags; generic README/.markdown scaffold; optional SPA view + calculated relative symlink; no nav edit; public Markdown API warning; preserve/rerun/later-publish; conflict preflight, rollback, no reset. Removed the stale Pending placeholder for site docs. Waiting for go-ahead before implementation.
+
+
+============================================================
+2026-12-01 00:53
+
+- looks good
+- implement unless questions
+
+Implemented W-274 docs-init. npx jpulse docs-init prompts for a docs/ slug, a reader-facing title such as Admin Docs, and an optional publish URI. Empty URI creates only docs/<slug>/README.md and .markdown. A URI also creates the SPA view and a calculated relative symlink, without editing navigation. Existing collections are preserved, conflicts refuse before writing, and a failed run rolls back. Not wired into configure or update. 12 unit tests passed. Status left IN_PROGRESS.
+
+
+============================================================
+2026-12-01 00:57
+
+- how can I test without building a release?
+- I'd like to copy the files over to jpulse.net dev, and run npx jpulse docs-init
+- what needs to be copied? below /Users/peterthoeny/Dev/jpulse.net/node_modules/@jpulse-net ?
+- jpulse.net currently has jpulse v2.0.20 installed
+
+Explained a node_modules overlay for the installed v2.0.20 package. Copy bin/jpulse-framework.js, bin/site-docs-init.js, and templates/site-docs/ into node_modules/@jpulse-net/jpulse-framework. npx jpulse already points at that dispatcher. Run the command from the jpulse.net site root. The overlay is replaced by the next npm install or jpulse update.
+
+
+============================================================
+2026-12-01 01:01
+
+- on framework: copied docs-init files into jpulse.net node_modules
+- after that on jpulse.net dev: npx jpulse docs-init failed because cwd was @jpulse-net, not a site root
+
+The copy succeeded. The command was run from node_modules/@jpulse-net. docs-init requires the site root /Users/peterthoeny/Dev/jpulse.net, which has package.json and site/webapp/app.conf.
+
+
+============================================================
+2026-12-01 01:11
+
+- docs-init works on jpulse.net; /faq/ renders
+- sidebar lists FAQ twice
+- compare with BubbleMap admin docs view
+
+The extra FAQ was the generated heading plus the README nav item. The view template now follows the BubbleMap admin-docs viewer: title link is hidden by jPulse.UI.docs after load, and the nav moves into the left sidebar. Updated the framework template, the jpulse.net FAQ view, and the node_modules template. The running dev server still serves the cached old view until it is restarted. 12 unit tests passed.
+
+
+============================================================
+2026-12-01 01:11
+
+- seems fixed
+
+User confirmed the FAQ docs sidebar shows the title once after the BubbleMap-style viewer change.
+
+
+============================================================
+2026-12-01 01:17
+
+- next test: docs-init kb -> /kb-docs/ looks good
+- anything else before release prep?
+
+W-274 is ready for release prep. Published collections were checked on jpulse.net for /faq/ and /kb-docs/. Remaining behaviors are covered by the unit tests. Version bump, work-item status, and changelog stay with the user. The jpulse.net docs and node_modules overlay are not part of the framework release.
+
+
+============================================================
+2026-12-01 01:20
+
+- I did one more test: npx jpulse docs-init with directory private, title Private, empty URI
+
+Confirmed repository-only init. docs/private received README.md and .markdown. site/webapp/static/assets has no private symlink; existing faq and kb-docs links were left unchanged.
+
+
+============================================================
+2026-12-01 01:22
+
+- I think we should have some more explaination at the top of the docs-init script
+
+Added a short intro before the docs-init prompts and at the top of --help. It explains the directory slug, reader-facing title, optional URI, repository-only versus published, public Markdown access, and that navigation is not edited. Copied the script into the jpulse.net node_modules overlay.
+
+
+============================================================
+2026-12-01 01:26
+
+- looks good: docs-init intro, rejected aa%bb^cc and one-more!, then published docs/one-more at /one-more/
+
+User confirmed the intro text. Invalid directory and URI characters are re-prompted. A valid collection was published at /one-more/. The jpulse.net git status lists those test collections as untracked.
+
+
+============================================================
+2026-12-01 01:27
+
+release prep:
+- assume W-274, v2.0.21, 2026-12-02
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md, docs/README.md, docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-274. Features now record the startup explanation, invalid-input re-prompt, and the 200-character single-line title rule. Status stays IN_PROGRESS. Added the v2.0.21 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. Version headers were not bumped. site-docs-init.test.js: 12 passed. Nothing was committed. bin/bump-version.conf, cursor_log.txt, tt-git-diff.txt, tmp-bubblemap-app, and tmp-jpulse.net are excluded from this item.
+
+
+============================================================

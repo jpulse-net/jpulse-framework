@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.20
+# jPulse Docs / Dev / Work Items v2.0.21
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12101,16 +12101,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     contract and the "off + unconfigured = silent no-op" behavior exactly as described above
   - do NOT touch `@version`/`@release` headers; the bump-version script handles those at build
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-273, v2.0.20, 2026-12-01: tests: site test infrastructure out of the box
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Infrastructure
 - objectives:
   - give every new jPulse site a ready-to-use, site-owned test scaffold under
@@ -12216,10 +12208,137 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-274, v2.0.21, 2026-12-02: docs: initialize site docs
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - give site developers one obvious command, `npx jpulse docs-init`, to create a site-owned
+    Markdown documentation collection without first learning the view, static-asset, symlink, and
+    `jPulse.UI.docs` wiring
+  - support any site-specific collection (`user`, `admin`, `faq`, `kb`, etc.) instead of imposing
+    a fixed user/admin document structure
+  - keep documentation optional and update-safe: do not add it during site configure and never
+    create, refresh, or replace site docs during `npx jpulse update`
+- prerequisits:
+  - the Markdown controller already serves any namespace resolved under
+    `site/webapp/static/assets/{namespace}` and reads `README.md` plus optional `.markdown`
+  - `jPulse.UI.docs.init()` already provides SPA loading, navigation, deep links, browser history,
+    syntax highlighting, and dynamic site-navigation page registration
+  - BubbleMap demonstrates published `docs/user` → `/docs/` and `docs/admin` → `/admin-docs/`
+    with reader-facing titles such as `Admin Docs`; jpulse.net demonstrates a repository-only
+    `docs/dev` tree
+- rationale:
+  - the framework documents the manual setup, but a developer still has to choose several paths,
+    copy a viewer, and calculate a relative symlink before writing the first page
+  - unlike tests and examples, not every site needs site documentation, and sites that do need it
+    may start with any number or kind of collections; configure-time defaults would create clutter
+    or encode the wrong information architecture
+  - directory, reader-facing title, and optional URI are the only choices the developer needs;
+    everything else can be derived and shown in a confirmation summary
+  - authored documentation quickly becomes unique site content, so initialization must be
+    additive and non-destructive, with no reset operation
+- features:
+  - interactive `npx jpulse docs-init` session:
+    - print an introduction before the prompts: the directory slug is only the folder name, the
+      reader-facing title is what people see, and the optional URI can differ from both; an empty
+      URI stays in the repository; a URI publishes a page and a symlink; published Markdown is
+      public; site navigation is not edited; a later run keeps existing files; there is no reset
+    - prompt for a lowercase directory slug, displaying the fixed prefix, for example
+      `directory: docs/admin`; accept slugs such as `user`, `admin`, `faq`, `kb`, and
+      `knowledge-base`
+    - prompt for the reader-facing documentation title, for example `Admin Docs` (README heading,
+      browser title, and the visible docs-nav entry)
+    - prompt for an optional website URI, for example `uri: /admin-docs`; an empty answer means
+      repository-only documentation
+    - explain an invalid directory or URI and ask that prompt again
+    - show the exact paths that will be created and ask for confirmation before writing
+  - noninteractive flags for automation and scripts:
+    - `--dir <slug>`, `--title <text>`, and optional `--uri <slug-or-/slug>`
+    - `--yes` skips the confirmation prompt when all required inputs are present
+  - validate all input before any mutation:
+    - directory and URI are single lowercase slugs containing only letters, digits, and hyphens;
+      reject traversal, absolute filesystem paths, nested paths, reserved framework namespaces
+      (`jpulse-docs`, `jpulse-examples`, `jpulse-plugins`, `common`, `themes`), and an empty
+      directory
+    - normalize an entered URI to `/{slug}` and show the resulting public URL as `/{slug}/`
+    - title is required, trimmed, a single line, at most 200 characters, and safely escaped where
+      inserted into HTML
+    - command runs only from an installed jPulse site root with `package.json` and
+      `site/webapp/app.conf`, never from the framework development repository
+  - generic collection scaffold, with no assumed topic filenames:
+    - create `docs/{directory}/README.md` with the supplied title as the H1 and concise writing
+      guidance
+    - create `docs/{directory}/.markdown` with a documented `[publish-list]` containing only
+      `README.md <title>`; developers add and order their own pages
+  - when the URI is empty:
+    - create only the collection scaffold; do not create a view, static-assets link, or navigation
+      entry
+  - when the URI is supplied:
+    - create `site/webapp/view/{uri}/index.shtml`, a generic SPA documentation viewer using
+      `{{appConfig.system.htmlAttrs}}`, framework header/footer templates, `jPulse.dom.ready()`,
+      `jPulse.UI.docs.init()`, the supplied title in `<title>` and `#docs-nav-title-link`, the
+      left sidebar component with an in-page fallback, and an explicit `{uri}` Markdown namespace
+    - create relative symlink `site/webapp/static/assets/{uri}` pointing to
+      `docs/{directory}`; calculate the relative target instead of hard-coding parent levels
+    - do not modify `site/webapp/view/jpulse-navigation.js`; placement, icon, audience, and role
+      visibility are site-specific decisions documented as a next step
+    - state clearly before confirmation and in the generated scaffold that published Markdown is
+      publicly readable through the Markdown API; an admin-facing title or navigation role is not
+      an authorization boundary, and secrets must not be stored there
+  - safe reruns and later publication:
+    - if `docs/{directory}` already exists as a directory, preserve every file; this allows a
+      repository-only collection to be published later by rerunning with a URI
+    - if all requested publishing artifacts already exist and match the requested collection,
+      report unchanged and write nothing
+    - if a view path, static-assets path, or symlink target conflicts, refuse before creating any
+      files and list the exact conflict
+    - use temporary paths/rollback so a failed initialization does not leave a partial scaffold
+    - deliberately provide no `--reset` or overwrite mode
+- deliverables:
+  - `bin/site-docs-init.js`:
+    - exported, testable initializer plus the interactive CLI; startup explanation, validation,
+      re-prompt, preflight, confirmation, scaffold rendering, relative symlink creation, no-op
+      detection, and rollback
+  - `templates/site-docs/README.md.tmpl`, `templates/site-docs/.markdown.tmpl`,
+    `templates/site-docs/index.shtml.tmpl`:
+    - minimal generic content and SPA view parameterized by directory, title, and URI
+  - `bin/jpulse-framework.js`:
+    - dispatch `docs-init`; list it in installed-site and unknown-context help with a concise example
+  - `webapp/tests/unit/bin/site-docs-init.test.js`:
+    - isolated temporary-site coverage for internal-only creation, published creation, title
+      expansion into README/view/.markdown, resolved relative symlink, existing-content
+      preservation, later publication, matching no-op, every conflict class, invalid/reserved
+      input, rollback, and non-site/framework refusal
+  - `docs/markdown-docs.md`, `docs/site-customization.md`, `templates/README.md`:
+    - command-first onboarding, generated tree, title/URI prompts, rerun/later-publication
+      behavior, public-access warning, navigation as an explicit next step, and the existing
+      manual/custom setup as the advanced reference
+  - `docs/dev/work-items.md`:
+    - this specification and, after implementation, as-built feature/deliverable corrections only
+- notes:
+  - one command creates one collection; run it again for another collection such as `faq` or `kb`
+  - the generated files become site-owned immediately; neither framework configure nor update
+    tracks or refreshes them
+  - OUT OF SCOPE: editing site navigation automatically, access-control policy for Markdown
+    namespaces, documentation search, preview/build tooling, migration of existing layouts,
+    generated content pages beyond the required README, and reset/overwrite behavior
+  - do not touch `@version`/`@release` headers; the bump-version script handles those at build
+  - as-built: the generated view follows the BubbleMap admin-docs viewer. The reader-facing
+    title is the browser `<title>` and the `#docs-nav-title-link` placeholder. `jPulse.UI.docs`
+    hides that placeholder after load, and the visible sidebar label is the README entry from
+    `[publish-list]`, so the title is not listed twice. Navigation is placed in
+    `sidebar.pageComponentLeft`, with an in-page fallback when that sidebar is absent. The
+    Markdown namespace is passed explicitly to `jPulse.UI.docs.init()`
+
+
+
+
+
 
 ### Pending
-
-- site docs: install once doc structure to provide doc structure guidance to site developers
 
 ai pending:
 - voice input for user prompt
@@ -12243,7 +12362,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-273, v2.0.20, 2026-12-01
+- assume W-274, v2.0.21, 2026-12-02
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12263,12 +12382,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.20 2026-12-01
+node bin/bump-version.js 2.0.21 2026-12-02
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.20; git push origin main --tags
+git tag v2.0.21; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

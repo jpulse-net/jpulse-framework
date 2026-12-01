@@ -1,6 +1,41 @@
-# jPulse Docs / Version History v2.0.20
+# jPulse Docs / Version History v2.0.21
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.21, W-274, 2026-12-02
+
+**Commit:** `W-274, v2.0.21, 2026-12-02: docs: initialize site docs`
+
+**FEATURE RELEASE**: `npx jpulse docs-init` creates one site-owned Markdown collection without a manual view, symlink, and docs-viewer setup.
+
+**Objective**: Site documentation is optional and site-specific, so a developer should be able to add one collection when they are ready, under any directory name, and publish it only if they want a public URL.
+
+**Key features**:
+- The command explains the three inputs, then asks for a lowercase directory slug under `docs/`, a reader-facing title such as Admin Docs, and an optional website URI. The directory, title, and URI can differ. An invalid directory or URI is explained and that prompt is asked again
+- An empty URI writes `docs/<slug>/README.md` and `.markdown` only. A URI such as `admin-docs` also writes `site/webapp/view/admin-docs/index.shtml` and the relative symlink `site/webapp/static/assets/admin-docs` → `../../../../docs/admin`, and publishes at `/admin-docs/`
+- The generated viewer follows the BubbleMap admin-docs page: the title is the browser title and a placeholder link that `jPulse.UI.docs` hides after load. The visible sidebar label is the README entry. Navigation is placed in the left sidebar, with an in-page fallback when that sidebar is absent. The Markdown namespace is explicit
+- Published Markdown is publicly readable through the Markdown API. The reader-facing title is not an access control
+- Site navigation is not edited. `npx jpulse configure` and `npx jpulse update` do not create or refresh these files
+- An existing `docs/<slug>` directory is kept, so a repository-only collection can be published later. A matching rerun writes nothing. A conflicting view or symlink stops the command before it writes. There is no reset
+- `--dir`, `--title`, optional `--uri`, and `--yes` run the same initializer without prompts. The command runs only from an installed site root
+
+**Documentation**: `docs/markdown-docs.md`, `docs/site-customization.md`, `templates/README.md`
+
+**Files changed**:
+- `bin/site-docs-init.js`: interactive and noninteractive initializer, validation, preflight, confirmation, scaffold, relative symlink, no-op, and rollback
+- `templates/site-docs/README.md.tmpl`, `templates/site-docs/.markdown.tmpl`, `templates/site-docs/index.shtml.tmpl`
+- `bin/jpulse-framework.js`: `docs-init` on the installed-site and unknown-context help
+- `webapp/tests/unit/bin/site-docs-init.test.js`
+- `docs/markdown-docs.md`, `docs/site-customization.md`, `templates/README.md`
+- `docs/dev/work-items.md`: W-274 features and deliverables as-built
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.21 / W-274
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-274
+- Version: v2.0.21
+- Release Date: 2026-12-02
 
 ________________________________________________
 ## v2.0.20, W-273, 2026-12-01

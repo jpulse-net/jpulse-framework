@@ -1,4 +1,4 @@
-# %SITE_NAME% - Site based on jPulse Framework v2.0.20
+# %SITE_NAME% - Site based on jPulse Framework v2.0.21
 
 A production-ready jPulse Framework site created with `npx jpulse configure`.
 
@@ -81,6 +81,10 @@ pm2 start deploy/ecosystem.prod.config.cjs && pm2 save  # Start production
 - **Site Customization**: https://%DOMAIN_NAME%/jpulse/site-customization
 - **Site Testing**: https://%DOMAIN_NAME%/jpulse/site-testing
 
+### Site Documentation
+
+Create one site-owned collection under `docs/` with `npx jpulse docs-init`. The command asks for a directory, a reader-facing title such as `Admin Docs`, and an optional public URI. Leave the URI empty to keep the collection in the repository. See the framework markdown documentation for publishing, navigation, and the public Markdown API.
+
 ### Deployment Guides
 - **Site Integration**: `deploy/README.md` (comprehensive deployment procedures)
 - **Quick Troubleshooting**: Run `npx jpulse validate` for diagnostics
@@ -98,7 +102,7 @@ pm2 start deploy/ecosystem.prod.config.cjs && pm2 save  # Start production
  * @site            %SITE_NAME%
  * @generated       %GENERATION_DATE%
  * @file            templates/README.md
- * @release         2026-12-01
+ * @release         2026-12-02
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

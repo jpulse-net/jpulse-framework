@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html {{appConfig.system.htmlAttrs}}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>%TITLE_HTML% - {{app.site.shortName}}</title>
+    {{file.include "jpulse-header.tmpl"}}
+    <style>
+        .local-main-content {
+            position: relative;
+            padding: 0;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="jp-main">
+        <div class="local-main-content" id="main-content">
+            <div class="jp-docs-container" id="jp-docs-container">
+                <nav class="jp-docs-nav local-docs-nav" id="docs-nav-fallback" style="display: none;">
+                    <div class="jp-docs-nav-title">
+                        <a href="#" class="jp-docs-nav-title-link" id="docs-nav-title-link">%TITLE_HTML%</a>
+                    </div>
+                    <div class="jp-docs-nav-wrapper">
+                        <ul id="docs-navigation-fallback"></ul>
+                    </div>
+                </nav>
+
+                <main class="jp-docs-content">
+                    <div id="markdown-content" class="jp-markdown-content">
+                        <div class="jp-loading">Loading...</div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <script src="/common/marked/marked.min.js"></script>
+    <script>
+        jPulse.dom.ready(async () => {
+            let navElement = '#docs-navigation-fallback';
+            const componentHandle = jPulse.UI.sidebars.initComponent('sidebar.pageComponentLeft', {
+                content: `
+                    <div class="jp-docs-nav-title">
+                        <a href="#" class="jp-docs-nav-title-link jp-docs-nav-directory" id="docs-nav-title-link">%TITLE_HTML%</a>
+                    </div>
+                    <div class="jp-docs-nav-wrapper">
+                        <ul id="docs-navigation"></ul>
+                    </div>
+                `,
+                onLoad: () => {
+                    navElement = '#docs-navigation';
+                    const container = document.getElementById('jp-docs-container');
+                    if (container) {
+                        container.classList.add('jp-docs-container-sidebar');
+                    }
+                }
+            });
+
+            if (!componentHandle) {
+                document.getElementById('docs-nav-fallback').style.display = 'block';
+            }
+
+            await jPulse.UI.docs.init({
+                navElement: navElement,
+                contentElement: '#markdown-content',
+                namespace: '%URI%'
+            });
+
+            jPulse.UI.sidebars.setPreferredState('left', 'open');
+            jPulse.UI.sidebars.attachLeftSidebarTo('#main-content');
+        });
+    </script>
+
+    {{file.include "jpulse-footer.tmpl"}}
+</body>
+</html>

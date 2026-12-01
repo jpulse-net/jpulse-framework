@@ -31802,3 +31802,158 @@ Reviewed tt-git-diff.txt against W-274. Features now record the startup explanat
 
 
 ============================================================
+2026-12-01 01:41
+
+released; 2 sites updated
+
+git commit -F commit-message.txt
+[main a3f783a6] W-274, v2.0.21, 2026-12-02: docs: initialize site docs
+git tag v2.0.21; git push origin main --tags
+main fc568f443..a3f783a69, new tag v2.0.21
+
+User released v2.0.21 and updated two sites. Status was left IN_PROGRESS.
+
+
+============================================================
+2026-12-01 12:41
+
+- what is the red dot in upper right of the [help] button?
+
+The red dot on the Help launcher is a static unread indicator in the floating-panel demo. Markup is a span.jp-float-panel-launcher-dot (aria-hidden) inside #floatPanelHelpLauncher. CSS draws an 8px circle at the top-right using --jp-theme-color-danger. The widget does not manage it; the same look can come from class jp-float-panel-launcher--unread. Opening Help does not clear the dot.
+
+
+============================================================
+2026-12-01 12:46
+
+oh, intended
+- in this case it should be documented, possibly in the description, and as code comment in source code tab
+
+Documented the Help launcher unread dot on the floating-panel example. Behind the scenes now says the red dot is an optional marker (jp-float-panel-launcher-dot, or class jp-float-panel-launcher--unread) that the widget does not set or clear. The Source Code sample includes the Help button with those two HTML comments. Verified on localhost:8080/jpulse-examples/ui-widgets.shtml.
+
+
+============================================================
+2026-12-01 12:47
+
+looks good
+- the dot is a bit small, make it a bit bigger
+
+Enlarged the floating-panel launcher unread dot from 8px to 12px, and moved it from -2px to -3px, for both .jp-float-panel-launcher-dot and .jp-float-panel-launcher--unread. Verified on the Help button: computed size is 12px.
+
+
+============================================================
+2026-12-01 12:55
+
+- size looks good
+- this feature is not very discoverable
+- keep current example as is, but:
+- is this restricted to float panel buttons, or does it work in any button?
+- if so we should rename jp-float-panel-launcher-dot
+- no code yet, let's discuss
+
+Discussed only, no code. The dot is CSS, not part of the float-panel widget. The span is position:absolute and only sits on the button because jp-float-panel-launcher is position:relative; a plain jp-btn is not positioned, so the dot does not land on an ordinary button. The ::after form also requires jp-float-panel-launcher. Recommended a later rename to one button class (jp-btn-unread) that sets position:relative and paints the dot, documented with the other button styles. The floating-panel example stays the live demo.
+
+
+============================================================
+2026-12-01 13:03
+
+please check site codes tmp-jpulse.net and tmp-bubblemap-app if they use this feature at all
+- options: o1 remove, o2 keep as is, o3 make it available on any button
+
+Neither site uses jp-float-panel-launcher-dot or jp-float-panel-launcher--unread. jpulse.net site code has no launcher class. BubbleMap puts jp-float-panel-launcher on chat, AI, and history launchers, and draws its own marks: a numeric local-chat-launcher-badge and an inset local-ai-launcher-dot. Those buttons are position:fixed, so they do not depend on the framework dot CSS. Recommended o1: remove the unused dot rules and the example mention, and keep jp-float-panel-launcher. No code changed.
+
+
+============================================================
+2026-12-01 13:09
+
+- bubblemap also has a changes since last visit badge
+- best to remove the red dot feature, but wait
+- wondering if the framework should offer a standard way to do a red counter badge
+
+BubbleMap already has three copies of the same corner count: local-map-change-badge on Open Recent, local-change-badge on the history button, and local-chat-launcher-badge. Each is a 16px danger pill, the site supplies the number, hides it at zero, and caps at 99+. The boolean float-panel dot is unused. Recommended a CSS-only jp-count-badge (parent positioned, span holds the number) and removing the unread dot in the same change. Existing jp-status-badge and jp-role-badge are inline labels, not corner counts. No code changed.
+
+
+============================================================
+2026-12-01 13:14
+
+- how would site code add the number 48?
+- would the site code decide if to use 99+, 999+, or no cap?
+
+The site puts the string in the span, for example <span class="jp-count-badge">48</span>. The framework does not format or cap it. The site chooses 99+, 999+, or the full number, and omits the span at zero. No code changed.
+
+
+============================================================
+2026-12-01 13:17
+
+- ok, bubblemap's last visit counter could be migrated
+- same for the two chat panels?
+
+Last-visit counters (map list and history button) can switch to jp-count-badge; the site keeps the 99+ string and the tooltip. Map Chat's unread count can too; its bounce can stay a local class. The AI launcher is not a count: local-ai-launcher-dot is a boolean, and unreadDot is only ever set false. No code changed.
+
+
+============================================================
+2026-12-01 13:22
+
+any idea what the local-ai-launcher-dot was meant to be?
+
+T-092 section 12.2: a dot, not a count, on the AI launcher when a response completes while the panel is closed, because only one turn is in flight. Opening the panel clears unreadDot. Nothing in the site or ai-core ever sets it true, so the dot never appears. No code changed.
+
+
+============================================================
+2026-12-01 13:27
+
+ok, unfinished work then
+would it make sense to have a boolean badge? or a bolean mode for the new jp-count-badge?
+
+Recommended neither for now. The only boolean case is the unfinished AI launcher, and one unseen reply is the string 1 in jp-count-badge. An empty span is a bad boolean mode because whitespace breaks :empty, and the AI dot is an 8px inset mark, a different shape from the 16px corner pill. Add a modifier later only if a numberless mark is actually required. No code changed.
+
+
+============================================================
+2026-12-01 13:32
+
+ok, skip that boolean
+write work item @work-items.md (12336-12347)
+
+Filled W-275 (status left PENDING). It specifies a CSS-only jp-count-badge: the site writes the text, chooses any cap, and omits the span at zero. The parent must be positioned and must not clip. Foreground is --jp-theme-header-text. The float-panel unread dot rules and the section 2.5 example of that dot come out. Boolean mode, a 99+ helper, and the BubbleMap migration are out of scope. Docs: style-reference and the float-panel UI reference.
+
+
+============================================================
+2026-12-01 13:39
+
+please implement
+
+Implemented W-275. Added .jp-count-badge (16px, top/right -6px, danger background, header-text color) beside the button rules and removed the two float-panel unread-dot rules. Section 2.1 shows Updates with 48; section 2.5 Help no longer has the dot. Documented the badge in style-reference.md and pointed the float-panel UI reference at it. Status was left IN_PROGRESS. Verified on the UI widgets page: light text is #ffffff, dark text is #f0f0f0, both on #dc3545.
+
+
+============================================================
+2026-12-01 13:49
+
+- move [updates] button up next to [outline]
+- on [update] click, show toast, or toggle the badge
+
+Updates is in the same button row as Outline. Click removes the 48 span and toasts that the badge is hidden; the next click puts 48 back and toasts that it is shown. Verified both clicks on the UI widgets page.
+
+
+============================================================
+2026-12-01 13:51
+
+perfect
+anything left before release prep?
+
+W-275 implementation matches the work item: CSS badge, unread-dot removal, example, style reference, and UI reference. The Updates toggle is the only as-built detail not yet written into the work item. BubbleMap migration stays out of scope. No code changed.
+
+
+============================================================
+2026-12-01 13:54
+
+release prep:
+- assume W-275, v2.0.22, 2026-12-03
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md, docs/README.md, docs/CHANGELOG.md (don't bump version)
+- update commit-message.txt (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-275. The diff matches the badge CSS, the unread-dot removal, the example, and the two docs. Features now record the Updates click toggle. Status stays IN_PROGRESS. Added the v2.0.22 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. Version headers were not bumped. npm test passed (exit 0). Nothing was committed. cursor_log.txt, tt-git-diff.txt, tmp-bubblemap-app, and tmp-jpulse.net are excluded.
+
+
+============================================================

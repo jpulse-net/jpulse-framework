@@ -1,4 +1,4 @@
-# jPulse Framework / Site / WebApp / Tests / Manual / Browser / Browser Tests Overview v2.0.21
+# jPulse Framework / Site / WebApp / Tests / Manual / Browser / Browser Tests Overview v2.0.22
 
 Use this directory for checks that need a real browser, authenticated session,
 DOM, or WebSocket connection.

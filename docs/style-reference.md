@@ -1,4 +1,4 @@
-# jPulse Docs / Style Reference v2.0.21
+# jPulse Docs / Style Reference v2.0.22
 
 Comprehensive CSS framework documentation for the jPulse `jp-*` styling system, providing consistent, responsive, and enterprise-ready components for web applications.
 
@@ -232,6 +232,17 @@ Complete button system with multiple variants:
 <button class="jp-btn jp-btn-success">Success</button>
 <button class="jp-btn jp-btn-danger">Delete</button>
 <button class="jp-btn jp-btn-outline">Outline</button>
+```
+
+#### Count badge
+
+A corner count on a button or link. You write the text (`48`, `99+`, `999+`, or the full number). Leave the span out when the count is zero. The parent must be positioned (`relative`, `absolute`, or `fixed`) and must not clip (`overflow: visible`). A parent that is already `position: fixed` needs nothing else.
+
+```html
+<button type="button" class="jp-btn jp-btn-outline" style="position: relative; overflow: visible">
+    Updates
+    <span class="jp-count-badge">48</span>
+</button>
 ```
 
 #### Button Groups

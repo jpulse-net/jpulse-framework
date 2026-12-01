@@ -3,8 +3,8 @@
  * @tagline         Common CSS of the jPulse Framework
  * @description     Component-based CSS for the jPulse Framework with framework/site separation
  * @file            webapp/view/jpulse-common.css
- * @version         2.0.21
- * @release         2026-12-02
+ * @version         2.0.22
+ * @release         2026-12-03
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -878,6 +878,27 @@ body {
 .jp-btn-outline:hover:not(:disabled) {
     background: var(--jp-theme-btn-outline-color, #007acc);
     color: var(--jp-theme-text-inverse, #ffffff);
+}
+
+/* Corner count. The site writes the text. The parent must be positioned and must not clip. */
+.jp-count-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--jp-theme-color-danger);
+    color: var(--jp-theme-header-text);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 /* Button Loading State */
@@ -4683,29 +4704,6 @@ body.jp-mobile-menu-open {
 
 .jp-float-panel-launcher {
     position: relative;
-}
-
-.jp-float-panel-launcher-dot {
-    position: absolute;
-    top: -2px;
-    right: -2px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--jp-theme-color-danger);
-    pointer-events: none;
-}
-
-.jp-float-panel-launcher.jp-float-panel-launcher--unread::after {
-    content: '';
-    position: absolute;
-    top: -2px;
-    right: -2px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--jp-theme-color-danger);
-    pointer-events: none;
 }
 
 /* ========================================

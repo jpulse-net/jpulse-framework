@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.21
+# jPulse Docs / jPulse.UI Widget Reference v2.0.22
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -325,7 +325,6 @@ The widget decorates existing markup. It never adds or removes child nodes in th
 ```html
 <button type="button" id="notesLauncher" class="jp-btn jp-btn-primary jp-float-panel-launcher">
     Notes
-    <!-- optional unread dot: <span class="jp-float-panel-launcher-dot"></span> -->
 </button>
 
 <aside id="notesPanel" class="jp-float-panel" role="dialog" aria-labelledby="notesTitle">
@@ -339,7 +338,7 @@ The widget decorates existing markup. It never adds or removes child nodes in th
 </aside>
 ```
 
-The launcher stays yours to render, style, and label. The widget only reads its bounding rect for the ghost animation and returns focus to it on close. Framework CSS ships `.jp-float-panel-launcher` and an unread-dot convention (`.jp-float-panel-launcher-dot` or `.jp-float-panel-launcher--unread`).
+The launcher stays yours to render, style, and label. The widget only reads its bounding rect for the ghost animation and returns focus to it on close. Framework CSS ships `.jp-float-panel-launcher` (`position: relative`). A numeric mark on a launcher is `jp-count-badge`, the same corner count any positioned button can use.
 
 Place the panel element where `position: fixed` is viewport-relative. An ancestor with `transform`, `filter`, or `perspective` (including a `.jp-panel` inside an animated tab strip) traps `fixed` positioning — append the panel to `document.body` if needed.
 

@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.21
+# jPulse Docs / Dev / Work Items v2.0.22
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12203,16 +12203,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     production/development database access
   - do NOT touch `@version`/`@release` headers; the bump-version script handles those at build
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-274, v2.0.21, 2026-12-02: docs: initialize site docs
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - give site developers one obvious command, `npx jpulse docs-init`, to create a site-owned
@@ -12338,6 +12330,91 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-275, v2.0.22, 2026-12-03: jPulse.UI: corner count badge
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - ship one CSS corner count, `jp-count-badge`, that any positioned button or link can use for a
+    number the site already computed (unread messages, changes since last visit, and the same kind
+    of mark)
+  - remove the unused float-panel unread dot. The count badge is the only corner mark the
+    framework ships
+- prerequisits:
+  - none. The badge does not depend on `jPulse.UI.floatPanel`. `.jp-float-panel-launcher` stays
+- rationale:
+  - BubbleMap draws the same 16px danger pill three times: `local-map-change-badge` on the map
+    list, `local-change-badge` on the history button, and `local-chat-launcher-badge` on Map Chat.
+    Each site block supplies the text, hides the span at zero, and caps at `99+` in its own code
+  - `jp-status-badge` and `jp-role-badge` stay inline labels (Active, ADMIN)
+  - the float-panel unread dot (`.jp-float-panel-launcher-dot` and
+    `.jp-float-panel-launcher--unread`) has no site caller. jPulse.net does not use it. BubbleMap
+    puts `jp-float-panel-launcher` on its launchers and then draws its own marks. The class
+    `.jp-float-panel-launcher` itself stays: it is only `position: relative`, and BubbleMap's
+    markup still includes it
+  - a boolean mode was considered for the unfinished AI launcher dot and rejected. That dot was
+    specified in BubbleMap T-092 §12.2 as "a response finished while the panel is closed", and
+    nothing ever sets `unreadDot` true. One unseen reply is the string `1` in this badge. An empty
+    span is not a mode
+- features:
+  - CSS only. No widget, no number parsing, no cap. The site writes the text into the span,
+    including `48`, `99+`, `999+`, or the full number. At zero the site omits the span
+  - markup is a span inside the control: `<button class="jp-btn">Updates <span class="jp-count-badge">48</span></button>`.
+    The example page gives that one demo button a `local-*` rule for `position: relative` and
+    `overflow: visible`. Do not add a second framework host class, and do not set `position` on
+    every `.jp-btn`
+  - the span is `position: absolute; top: -6px; right: -6px; z-index: 1; box-sizing: border-box;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px;
+    font-weight: 700; line-height: 16px; text-align: center; white-space: nowrap;
+    pointer-events: none`
+  - background is `var(--jp-theme-color-danger)`. Foreground is `var(--jp-theme-header-text)`,
+    which stays light in the light theme (`#ffffff`) and the dark theme (`#f0f0f0`). Do not use
+    `--jp-theme-color-danger-text` (dark red for the pale danger background) or
+    `--jp-theme-text-inverse` (the dark theme sets that to `#111827`)
+  - the parent is the positioning box: the button, the link, or a shrink-wrapped wrapper. It must
+    be `position: relative`, `absolute`, or `fixed`, and it must not clip (`overflow: visible`).
+    A parent that is already `position: fixed` needs no extra class. The span's text is real
+    content, so it is not `aria-hidden`; a tooltip stays a `title` or `jp-tooltip` the site adds
+  - remove `.jp-float-panel-launcher-dot` and
+    `.jp-float-panel-launcher.jp-float-panel-launcher--unread::after`. Section 2.5 of the UI
+    widgets example drops the Help span, the "Behind the scenes" sentence about the red dot, and
+    the Source Code comments and extra Help button that exist only to show that dot. The Help
+    launcher and the second panel stay. Section 2.1 Button Styles shows one button with a count
+    of `48`, and its source comment says the site writes the string, chooses any cap, and omits
+    the span at zero. As-built, that Updates button starts with the span. A click removes it and
+    toasts that the badge is hidden. The next click appends `48` again and toasts that it is
+    shown. The framework does not toggle the badge; the example does, so a reader sees the span
+    come and go
+- deliverables:
+  - `webapp/view/jpulse-common.css`:
+    - add `.jp-count-badge` next to the button rules
+    - delete the two unread-dot rules. Keep `.jp-float-panel-launcher`
+  - `webapp/view/jpulse-examples/ui-widgets.shtml`:
+    - section 2.1: one count on a button, with the source comment
+    - section 2.5: remove the unread-dot markup, description, and source sample
+  - `docs/style-reference.md`:
+    - the count badge beside the button variants, with the parent-position rule and the
+      site-supplied string. No work-item number
+  - `docs/jpulse-ui-reference.md`:
+    - the float-panel section no longer describes an unread-dot convention. One sentence points
+      a numeric launcher mark at `jp-count-badge`
+- notes:
+  - OUT OF SCOPE: BubbleMap migration. Later, `local-map-change-badge`, `local-change-badge`, and
+    `local-chat-launcher-badge` can become this span. Map Chat's bounce stays a local class. The
+    AI launcher's `local-ai-launcher-dot` stays until that unfinished reply-while-closed behavior
+    is built; it is not a second framework badge
+  - OUT OF SCOPE: a boolean badge, an `:empty` mode, a `99+` helper, and any change to
+    `jp-status-badge` or `jp-role-badge`
+  - no new unit test. Check section 2.1 and section 2.5 on the UI widgets page in light and dark
+  - do not touch `@version` / `@release` headers
+
+
+
+
+
+
 ### Pending
 
 ai pending:
@@ -12362,7 +12439,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-274, v2.0.21, 2026-12-02
+- assume W-275, v2.0.22, 2026-12-03
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12382,12 +12459,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.21 2026-12-02
+node bin/bump-version.js 2.0.22 2026-12-03
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.21; git push origin main --tags
+git tag v2.0.22; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

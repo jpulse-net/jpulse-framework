@@ -4,13 +4,13 @@
  * @tagline         Interactive UI widget examples and demonstrations
  * @description     Comprehensive examples of jPulse UI widgets including dialogs, accordions, tabs
  * @file            webapp/view/jpulse-examples/ui-widgets.shtml
- * @version         2.0.21
- * @release         2026-12-02
+ * @version         2.0.22
+ * @release         2026-12-03
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.27, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -45,6 +45,11 @@
         [data-theme="dark"] .local-demo-spacer-1 { background: linear-gradient(45deg, #0b2a33, #1b2f53); }
         [data-theme="dark"] .local-demo-spacer-2 { background: linear-gradient(45deg, #2d1b3a, #1f2937); }
         [data-theme="dark"] .local-demo-spacer-3 { background: linear-gradient(45deg, #0f2f1b, #1f2937); }
+
+        .local-count-badge-demo {
+            position: relative;
+            overflow: visible;
+        }
 
         .local-segment-row {
             display: flex;
@@ -428,7 +433,12 @@ jPulse.dom.ready(() =&gt; {
                 <button id="btnDanger" class="jp-btn jp-btn-danger">Danger</button>
                 <button id="btnWarning" class="jp-btn jp-btn-warning">Warning</button>
                 <button id="btnOutline" class="jp-btn jp-btn-outline">Outline</button>
+                <button type="button" id="btnCount" class="jp-btn jp-btn-outline local-count-badge-demo" title="48 updates">
+                    Updates
+                    <span class="jp-count-badge">48</span>
+                </button>
             </div>
+            <p>A corner count is text you write into <code>jp-count-badge</code>. Click Updates to remove the span, then click again to put it back. Leave it out at zero. A cap such as <code>99+</code> or <code>999+</code>, or no cap, is your choice. The button must be positioned and must not clip.</p>
         </div>
         <div id="button-source-panel" class="jp-panel">
             <div class="jp-source-code" data-lang="html">
@@ -451,6 +461,28 @@ jPulse.dom.ready(() =&gt; {
 
 &lt;!-- Outline - Subtle actions (border only) --&gt;
 &lt;button class="jp-btn jp-btn-outline"&gt;Outline&lt;/button&gt;
+
+&lt;!-- Corner count. You write the text. Omit the span at zero. 99+, 999+, or no cap is your choice. --&gt;
+&lt;!-- The parent must be positioned (relative, absolute, or fixed) and must not clip. --&gt;
+&lt;button type="button" id="btnCount" class="jp-btn jp-btn-outline"&gt;
+    Updates
+    &lt;span class="jp-count-badge"&gt;48&lt;/span&gt;
+&lt;/button&gt;
+&lt;script&gt;
+document.getElementById('btnCount').addEventListener('click', () =&gt; {
+    const badge = document.querySelector('#btnCount .jp-count-badge');
+    if (badge) {
+        badge.remove();
+        jPulse.UI.toast.info('Count badge hidden. Click Updates again to show it.');
+    } else {
+        const span = document.createElement('span');
+        span.className = 'jp-count-badge';
+        span.textContent = '48';
+        document.getElementById('btnCount').appendChild(span);
+        jPulse.UI.toast.info('Count badge shown. You write the text; leave the span out at zero.');
+    }
+});
+&lt;/script&gt;
 
 &lt;!-- Button group for horizontal layout --&gt;
 &lt;div class="jp-btn-group"&gt;
@@ -910,7 +942,6 @@ jPulse.url.redirect('/dashboard', {
                 </button>
                 <button type="button" id="floatPanelHelpLauncher" class="jp-btn jp-btn-secondary jp-float-panel-launcher">
                     Help
-                    <span class="jp-float-panel-launcher-dot" aria-hidden="true"></span>
                 </button>
                 <button type="button" id="floatPanelResetBtn" class="jp-btn jp-btn-outline">Reset positions</button>
             </div>
@@ -2141,6 +2172,22 @@ jPulse.UI.sourceCode.initAll();
             document.getElementById('btnOutline').addEventListener('click', () => {
                 jPulse.UI.toast.info('Outline button pressed - use for subtle actions');
             });
+            const btnCount = document.getElementById('btnCount');
+            if (btnCount) {
+                btnCount.addEventListener('click', () => {
+                    const badge = btnCount.querySelector('.jp-count-badge');
+                    if (badge) {
+                        badge.remove();
+                        jPulse.UI.toast.info('Count badge hidden. Click Updates again to show it.');
+                    } else {
+                        const span = document.createElement('span');
+                        span.className = 'jp-count-badge';
+                        span.textContent = '48';
+                        btnCount.appendChild(span);
+                        jPulse.UI.toast.info('Count badge shown. You write the text; leave the span out at zero.');
+                    }
+                });
+            }
 
             // Initialize demo collapsible
             const demoCollapsible = jPulse.UI.collapsible.register('demo-collapsible', {

@@ -1,6 +1,38 @@
-# jPulse Docs / Version History v2.0.21
+# jPulse Docs / Version History v2.0.22
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.22, W-275, 2026-12-03
+
+**Commit:** `W-275, v2.0.22, 2026-12-03: jPulse.UI: corner count badge`
+
+**FEATURE RELEASE**: `jp-count-badge` is a corner count any positioned button or link can use. The unused float-panel unread dot is removed.
+
+**Objective**: Sites were drawing the same danger pill themselves. The framework now ships that pill, and the site still supplies the number.
+
+**Key features**:
+- The span holds the text the site writes: `48`, `99+`, `999+`, or the full number. At zero the site leaves the span out. The framework does not parse or cap the number
+- The pill is 16px tall, 6px past the top-right corner, with a danger background. The digits use `--jp-theme-header-text`, which stays light in the light theme and the dark theme
+- The parent must be positioned (`relative`, `absolute`, or `fixed`) and must not clip. A parent that is already `position: fixed` needs no extra class
+- `.jp-float-panel-launcher-dot` and `.jp-float-panel-launcher--unread` are removed. `.jp-float-panel-launcher` stays (`position: relative`)
+- The UI widgets demo shows Updates with `48` beside Outline. A click removes the span and a toast says the badge is hidden. The next click puts `48` back. That toggle is the example, not a widget
+
+**Documentation**: `docs/style-reference.md`, `docs/jpulse-ui-reference.md`
+
+**Files changed**:
+- `webapp/view/jpulse-common.css`: `.jp-count-badge` beside the button rules; the two unread-dot rules deleted
+- `webapp/view/jpulse-examples/ui-widgets.shtml`: §2.1 count and toggle; §2.5 unread dot removed
+- `docs/style-reference.md`: count badge beside the button variants
+- `docs/jpulse-ui-reference.md`: float-panel section points a numeric mark at `jp-count-badge`
+- `docs/dev/work-items.md`: W-275 features as-built; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.22 / W-275
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-275
+- Version: v2.0.22
+- Release Date: 2026-12-03
 
 ________________________________________________
 ## v2.0.21, W-274, 2026-12-02

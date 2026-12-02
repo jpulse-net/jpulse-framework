@@ -4,8 +4,8 @@
  * @tagline         Interactive UI widget examples and demonstrations
  * @description     Comprehensive examples of jPulse UI widgets including dialogs, accordions, tabs
  * @file            webapp/view/jpulse-examples/ui-widgets.shtml
- * @version         2.0.23
- * @release         2026-12-04
+ * @version         2.0.24
+ * @release         2026-12-05
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -1392,7 +1392,7 @@ jPulse.UI.headingAnchors.init({
         <!-- Tooltip Widget -->
         <h3 class="local-heading-3">3.5 Tooltip Widget</h3>
         <div class="jp-info-box">
-            <p><strong>What you learn:</strong> How to add helpful tooltips to any element with simple HTML attributes. Tooltips support HTML content, automatic positioning, and work on both desktop and mobile devices.</p>
+            <p><strong>What you learn:</strong> How to add helpful tooltips to any element with simple HTML attributes. Tooltips support HTML content, automatic positioning, and work on both desktop and mobile devices. The tooltip stays open under the pointer so its text can be selected, a link in the text can be clicked, and one Escape closes the tooltip.</p>
             <p><strong>Behind the scenes:</strong> Uses jPulse's tooltip system with smart positioning, accessibility features (ARIA attributes, keyboard support), and touch-friendly mobile interactions.</p>
         </div>
         <div id="tooltip-demo-tabs" class="jp-tabs"></div>
@@ -1400,13 +1400,15 @@ jPulse.UI.headingAnchors.init({
             <p>Hover over or focus (Tab key) the elements below to see tooltips in action:</p>
 
             <div class="jp-btn-group jp-flex-wrap jp-gap-10 jp-my-20">
-                <button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="This is a basic tooltip">Basic Tooltip</button>
-                <button class="jp-btn jp-btn-secondary jp-tooltip" data-tooltip="<strong>HTML Content</strong> with <em>formatting</em>">HTML Tooltip</button>
+                <button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="This is a basic tooltip" data-tooltip-position="top">Basic Tooltip</button>
+                <button class="jp-btn jp-btn-secondary jp-tooltip" data-tooltip="<strong>HTML Content</strong> with <em>formatting</em>" data-tooltip-position="top">HTML Tooltip</button>
                 <button class="jp-btn jp-btn-success jp-tooltip" data-tooltip="Tooltip on top" data-tooltip-position="top">Top Position</button>
                 <button class="jp-btn jp-btn-warning jp-tooltip" data-tooltip="Tooltip on bottom" data-tooltip-position="bottom">Bottom Position</button>
                 <button class="jp-btn jp-btn-danger jp-tooltip" data-tooltip="Tooltip on left" data-tooltip-position="left">Left Position</button>
                 <button class="jp-btn jp-btn-outline jp-tooltip" data-tooltip="Tooltip on right" data-tooltip-position="right">Right Position</button>
-                <button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="Delayed tooltip (500ms)" data-tooltip-delay="500">Delayed Tooltip</button>
+                <button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="Delayed tooltip (500ms)" data-tooltip-delay="500" data-tooltip-position="top">Delayed Tooltip</button>
+                <button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="Select this sentence and copy it. The tooltip stays open while the pointer is over the text." data-tooltip-position="top">Selectable Text</button>
+                <button class="jp-btn jp-btn-secondary jp-tooltip" data-tooltip="Open the <a href='/jpulse-examples/ui-widgets.shtml#tooltip-example-panel' target='_blank'>widget page</a>." data-tooltip-position="top">Tooltip with Link</button>
             </div>
 
             <div class="jp-info-box jp-mt-30">
@@ -1416,16 +1418,16 @@ jPulse.UI.headingAnchors.init({
 
             <div class="jp-info-box jp-my-20">
                 <h4>Accessibility:</h4>
-                <p>Tooltips are fully accessible via keyboard navigation. Use Tab to focus elements and see their tooltips. Press Escape to dismiss.</p>
+                <p>Tooltips are fully accessible via keyboard navigation. Use Tab to focus an element and see its tooltip. When the tooltip contains a link, the next Tab moves to that link, then to the next element on the page. One Escape closes the tooltip.</p>
             </div>
         </div>
         <div id="tooltip-source-panel" class="jp-panel">
             <div class="jp-source-code" data-lang="html">
-&lt;!-- Basic Tooltip --&gt;
-&lt;button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="This is a basic tooltip"&gt;Basic Tooltip&lt;/button&gt;
+&lt;!-- Basic Tooltip. Top keeps the open bubble off the next button in a row. --&gt;
+&lt;button class="jp-btn jp-btn-primary jp-tooltip" data-tooltip="This is a basic tooltip" data-tooltip-position="top"&gt;Basic Tooltip&lt;/button&gt;
 
 &lt;!-- HTML Content --&gt;
-&lt;button class="jp-btn jp-tooltip" data-tooltip="&lt;strong&gt;HTML Content&lt;/strong&gt; with &lt;em&gt;formatting&lt;/em&gt;"&gt;HTML Tooltip&lt;/button&gt;
+&lt;button class="jp-btn jp-tooltip" data-tooltip="&lt;strong&gt;HTML Content&lt;/strong&gt; with &lt;em&gt;formatting&lt;/em&gt;" data-tooltip-position="top"&gt;HTML Tooltip&lt;/button&gt;
 
 &lt;!-- Position Override --&gt;
 &lt;button class="jp-btn jp-tooltip" data-tooltip="Tooltip on top" data-tooltip-position="top"&gt;Top Position&lt;/button&gt;
@@ -1434,7 +1436,13 @@ jPulse.UI.headingAnchors.init({
 &lt;button class="jp-btn jp-tooltip" data-tooltip="Tooltip on right" data-tooltip-position="right"&gt;Right Position&lt;/button&gt;
 
 &lt;!-- Delay --&gt;
-&lt;button class="jp-btn jp-tooltip" data-tooltip="Delayed tooltip" data-tooltip-delay="500"&gt;Delayed Tooltip&lt;/button&gt;
+&lt;button class="jp-btn jp-tooltip" data-tooltip="Delayed tooltip" data-tooltip-delay="500" data-tooltip-position="top"&gt;Delayed Tooltip&lt;/button&gt;
+
+&lt;!-- Text stays open so it can be selected --&gt;
+&lt;button class="jp-btn jp-tooltip" data-tooltip="Select this sentence and copy it. The tooltip stays open while the pointer is over the text." data-tooltip-position="top"&gt;Selectable Text&lt;/button&gt;
+
+&lt;!-- Author link, attributes left as written --&gt;
+&lt;button class="jp-btn jp-tooltip" data-tooltip="Open the &lt;a href='/jpulse-examples/ui-widgets.shtml#tooltip-example-panel' target='_blank'&gt;widget page&lt;/a&gt;." data-tooltip-position="top"&gt;Tooltip with Link&lt;/button&gt;
 
 &lt;!-- Auto-initialization: Tooltips are automatically initialized on page load --&gt;
 &lt;!-- For dynamic content (e.g., in dialogs), manually initialize: --&gt;

@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.23
+# jPulse Docs / jPulse.UI Widget Reference v2.0.24
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -1415,6 +1415,10 @@ Display helpful tooltips on any element with simple HTML attributes. Tooltips su
 <button class="jp-tooltip"
         data-tooltip="Delayed tooltip"
         data-tooltip-delay="500">Hover</button>
+
+<!-- Stays open so the text can be selected. An author link keeps its attributes. -->
+<button class="jp-tooltip"
+        data-tooltip="Open the <a href='/docs/autosave' target='_blank'>autosave notes</a>.">Saved</button>
 ```
 
 ### API Reference
@@ -1513,10 +1517,11 @@ Individual tooltips can override these defaults using `data-tooltip-position` an
 
 ### Features
 
-- **HTML Content Support**: All tooltip content is treated as HTML, allowing rich formatting. An HTML table stays inside the popup (300px, or 250px under 768px). Columns before the last stay as wide as their text. A word that does not fit in the last column is cut with an ellipsis; words with spaces still wrap
+- **HTML Content Support**: All tooltip content is treated as HTML, allowing rich formatting. An HTML table stays inside the popup (300px, or 250px under 768px). Columns before the last stay as wide as their text. A word that does not fit in the last column is cut with an ellipsis; words with spaces still wrap. An `<a href>` in the content is a link. `href`, `target`, `rel`, and its other attributes stay as written. The link is underlined in the theme primary color, including after a visit
+- **Selectable text**: While the pointer is over the open tooltip, it stays open and the text can be selected and copied. A drag that starts in the tooltip keeps it open until the mouse button is released
 - **Smart Positioning**: Automatically positions tooltip to stay within viewport bounds. After the box is shifted, the arrow stays pointed at the trigger (not the center of the tooltip).
 - **Mobile Support**: On touch devices, tooltips appear on tap instead of hover
-- **Keyboard Accessibility**: Tooltips appear on focus and can be dismissed with Escape key
+- **Keyboard Accessibility**: Tooltips appear on focus. One Escape closes the open tooltip and leaves it closed, including while the pointer is over the target or inside the tooltip. That Escape does not also close a dialog underneath. With no link, Tab moves to the next element. With one or more links, Tab moves through those links in source order, then to the element after the target. Shift+Tab walks that path backward
 - **ARIA Attributes**: Automatically adds `aria-describedby` and `role="tooltip"` for screen readers
 - **Auto-initialization**: Automatically initializes on page load
 - **Container Support**: Initialize tooltips within specific containers (useful for dynamic content like dialogs)
@@ -1524,9 +1529,9 @@ Individual tooltips can override these defaults using `data-tooltip-position` an
 ### Accessibility
 
 Tooltips are fully accessible:
-- **Keyboard Navigation**: Tooltips appear when elements receive focus via Tab key
+- **Keyboard Navigation**: Tooltips appear when elements receive focus via Tab key. Tab does not move into a tooltip that has no link. When the tooltip contains a link, Tab moves to that link, and another Tab leaves to the next element on the page. Enter on the target still activates the target. A target that cannot take focus, such as a `<span>` without a tabindex, is not added to the tab order
 - **Screen Readers**: ARIA attributes (`aria-describedby`, `role="tooltip"`) are automatically added
-- **Dismissal**: Press Escape key to dismiss tooltips
+- **Dismissal**: One Escape closes the tooltip. It stays closed until the pointer leaves and comes back, or focus leaves the target and comes back
 - **Mobile**: Tap outside tooltip or press Escape to dismiss
 
 ### Examples
@@ -1550,6 +1555,10 @@ Tooltips are fully accessible:
 <button class="jp-tooltip"
         data-tooltip="Appears after 500ms"
         data-tooltip-delay="500">Delayed</button>
+
+<!-- Author link. href and target stay as written. -->
+<button class="jp-tooltip"
+        data-tooltip="Open the <a href='/docs/autosave' target='_blank'>autosave notes</a>.">Saved</button>
 
 <!-- Dynamic content (e.g., in dialog) -->
 <script>

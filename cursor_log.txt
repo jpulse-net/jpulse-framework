@@ -32035,3 +32035,110 @@ Reviewed tt-git-diff.txt against W-276. The diff matches the header ×, addDialo
 
 
 ============================================================
+2026-12-01 16:45
+
+released v2.0.23 (ecc1ceb08, tag v2.0.23 pushed). give me a to-do text for the bubblemap site
+
+Pasteable BubbleMap to-do: after updating to jPulse v2.0.23, replace every jPulse.site.dialogHelp(dialog, href) with jPulse.UI.addDialogHeaderButton so ? sits left of the new header ×. Listed the 14 call sites and their doc hrefs, then delete dialogHelp and the .local-dialog-help CSS. Float-panel header buttons stay as they are.
+
+
+============================================================
+2026-12-01 20:12
+
+I asked this in bubblemap site: what other custom code in bubblemap can be generalized and moved to the jPulse framework? The earlier answer named the context menu, short inline markdown, and the file-size/attach gate. I was looking for bigger items. Review tmp-bubblemap-app for features other sites could use, and discuss.
+
+Reviewed BubbleMap site controllers, utils, and plugins against the jPulse hook catalog. The small three still stand. The larger candidates are the file-attachment platform (store seam, store-s3, bubble-file byte pipeline; bubble record and map ACL stay), the document convert/preview plugins (hooks already in jPulse 2.0.4; plugins import site zipArchive and fileText, so those move with them; doc-render-office stays because it writes a bubble export), and the formula engine (~16.8k lines; pure math could be a library, B() and SEARCH stay). Chart plugins stay until a host exists that is not a bubble. Canvas, sheet, forms, chat, presence, snapshots, and AI map tools stay. Recommended first move is the document and store plugins plus the two utils they import.
+
+
+============================================================
+2026-12-01 20:41
+
+next: enhanced jPulse tooltip:
+- keep open when mouse moves in
+- copy content
+- add link to click
+
+- review work item
+- ask questions if unclear
+- suggest change of spec if any, goal is a good UX, good usability; use the "don't make me think" paradigm
+- plan how to implement (wait for my go ahead)
+
+Reviewed the three bullets against the current tooltip. W-277 is still an empty stub. The script already cancels hide on mouseenter of the popup; CSS pointer-events: none and user-select: none make that dead, so the bubble cannot be hovered, selected, or clicked. Proposed spec: every bubble stays open while the pointer is over it; a Copy button only with data-tooltip-copy, copying the visible text via jPulse.clipboard, with a Copied state and no toast; a link from data-tooltip-href (optional label, default Learn more) on its own line, and an existing <a> in data-tooltip becomes clickable; safe URLs only; external links open in a new tab. Keyboard Tab moves into the controls; Escape returns to the trigger; hide waits until pointer, focus, and selection are all outside. role=tooltip stays for plain bubbles only. Asked whether copy must differ from the visible text, whether Copy should be on every tooltip, and whether the whole bubble should be the link. Plan is ready. No code changes.
+
+
+============================================================
+2026-12-01 20:57
+
+- no copy button, just text that stays open, so it can be selected and copied
+- link, no magic to link full text, just <a> support with good ui is fine
+- link attrs are up to developer, such as target="_blank"
+- no tab travel into tooltip
+- esc should close tooltip when mouse is inside or over target (currently it requires 2x esc)
+- no code yet, let's first agree on spec
+
+Revised spec, no code. No copy button and no generated link: the bubble stays open under the pointer, text can be selected, and an author <a> is clickable with its own attributes left as written. Tab does not enter the bubble. One Escape closes it while the pointer is over the trigger or inside the bubble. The second Escape today is trigger.focus() on close, which fires the focus handler and opens the bubble again. After Escape it stays shut until the pointer or focus leaves and comes back. The same Escape does not also close a dialog underneath.
+
+
+============================================================
+2026-12-01 21:04
+
+- "Tab still opens the bubble when it lands on the trigger" -- I do not understand, how does tab come into play?
+- I presume by trigger you mean the target element that holds the tootip?
+
+Trigger means the target element that has the tooltip. Tab opens that bubble only when the target can take keyboard focus, such as a button: Tab lands on the button and the existing focus handler shows the bubble. A span is not in the tab order, so Tab never opens it. The new rule is that the next Tab does not move into the bubble to reach a link. The spec keeps today's focus-to-show behavior. No code.
+
+
+============================================================
+2026-12-01 21:11
+
+- now I get it
+- what is better:
+- 1. tab, lands on trigger, on focus gain, open tootip with link, tab moves to next element
+- 2. tab, lands on trigger, on focus gain, open tootip with link, tab moves to link in tooltip. tab again moves to next element
+
+Recommended 2 when the bubble contains a link, and 1 when it does not. A visible link that Tab skips is the surprise; Enter on the target still activates the target. Cost is one extra stop per link. Path is target, then each link in order, then the next page control. Shift+Tab reverses. Escape on the link closes the bubble and returns focus to the target without reopening. A non-focusable target such as a span stays pointer-only. No code.
+
+
+============================================================
+2026-12-01 21:15
+
+agree as stated
+- write work item @work-items.md (12515-12526)
+
+Wrote W-277, v2.0.24, 2026-12-05, in place. Title: jPulse.UI.tooltip: stay open to select text and follow a link. Status stays IN_PROGRESS. The item records selectable text with no Copy button, author anchors left as written, tab order through those links only when present, and one Escape that does not reopen the tooltip or dismiss a dialog underneath. Deliverables are the tooltip CSS and JS, section 3.5 of the widgets page, the UI reference, and unit tests. No code.
+
+
+============================================================
+2026-12-01 21:22
+
+please implement
+
+Implemented W-277. The shown tooltip accepts the pointer so it stays open and the text can be selected. A drag that starts inside it waits until the mouse button is released. An author <a href> stays as written, underlined in the theme primary color. Tab moves through those links, then to the next control. One Escape closes the tooltip without reopening it and does not dismiss a dialog underneath. Section 3.5, the UI reference, and unit tests are updated. Widget tests passed. Checked the widgets page in the browser: the link tooltip shows "widget page" as a link, Tab lands on it, and Escape closes it. Status and version headers were left unchanged.
+
+
+============================================================
+2026-12-01 21:45
+
+- it works
+- now that tooltip stays open, make the default open on top in the examples (except the position examples) because if you move from left to right you no longer can access the next button
+
+Section 3.5 example tooltips other than the four position demos now use data-tooltip-position="top", including the source sample. Basic Tooltip opens above the button and no longer covers HTML Tooltip. Bottom, left, and right demos are unchanged.
+
+
+============================================================
+2026-12-01 21:48
+
+looks good
+
+release prep:
+- assume W-277, v2.0.24, 2026-12-05
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-277. The diff matches the selectable tooltip, author links, one Escape, tab order, CSS, tests, and the UI reference. Features and deliverables now also record that the section 3.5 examples open on top except the four position demos, and that the existing closeActive cases were left in place. Status stays IN_PROGRESS. Added the v2.0.24 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. No other docs needed a change. Version headers were not bumped. Nothing was committed.
+
+
+============================================================

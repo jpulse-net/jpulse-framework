@@ -4,8 +4,8 @@
  * @description     A throwing onUserBeforeSave handler must surface as 400 USER_SAVE_REJECTED
  *                  with the handler's message verbatim.
  * @file            webapp/tests/unit/controller/user-before-save-abort.test.js
- * @version         2.0.23
- * @release         2026-12-04
+ * @version         2.0.24
+ * @release         2026-12-05
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

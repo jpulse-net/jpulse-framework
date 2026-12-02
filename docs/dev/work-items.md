@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.23
+# jPulse Docs / Dev / Work Items v2.0.24
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12402,16 +12402,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - no new unit test. Check section 2.1 and section 2.5 on the UI widgets page in light and dark
   - do not touch `@version` / `@release` headers
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-276, v2.0.23, 2026-12-04: jPulse.UI dialog: close button in dialog header
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - every dialog (alert, info, success, confirm) has a `×` in the upper right of the header.
@@ -12517,6 +12509,143 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - moving the pointer onto the tooltip keeps it open, and the text can be selected and copied
+  - an `<a>` written in `data-tooltip` can be clicked. It keeps the attributes the author wrote,
+    and it looks like a link
+  - one Escape closes the tooltip and leaves it closed
+  - with no link, Tab moves from the target to the next element. With a link, Tab moves through
+    the links, then to the element that follows the target
+- prerequisits:
+  - W-126: `class="jp-tooltip"` and `data-tooltip` (HTML). The popup is appended to `document.body`.
+    Hover and focus show it. `closeDelay` is the pause before hide. `jPulse.UI.tooltip.closeActive()`
+    (W-162) still hides it immediately
+  - the popup is drawn with `pointer-events: none` and `user-select: none`. The script already
+    cancels hide on `mouseenter` of the popup, and that event never arrives
+- rationale:
+  - a reader who moves onto the tooltip to select a long value loses it. The popup is not a
+    pointer target, so the 200ms close delay is the only chance to reach it
+  - an author who puts an anchor in `data-tooltip` gets a link that cannot be clicked, and the
+    whole tooltip is not turned into a link to compensate
+  - Escape hides the tooltip and then focuses the target. The focus handler shows it again.
+    A second Escape finds the target already focused, so the focus handler does not run, and
+    the tooltip stays closed. One Escape should be enough, including while the pointer is over
+    the target or inside the tooltip
+- features:
+  - the target is the element with `class="jp-tooltip"`. The popup is `.jp-tooltip-popup`
+  - while `.jp-tooltip-show` is set, the popup accepts the pointer and its text can be selected.
+    A hidden popup still ignores the pointer, so it does not block the page
+  - the popup stays open while the pointer is over it. `closeDelay` still covers the move from
+    the target to the popup when the popup was shifted to stay on screen
+  - a pointer drag that starts inside the popup keeps it open until the button is released.
+    After release, the pointer outside the popup and outside the target hides it, using
+    `closeDelay`
+  - pressing the pointer in the popup to select text does not dismiss it. The target losing
+    focus does not dismiss it while the pointer is inside the popup, or while focus is moving
+    to a link in the popup
+  - there is no Copy button. The reader selects the text and copies it with the normal gesture
+  - each `<a href>` in `data-tooltip` is clickable. The rest of the text stays text. Nothing
+    wraps the message in a link, and there is no attribute that adds a link
+  - `href`, `target`, `rel`, and every other attribute on that anchor stay as the author wrote
+    them. An author who wants a new tab writes `target="_blank"`
+  - the anchor is underlined, uses `cursor: pointer`, and uses `--jp-theme-color-primary` for
+    the link, for `:visited`, and for the focus outline, so a visited link does not turn purple
+    on the yellow popup. Hover uses `--jp-theme-color-primary-hover`. Focus is a 2px outline,
+    offset 2px
+  - a target the keyboard can focus still shows the tooltip on focus, after the existing
+    `openDelay`. A `<span>` with no tabindex is not in the tab order. The spec does not give it
+    one. Its link is reached with the pointer
+  - a tooltip with no `<a href>`: Tab on the target moves to the next focusable element on the
+    page. Shift+Tab moves to the previous one
+  - a tooltip with one or more `<a href>` has this tab order: the target, then those anchors in
+    source order, then the focusable element that follows the target. Shift+Tab walks that
+    order backward. Enter on the target activates the target. Enter on an anchor activates that
+    anchor
+  - the popup stays a child of `document.body`. The Tab and Shift+Tab handlers produce the order
+    above, so focus does not jump to the end of the document and does not skip the anchors.
+    Tab from the target shows the popup immediately when it is still waiting on `openDelay`,
+    then moves to the first anchor
+  - any other focusable element inside the popup is left out of the tab order, so it does not
+    become a stop at the end of the page
+  - one Escape closes the open tooltip. This covers the pointer over the target, the pointer
+    inside the popup, focus on the target, and focus on a link. Escape does not focus the target
+    in a way that runs the focus handler and opens the tooltip again. When focus is on a link,
+    Escape moves focus back to the target and the tooltip stays closed
+  - after Escape, the tooltip stays closed while that focus remains on the target, and while
+    the pointer stays over the target or inside the popup. It opens again when the pointer
+    leaves both and comes back, or when focus leaves the target and comes back. The next Tab
+    still moves to the first link, and focusing that link shows the tooltip, because the link
+    is the next stop
+  - that same Escape does not dismiss a dialog under the tooltip. The tooltip sits above
+    dialogs. Escape with no tooltip open still dismisses the dialog
+  - `closeActive()` still hides the open tooltip immediately and cancels pending show and hide
+    timers
+  - touch is unchanged: a tap on the target shows the tooltip, and a tap outside hides it.
+    Position, arrow, `openDelay`, `closeDelay`, and HTML content stay as they are
+  - section 3.5 Tooltip Widget shows one tooltip with a sentence long enough to select, and one
+    whose HTML contains `<a href="/jpulse-examples/ui-widgets.shtml#tooltip-example-panel" target="_blank">widget page</a>`.
+    The source sample shows that markup. One sentence in "What you learn" says the text can be
+    selected, a link in the text can be clicked, and one Escape closes the tooltip
+  - Basic Tooltip, HTML Tooltip, Delayed Tooltip, Selectable Text, and Tooltip with Link use
+    `data-tooltip-position="top"`, so the open bubble does not cover the next button in the row.
+    Top, Bottom, Left, and Right keep those positions. The Accessibility paragraph says the next
+    Tab moves to a link when the tooltip has one, then to the next element, and that one Escape
+    closes the tooltip
+- deliverables:
+  - `webapp/view/jpulse-common.css`:
+    - the shown popup accepts the pointer and text selection. A hidden popup still ignores the
+      pointer
+    - anchor underline, primary color for link, visited, and focus, hover color, pointer cursor,
+      and the 2px focus outline
+  - `webapp/view/jpulse-common.js`:
+    - keep the popup open under the pointer, across a drag that starts inside it, and while
+      focus moves to one of its anchors
+    - one Escape closes it without reopening. Tab order for anchors sits between the target and
+      the next focusable element
+    - `closeActive()` still hides immediately
+  - `webapp/view/jpulse-examples/ui-widgets.shtml`:
+    - section 3.5 live examples, source sample, the "What you learn" sentence, and the
+      Accessibility paragraph. Those examples use `data-tooltip-position="top"` except the four
+      position demos
+  - `docs/jpulse-ui-reference.md`:
+    - selecting text, an author anchor left as written, the tab order, and one Escape. No
+      work-item number
+  - `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`:
+    - moving onto the popup cancels a pending hide. Leaving the popup and the target hides it
+      after the close delay
+    - a drag that starts in the popup keeps it shown until the button is released
+    - one Escape hides it while the pointer is over the target, and the focus that follows does
+      not show it again. A second Escape is not required
+    - Escape while a link is focused hides the tooltip, moves focus to the target, and leaves
+      the tooltip hidden. A dialog opened underneath stays open
+    - Escape with no tooltip open still dismisses that dialog
+    - a tooltip with no anchor: Tab from the target does not enter the popup
+    - a tooltip with two anchors: Tab visits the target, the first anchor, the second anchor,
+      then the element after the target. Shift+Tab visits them in reverse. The anchor keeps
+      `href` and `target` as written
+    - Enter on the target activates the target. A `<span>` target gains no tabindex
+    - the existing `closeActive()` cases still remove `jp-tooltip-show` immediately. Both tooltip
+      `beforeEach` blocks reset the pointer, hold, drag, and ignore-focus state
+- notes:
+  - OUT OF SCOPE: a Copy button, a `data-tooltip-href` attribute, a generated "Learn more" link,
+    and wrapping the whole tooltip text in a link
+  - OUT OF SCOPE: rewriting `href`, `target`, `rel`, or any other anchor attribute. Adding a
+    tabindex to a target that does not have one. Changing `openDelay`, `closeDelay`, placement,
+    the arrow, or the touch show and hide gestures
+  - no new translation strings. No `app.conf` change
+  - do not touch `@version` / `@release` headers
+
+
+
+
+
+
 ### Pending
 
 ai pending:
@@ -12541,7 +12670,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-276, v2.0.23, 2026-12-04
+- assume W-277, v2.0.24, 2026-12-05
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12561,12 +12690,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.23 2026-12-04
+node bin/bump-version.js 2.0.24 2026-12-05
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.23; git push origin main --tags
+git tag v2.0.24; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

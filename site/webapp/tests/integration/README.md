@@ -1,4 +1,4 @@
-# jPulse Framework / Site / WebApp / Tests / Integration / Integration Tests Overview v2.0.23
+# jPulse Framework / Site / WebApp / Tests / Integration / Integration Tests Overview v2.0.24
 
 Put `*.test.js` files here when a behavior crosses multiple real site modules,
 such as a controller plus its model or a request policy shared by several

@@ -1,4 +1,4 @@
-# jPulse Docs / REST API Reference v2.0.23
+# jPulse Docs / REST API Reference v2.0.24
 
 Complete REST API documentation for the jPulse Framework `/api/1/*` endpoints with routing, authentication, and access control information.
 

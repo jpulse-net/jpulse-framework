@@ -3,8 +3,8 @@
  * @tagline         Unit Tests for jPulse.UI Dialog, Accordion, Tab, and Tooltip Widgets
  * @description     Tests for client-side UI widgets: alertDialog, infoDialog, accordion, tabs, tooltip
  * @file            webapp/tests/unit/utils/jpulse-ui-widgets.test.js
- * @version         2.0.23
- * @release         2026-12-04
+ * @version         2.0.24
+ * @release         2026-12-05
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -1549,6 +1549,10 @@ describe('jPulse.UI Tooltip Widget (W-162)', () => {
         window.jPulse.UI.tooltip._activeTooltip = null;
         window.jPulse.UI.tooltip._activeTrigger = null;
         window.jPulse.UI.tooltip._tooltipTimers = new WeakMap();
+        window.jPulse.UI.tooltip._pointerState = new WeakMap();
+        window.jPulse.UI.tooltip._hold = null;
+        window.jPulse.UI.tooltip._dragTooltip = null;
+        window.jPulse.UI.tooltip._ignoreFocus = null;
     });
 
     afterEach(() => {
@@ -1646,6 +1650,248 @@ describe('jPulse.UI Tooltip Widget (W-162)', () => {
     });
 });
 
+describe('jPulse.UI Tooltip Widget (selectable text and links)', () => {
+    const tip = () => window.jPulse.UI.tooltip;
+    const realWindowSetTimeout = window.setTimeout;
+    const realWindowClearTimeout = window.clearTimeout;
+    let realTouchDevice;
+
+    function mouse(type, target, relatedTarget) {
+        const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+        if (relatedTarget) {
+            Object.defineProperty(event, 'relatedTarget', { value: relatedTarget });
+        }
+        target.dispatchEvent(event);
+    }
+
+    function key(target, keyName, options) {
+        const event = new window.KeyboardEvent('keydown', Object.assign({
+            key: keyName,
+            bubbles: true,
+            cancelable: true
+        }, options || {}));
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        tip()._activeTooltip = null;
+        tip()._activeTrigger = null;
+        tip()._tooltipTimers = new WeakMap();
+        tip()._pointerState = new WeakMap();
+        tip()._hold = null;
+        tip()._dragTooltip = null;
+        tip()._ignoreFocus = null;
+        realTouchDevice = window.jPulse.device.isTouchDevice;
+        window.jPulse.device.isTouchDevice = () => false;
+        jest.useFakeTimers();
+        window.setTimeout = setTimeout;
+        window.clearTimeout = clearTimeout;
+    });
+
+    afterEach(() => {
+        window.jPulse.device.isTouchDevice = realTouchDevice;
+        jest.useRealTimers();
+        window.setTimeout = realWindowSetTimeout;
+        window.clearTimeout = realWindowClearTimeout;
+        document.querySelectorAll('.jp-tooltip-popup').forEach(el => el.remove());
+        document.querySelectorAll('.jp-dialog-overlay').forEach(el => el.remove());
+        if (window.jPulse.UI._dialogStack) {
+            window.jPulse.UI._dialogStack = [];
+        }
+    });
+
+    function showByHover(trigger) {
+        mouse('mouseenter', trigger);
+        jest.advanceTimersByTime(200);
+    }
+
+    test('moving onto the popup cancels a pending hide', () => {
+        document.body.innerHTML = '<button id="tip" class="jp-tooltip" data-tooltip="Hello there">Tip</button>';
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+
+        showByHover(trigger);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(true);
+
+        mouse('mouseleave', trigger);
+        mouse('mouseenter', tooltipEl);
+        jest.advanceTimersByTime(200);
+
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(true);
+    });
+
+    test('leaving the popup and the target hides it after the close delay', () => {
+        document.body.innerHTML = '<button id="tip" class="jp-tooltip" data-tooltip="Hello there">Tip</button>';
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+
+        showByHover(trigger);
+        mouse('mouseleave', trigger);
+        jest.advanceTimersByTime(200);
+
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+    });
+
+    test('a drag that starts in the popup keeps it shown until the button is released', () => {
+        document.body.innerHTML = '<button id="tip" class="jp-tooltip" data-tooltip="Select this sentence and copy it.">Tip</button>';
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+
+        showByHover(trigger);
+        mouse('mouseleave', trigger, tooltipEl);
+        mouse('mouseenter', tooltipEl);
+        mouse('mousedown', tooltipEl);
+        mouse('mouseleave', tooltipEl, document.body);
+        jest.advanceTimersByTime(200);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(true);
+
+        document.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
+        jest.advanceTimersByTime(200);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+    });
+
+    test('one Escape hides the tooltip while the pointer is over the target', () => {
+        document.body.innerHTML = '<button id="tip" class="jp-tooltip" data-tooltip="Hello there">Tip</button>';
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+
+        showByHover(trigger);
+        key(document, 'Escape');
+        jest.advanceTimersByTime(200);
+
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+        expect(tip()._activeTooltip).toBeNull();
+    });
+
+    test('Escape from a link returns focus to the target and leaves a dialog open', async () => {
+        const dialogPromise = window.jPulse.UI.confirmDialog({
+            message: 'Stay',
+            buttons: ['Cancel', 'OK']
+        });
+        document.body.insertAdjacentHTML('beforeend',
+            '<button id="tip" class="jp-tooltip" data-tooltip="See <a href=\'https://example.com/docs\' target=\'_blank\'>docs</a>">Tip</button>'
+        );
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+        const link = tooltipEl.querySelector('a');
+        tooltipEl.classList.add('jp-tooltip-show');
+        tip()._activeTooltip = tooltipEl;
+        tip()._activeTrigger = trigger;
+        mouse('mouseenter', trigger);
+        link.focus();
+
+        key(document, 'Escape');
+
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+        expect(document.querySelector('.jp-dialog-overlay')).toBeTruthy();
+        jest.advanceTimersByTime(200);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+
+        key(document, 'Escape');
+        const result = await dialogPromise;
+        expect(result.cancelled).toBe(true);
+        expect(result.button).toBe('ESC');
+    });
+
+    test('Escape with no tooltip open still dismisses the dialog', async () => {
+        const dialogPromise = window.jPulse.UI.confirmDialog({
+            message: 'Close me',
+            buttons: ['Cancel', 'OK']
+        });
+        expect(tip()._activeTooltip).toBeNull();
+
+        key(document, 'Escape');
+        const result = await dialogPromise;
+        expect(result.cancelled).toBe(true);
+        expect(result.button).toBe('ESC');
+    });
+
+    test('Tab from a target with no anchor does not enter the popup', () => {
+        document.body.innerHTML = `
+            <button id="before">Before</button>
+            <button id="tip" class="jp-tooltip" data-tooltip="Hello there">Tip</button>
+            <button id="after">After</button>
+        `;
+        const trigger = document.getElementById('tip');
+        tip().init(trigger);
+        trigger.focus();
+        const event = key(trigger, 'Tab');
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+    });
+
+    test('Tab visits the target, each anchor, then the next element; Shift+Tab reverses', () => {
+        document.body.innerHTML = `
+            <button id="before">Before</button>
+            <button id="tip" class="jp-tooltip" data-tooltip="See <a href='https://example.com/a' target='_blank'>A</a> and <a href='https://example.com/b' rel='noopener'>B</a>">Tip</button>
+            <button id="after">After</button>
+        `;
+        const trigger = document.getElementById('tip');
+        const after = document.getElementById('after');
+        tip().init(trigger);
+        const tooltipEl = trigger._jpTooltip;
+        const anchors = tooltipEl.querySelectorAll('a[href]');
+
+        expect(anchors[0].getAttribute('href')).toBe('https://example.com/a');
+        expect(anchors[0].getAttribute('target')).toBe('_blank');
+        expect(anchors[1].getAttribute('href')).toBe('https://example.com/b');
+        expect(anchors[1].getAttribute('rel')).toBe('noopener');
+
+        trigger.focus();
+        key(trigger, 'Tab');
+        expect(document.activeElement).toBe(anchors[0]);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(true);
+
+        key(anchors[0], 'Tab');
+        expect(document.activeElement).toBe(anchors[1]);
+
+        key(anchors[1], 'Tab');
+        expect(document.activeElement).toBe(after);
+        expect(tooltipEl.classList.contains('jp-tooltip-show')).toBe(false);
+
+        after.focus();
+        trigger.dispatchEvent(new window.FocusEvent('focus', { relatedTarget: after }));
+        expect(document.activeElement).toBe(anchors[1]);
+
+        key(anchors[1], 'Tab', { shiftKey: true });
+        expect(document.activeElement).toBe(anchors[0]);
+
+        key(anchors[0], 'Tab', { shiftKey: true });
+        expect(document.activeElement).toBe(trigger);
+    });
+
+    test('Enter on the target is not swallowed, and a span target gains no tabindex', () => {
+        document.body.innerHTML = `
+            <button id="tip" class="jp-tooltip" data-tooltip="Hello">Tip</button>
+            <span id="label" class="jp-tooltip" data-tooltip="See <a href='/docs'>docs</a>">Label</span>
+        `;
+        const trigger = document.getElementById('tip');
+        const label = document.getElementById('label');
+        let clicked = false;
+        trigger.addEventListener('click', () => {
+            clicked = true;
+        });
+        tip().init(trigger);
+        tip().init(label);
+
+        const event = key(trigger, 'Enter');
+        expect(event.defaultPrevented).toBe(false);
+        trigger.click();
+        expect(clicked).toBe(true);
+        expect(label.hasAttribute('tabindex')).toBe(false);
+        expect(label._jpTooltip.querySelector('a').getAttribute('href')).toBe('/docs');
+    });
+});
+
 describe('jPulse.UI Tooltip Widget (arrow tracks trigger)', () => {
     const tooltipSize = { width: 240, height: 40 };
     const triggerSize = { width: 32, height: 32 };
@@ -1686,6 +1932,10 @@ describe('jPulse.UI Tooltip Widget (arrow tracks trigger)', () => {
         window.jPulse.UI.tooltip._activeTooltip = null;
         window.jPulse.UI.tooltip._activeTrigger = null;
         window.jPulse.UI.tooltip._tooltipTimers = new WeakMap();
+        window.jPulse.UI.tooltip._pointerState = new WeakMap();
+        window.jPulse.UI.tooltip._hold = null;
+        window.jPulse.UI.tooltip._dragTooltip = null;
+        window.jPulse.UI.tooltip._ignoreFocus = null;
     });
 
     afterEach(() => {

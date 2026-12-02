@@ -1,4 +1,4 @@
-# jPulse Docs / Application Cluster Communication v2.0.23
+# jPulse Docs / Application Cluster Communication v2.0.24
 
 ## Overview
 

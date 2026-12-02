@@ -1,4 +1,4 @@
-# jPulse Framework / Site / WebApp / Tests / Manual / Shell / Shell Tests Overview v2.0.23
+# jPulse Framework / Site / WebApp / Tests / Manual / Shell / Shell Tests Overview v2.0.24
 
 Use this directory for explicitly invoked Node or shell checks:
 

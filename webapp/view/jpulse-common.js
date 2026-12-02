@@ -3,8 +3,8 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.23
- * @release         2026-12-04
+ * @version         2.0.24
+ * @release         2026-12-05
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -9853,6 +9853,10 @@ window.jPulse = {
             _showTimer: null,
             _hideTimer: null,
             _tooltipTimers: new WeakMap(), // Store timers per tooltip element
+            _pointerState: new WeakMap(), // { onTrigger, onPopup } per popup
+            _hold: null, // After Escape: block reopen until the pointer or focus leaves and returns
+            _dragTooltip: null, // Popup where a selection drag started
+            _ignoreFocus: null, // Target receiving focus from Escape; that focus must not reopen
 
             /**
              * Initialize all tooltip elements on the page or within a container
@@ -9962,11 +9966,133 @@ window.jPulse = {
                 tooltipEl.id = tooltipId;
                 tooltipEl.setAttribute('role', 'tooltip');
                 tooltipEl.innerHTML = trigger.dataset.tooltip; // Always treat as HTML
+                this._tamePopupFocus(tooltipEl);
 
                 // Append to body (for proper positioning)
                 document.body.appendChild(tooltipEl);
 
                 return tooltipEl;
+            },
+
+            /**
+             * Keep author anchors out of the page-end tab order. The Tab handler
+             * focuses them between the target and the next page control.
+             * Other controls inside the popup are not tab stops.
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @private
+             */
+            _tamePopupFocus: function(tooltipEl) {
+                tooltipEl.querySelectorAll('a, button, input, select, textarea, [tabindex]').forEach((el) => {
+                    const isLink = el.tagName === 'A' && el.hasAttribute('href');
+                    if (isLink) {
+                        if (!el.hasAttribute('tabindex')) {
+                            el.setAttribute('tabindex', '-1');
+                        }
+                        return;
+                    }
+                    el.setAttribute('tabindex', '-1');
+                });
+            },
+
+            /**
+             * Anchors the author wrote in the tooltip, in source order.
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @returns {HTMLElement[]}
+             * @private
+             */
+            _linkAnchors: function(tooltipEl) {
+                return Array.from(tooltipEl.querySelectorAll('a[href]'));
+            },
+
+            /**
+             * Focusable page controls in DOM order, excluding popup contents.
+             * @returns {HTMLElement[]}
+             * @private
+             */
+            _focusableList: function() {
+                const selector = 'a[href], button, input, select, textarea, [tabindex]';
+                return Array.from(document.querySelectorAll(selector)).filter((el) => {
+                    if (el.closest('.jp-tooltip-popup')) {
+                        return false;
+                    }
+                    if (el.disabled || el.getAttribute('aria-disabled') === 'true') {
+                        return false;
+                    }
+                    if (el.tabIndex < 0) {
+                        return false;
+                    }
+                    if (el.tagName === 'A' && !el.hasAttribute('href')) {
+                        return false;
+                    }
+                    if ((el.tagName === 'INPUT' || el.tagName === 'BUTTON') && el.type === 'hidden') {
+                        return false;
+                    }
+                    return true;
+                });
+            },
+
+            /**
+             * The next or previous focusable control relative to an element.
+             * @param {HTMLElement} fromEl - Starting element
+             * @param {boolean} backward - Walk backward when true
+             * @returns {HTMLElement|null}
+             * @private
+             */
+            _focusableStep: function(fromEl, backward) {
+                const list = this._focusableList();
+                const index = list.indexOf(fromEl);
+                if (index === -1) {
+                    return null;
+                }
+                const nextIndex = index + (backward ? -1 : 1);
+                if (nextIndex < 0 || nextIndex >= list.length) {
+                    return null;
+                }
+                return list[nextIndex];
+            },
+
+            /**
+             * Remember whether the pointer is over the target or the popup.
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @param {string} key - onTrigger or onPopup
+             * @param {boolean} on - Pointer is over that element
+             * @private
+             */
+            _markPointer: function(tooltipEl, key, on) {
+                let state = this._pointerState.get(tooltipEl);
+                if (!state) {
+                    state = { onTrigger: false, onPopup: false };
+                    this._pointerState.set(tooltipEl, state);
+                }
+                state[key] = on;
+            },
+
+            /**
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @returns {boolean}
+             * @private
+             */
+            _pointerOver: function(tooltipEl) {
+                const state = this._pointerState.get(tooltipEl);
+                return !!(state && (state.onTrigger || state.onPopup));
+            },
+
+            /**
+             * The pointer left both the target and the popup, so a later enter may open again.
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @private
+             */
+            _releasePointerHold: function(tooltipEl) {
+                if (!this._hold || this._hold.tooltipEl !== tooltipEl || !this._hold.blockPointer) {
+                    return;
+                }
+                if (this._pointerOver(tooltipEl)) {
+                    return;
+                }
+                this._hold.blockPointer = false;
+                if (!this._hold.blockFocus) {
+                    this._hold = null;
+                }
             },
 
             /**
@@ -9982,7 +10108,7 @@ window.jPulse = {
                     // Mobile: show on tap, hide on outside tap
                     trigger.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this._showTooltip(trigger, tooltipEl);
+                        this._showTooltip(trigger, tooltipEl, true);
                     });
 
                     // Hide on outside tap
@@ -9998,16 +10124,26 @@ window.jPulse = {
                 } else {
                     // Desktop: show on hover/focus
                     trigger.addEventListener('mouseenter', () => {
-                        this._showTooltip(trigger, tooltipEl);
+                        this._markPointer(tooltipEl, 'onTrigger', true);
+                        this._showTooltip(trigger, tooltipEl, true);
                     });
 
-                    trigger.addEventListener('mouseleave', () => {
+                    trigger.addEventListener('mouseleave', (e) => {
+                        this._markPointer(tooltipEl, 'onTrigger', false);
+                        const intoPopup = e.relatedTarget &&
+                            (e.relatedTarget === tooltipEl || tooltipEl.contains(e.relatedTarget));
+                        if (!intoPopup) {
+                            this._releasePointerHold(tooltipEl);
+                        }
                         this._hideTooltip(tooltipEl, trigger);
                     });
 
                     // Allow moving mouse from trigger to tooltip without hiding
                     tooltipEl.addEventListener('mouseenter', () => {
-                        // Cancel hide if mouse enters tooltip
+                        this._markPointer(tooltipEl, 'onPopup', true);
+                        if (this._hold && this._hold.tooltipEl === tooltipEl && this._hold.blockPointer) {
+                            return;
+                        }
                         const timers = this._tooltipTimers.get(tooltipEl);
                         if (timers && timers.hideTimer) {
                             clearTimeout(timers.hideTimer);
@@ -10015,30 +10151,214 @@ window.jPulse = {
                         }
                     });
 
-                    tooltipEl.addEventListener('mouseleave', () => {
-                        // Hide when leaving tooltip
+                    tooltipEl.addEventListener('mouseleave', (e) => {
+                        this._markPointer(tooltipEl, 'onPopup', false);
+                        const intoTrigger = e.relatedTarget &&
+                            (e.relatedTarget === trigger || trigger.contains(e.relatedTarget));
+                        if (!intoTrigger) {
+                            this._releasePointerHold(tooltipEl);
+                        }
                         this._hideTooltip(tooltipEl, trigger);
                     });
+
+                    // A drag that starts in the popup keeps it open until the button is released
+                    tooltipEl.addEventListener('mousedown', (e) => {
+                        if (e.button !== 0) {
+                            return;
+                        }
+                        this._dragTooltip = tooltipEl;
+                    });
+
+                    const endDrag = () => {
+                        if (this._dragTooltip !== tooltipEl) {
+                            return;
+                        }
+                        this._dragTooltip = null;
+                        if (!this._pointerOver(tooltipEl) && this._activeTooltip === tooltipEl) {
+                            this._hideTooltip(tooltipEl, trigger);
+                        }
+                    };
+                    document.addEventListener('mouseup', endDrag);
+                    tooltipEl._dragEndHandler = endDrag;
                 }
 
+                // The hidden popup is not a hit target, so track leaving it from later moves
+                const onPointerMove = (e) => {
+                    if (!this._hold || this._hold.tooltipEl !== tooltipEl || !this._hold.blockPointer) {
+                        return;
+                    }
+                    const node = e.target;
+                    const overTrigger = node === trigger || (node && node.nodeType === 1 && trigger.contains(node));
+                    const overPopup = node === tooltipEl || (node && node.nodeType === 1 && tooltipEl.contains(node));
+                    if (!overTrigger && !overPopup) {
+                        this._markPointer(tooltipEl, 'onTrigger', false);
+                        this._markPointer(tooltipEl, 'onPopup', false);
+                        this._releasePointerHold(tooltipEl);
+                    }
+                };
+                document.addEventListener('mousemove', onPointerMove);
+                tooltipEl._pointerMoveHandler = onPointerMove;
+
                 // Always support keyboard focus (accessibility)
-                trigger.addEventListener('focus', () => {
-                    this._showTooltip(trigger, tooltipEl);
+                trigger.addEventListener('focus', (e) => {
+                    if (this._ignoreFocus === trigger) {
+                        return;
+                    }
+                    const anchors = this._linkAnchors(tooltipEl);
+                    const next = anchors.length ? this._focusableStep(trigger, false) : null;
+                    if (anchors.length && e.relatedTarget && next && e.relatedTarget === next &&
+                        !(this._hold && this._hold.tooltipEl === tooltipEl && this._hold.blockFocus)) {
+                        this._revealTooltip(trigger, tooltipEl);
+                        anchors[anchors.length - 1].focus();
+                        return;
+                    }
+                    this._showTooltip(trigger, tooltipEl, false);
                 });
 
-                trigger.addEventListener('blur', () => {
+                trigger.addEventListener('focusout', (e) => {
+                    const next = e.relatedTarget;
+                    const intoPopup = next && (next === tooltipEl || tooltipEl.contains(next));
+                    if (this._hold && this._hold.tooltipEl === tooltipEl && !intoPopup) {
+                        this._hold.blockFocus = false;
+                        if (!this._hold.blockPointer) {
+                            this._hold = null;
+                        }
+                    }
+                    if (intoPopup || this._dragTooltip === tooltipEl || this._pointerOver(tooltipEl)) {
+                        return;
+                    }
                     this._hideTooltip(tooltipEl);
                 });
 
-                // Escape key to dismiss
+                trigger.addEventListener('keydown', (e) => {
+                    this._onTargetTab(trigger, tooltipEl, e);
+                });
+
+                this._linkAnchors(tooltipEl).forEach((anchor) => {
+                    anchor.addEventListener('keydown', (e) => {
+                        this._onAnchorTab(trigger, tooltipEl, anchor, e);
+                    });
+                });
+
+                // Escape closes the top layer. Capture runs before a dialog's bubble listener.
                 const escapeHandler = (e) => {
-                    if (e.key === 'Escape' && this._activeTooltip === tooltipEl) {
-                        this._hideTooltipImmediate(tooltipEl);
-                        trigger.focus(); // Return focus to trigger
+                    if (!e || e.key !== 'Escape' || this._activeTooltip !== tooltipEl) {
+                        return;
+                    }
+                    if (e.preventDefault) {
+                        e.preventDefault();
+                    }
+                    if (e.stopImmediatePropagation) {
+                        e.stopImmediatePropagation();
+                    }
+                    const focusInside = tooltipEl.contains(document.activeElement);
+                    const pointerInside = this._pointerOver(tooltipEl);
+                    this._hold = {
+                        tooltipEl: tooltipEl,
+                        trigger: trigger,
+                        blockPointer: pointerInside,
+                        blockFocus: document.activeElement === trigger || focusInside
+                    };
+                    this._hideTooltipImmediate(tooltipEl);
+                    if (focusInside) {
+                        this._ignoreFocus = trigger;
+                        trigger.focus();
+                        this._ignoreFocus = null;
                     }
                 };
-                document.addEventListener('keydown', escapeHandler);
+                document.addEventListener('keydown', escapeHandler, true);
                 tooltipEl._escapeHandler = escapeHandler;
+            },
+
+            /**
+             * Tab from the target moves to the first author link, when there is one.
+             * @param {HTMLElement} trigger - Target element
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @param {KeyboardEvent} e - Key event
+             * @private
+             */
+            _onTargetTab: function(trigger, tooltipEl, e) {
+                if (!e || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+                    return;
+                }
+                const anchors = this._linkAnchors(tooltipEl);
+                if (!anchors.length) {
+                    return;
+                }
+                e.preventDefault();
+                this._revealTooltip(trigger, tooltipEl);
+                anchors[0].focus();
+            },
+
+            /**
+             * Tab walks the author links, then leaves to the control after the target.
+             * @param {HTMLElement} trigger - Target element
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @param {HTMLElement} anchor - Anchor that has focus
+             * @param {KeyboardEvent} e - Key event
+             * @private
+             */
+            _onAnchorTab: function(trigger, tooltipEl, anchor, e) {
+                if (!e || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) {
+                    return;
+                }
+                const anchors = this._linkAnchors(tooltipEl);
+                const index = anchors.indexOf(anchor);
+                if (index === -1) {
+                    return;
+                }
+                e.preventDefault();
+                if (e.shiftKey) {
+                    if (index > 0) {
+                        anchors[index - 1].focus();
+                    } else {
+                        trigger.focus();
+                    }
+                    return;
+                }
+                if (index < anchors.length - 1) {
+                    anchors[index + 1].focus();
+                    return;
+                }
+                const next = this._focusableStep(trigger, false);
+                this._hideTooltipImmediate(tooltipEl);
+                if (next) {
+                    next.focus();
+                }
+            },
+
+            /**
+             * Show the popup immediately. Used when Tab moves into a link.
+             * @param {HTMLElement} trigger - Target element
+             * @param {HTMLElement} tooltipEl - Tooltip element
+             * @private
+             */
+            _revealTooltip: function(trigger, tooltipEl) {
+                if (this._hold && this._hold.tooltipEl === tooltipEl) {
+                    this._hold = null;
+                }
+                if (this._activeTooltip && this._activeTooltip !== tooltipEl) {
+                    this._hideTooltipImmediate(this._activeTooltip);
+                }
+
+                let timers = this._tooltipTimers.get(tooltipEl);
+                if (!timers) {
+                    timers = { showTimer: null, hideTimer: null };
+                    this._tooltipTimers.set(tooltipEl, timers);
+                }
+                if (timers.showTimer) {
+                    clearTimeout(timers.showTimer);
+                    timers.showTimer = null;
+                }
+                if (timers.hideTimer) {
+                    clearTimeout(timers.hideTimer);
+                    timers.hideTimer = null;
+                }
+
+                this._activeTooltip = tooltipEl;
+                this._activeTrigger = trigger;
+                this._positionTooltip(trigger, tooltipEl);
+                tooltipEl.classList.add('jp-tooltip-show');
             },
 
             /**
@@ -10047,7 +10367,25 @@ window.jPulse = {
              * @param {HTMLElement} tooltipEl - Tooltip element
              * @private
              */
-            _showTooltip: function(trigger, tooltipEl) {
+            _showTooltip: function(trigger, tooltipEl, viaPointer = false) {
+                const hold = this._hold && this._hold.tooltipEl === tooltipEl ? this._hold : null;
+                if (hold) {
+                    if (viaPointer && hold.blockPointer) {
+                        return;
+                    }
+                    if (!viaPointer && hold.blockFocus) {
+                        return;
+                    }
+                    this._hold = null;
+                }
+
+                // Coming back onto an open tooltip cancels a pending hide
+                const pending = this._tooltipTimers.get(tooltipEl);
+                if (pending && pending.hideTimer) {
+                    clearTimeout(pending.hideTimer);
+                    pending.hideTimer = null;
+                }
+
                 // If this tooltip is already active, do nothing
                 if (this._activeTooltip === tooltipEl && this._activeTrigger === trigger) {
                     return;
@@ -10129,6 +10467,11 @@ window.jPulse = {
              * @private
              */
             _hideTooltip: function(tooltipEl, trigger = null) {
+                // A selection drag keeps the popup up until the button is released
+                if (this._dragTooltip === tooltipEl) {
+                    return;
+                }
+
                 // If this isn't the active tooltip, do nothing
                 if (this._activeTooltip !== tooltipEl) {
                     return;

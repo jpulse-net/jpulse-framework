@@ -1,4 +1,4 @@
-# jPulse Framework / WebApp / Tests / Test Framework v2.0.23
+# jPulse Framework / WebApp / Tests / Test Framework v2.0.24
 
 ## Overview
 

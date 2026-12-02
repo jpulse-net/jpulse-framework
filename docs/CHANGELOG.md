@@ -1,6 +1,41 @@
-# jPulse Docs / Version History v2.0.23
+# jPulse Docs / Version History v2.0.24
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.24, W-277, 2026-12-05
+
+**Commit:** `W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link`
+
+**FEATURE RELEASE**: A tooltip stays open when the pointer moves onto it, so the text can be selected and copied. An `<a href>` in the tooltip text is a link and keeps the attributes the author wrote.
+
+**Objective**: A reader who moved onto the tooltip to select a long value lost it, because the popup ignored the pointer. An anchor in the text could not be clicked. Escape hid the tooltip and then focused the target, which opened it again.
+
+**Key features**:
+- While the tooltip is shown it accepts the pointer and its text can be selected. A hidden tooltip still ignores the pointer
+- The tooltip stays open while the pointer is over it. A drag that starts inside it stays open until the mouse button is released. After release, the pointer outside the tooltip and outside the target hides it, using `closeDelay`
+- There is no Copy button. Each `<a href>` is clickable. `href`, `target`, `rel`, and every other attribute stay as written. The link is underlined, uses the theme primary color including after a visit, and hover uses the primary hover color. Focus is a 2px outline, offset 2px
+- With no link, Tab moves from the target to the next element. With one or more links, Tab visits the target, then those links in source order, then the element after the target. Shift+Tab walks that backward. Enter on the target still activates the target. A `<span>` with no tabindex is not added to the tab order
+- One Escape closes the open tooltip, including while the pointer is over the target or inside the tooltip, and does not open it again. When focus is on a link, Escape returns focus to the target and the tooltip stays closed. That Escape does not dismiss a dialog underneath. Escape with no tooltip open still dismisses the dialog
+- `closeActive()` still hides immediately. Touch, placement, the arrow, and the delays are unchanged
+- Section 3.5 adds a sentence long enough to select and a link to the widget page. Basic, HTML, Delayed, Selectable Text, and Tooltip with Link open on top so the open bubble does not cover the next button. The four position demos stay on their own sides
+
+**Documentation**: `docs/jpulse-ui-reference.md`
+
+**Files changed**:
+- `webapp/view/jpulse-common.css`: shown popup accepts the pointer and text selection; link color, underline, and focus outline
+- `webapp/view/jpulse-common.js`: pointer hold, drag, one Escape without reopening, tab order through author links
+- `webapp/view/jpulse-examples/ui-widgets.shtml`: §3.5 selectable text, author link, top position except the position demos
+- `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`: hover onto the popup, drag, Escape, dialog, and tab order
+- `docs/jpulse-ui-reference.md`: selectable text, author link, tab order, and one Escape
+- `docs/dev/work-items.md`: W-277 features; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.24 / W-277
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-277
+- Version: v2.0.24
+- Release Date: 2026-12-05
 
 ________________________________________________
 ## v2.0.23, W-276, 2026-12-04

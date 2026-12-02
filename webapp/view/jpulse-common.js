@@ -3,13 +3,13 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.22
- * @release         2026-12-03
+ * @version         2.0.23
+ * @release         2026-12-04
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.27, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 window.jPulse = {
@@ -3647,8 +3647,26 @@ window.jPulse = {
                     dialog.classList.add('jp-dialog-show');
                 }, 10);
 
-                // Handle ESC key (close with cancelled result).
-                // Every open dialog has a listener. Only the top one closes.
+                // Escape and the header × share one dismiss. Only the top dialog closes.
+                const dismissAsCancel = () => {
+                    const stack = jPulse.UI._dialogStack;
+                    if (!stack.length || stack[stack.length - 1].overlay !== overlay) {
+                        return false;
+                    }
+                    jPulse.UI._closeDialog(overlay, dialog);
+                    resolve({
+                        confirmed: false,
+                        button: 'ESC',
+                        cancelled: true
+                    });
+                    return true;
+                };
+                const closeBtn = dialog.querySelector('.jp-dialog-close');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', () => {
+                        dismissAsCancel();
+                    });
+                }
                 const handleEscape = (e) => {
                     if (!e || e.key !== 'Escape') {
                         return;
@@ -3663,12 +3681,7 @@ window.jPulse = {
                     if (e.stopImmediatePropagation) {
                         e.stopImmediatePropagation();
                     }
-                    jPulse.UI._closeDialog(overlay, dialog);
-                    resolve({
-                        confirmed: false,
-                        button: 'ESC',
-                        cancelled: true
-                    });
+                    dismissAsCancel();
                 };
                 overlay._escapeHandler = handleEscape;
                 document.addEventListener('keydown', handleEscape);
@@ -3676,6 +3689,59 @@ window.jPulse = {
                 // Focus management
                 jPulse.UI._trapFocus(dialog, overlay, defaultButtonEl, buttonEls, shortcuts);
             });
+        },
+
+        /**
+         * Insert a site control into a dialog header, before the close button.
+         * A non-empty href renders a link that opens in a new tab. Otherwise onClick renders a button
+         * that does not dismiss the dialog. Calls run left to right.
+         * @param {Element} dialog - Dialog element from confirmDialog / onOpen
+         * @param {Object} options - text, href or onClick, ariaLabel, tooltip
+         * @returns {Element|null} The inserted control, or null when nothing was added
+         */
+        addDialogHeaderButton: (dialog, options = {}) => {
+            const actions = dialog && dialog.querySelector
+                ? dialog.querySelector('.jp-dialog-header-actions')
+                : null;
+            const closeBtn = actions ? actions.querySelector('.jp-dialog-close') : null;
+            if (!actions || !closeBtn) {
+                return null;
+            }
+            const text = options.text == null ? '' : String(options.text);
+            if (!text) {
+                return null;
+            }
+            const href = typeof options.href === 'string' ? options.href.trim() : '';
+            let el;
+            if (href) {
+                el = document.createElement('a');
+                el.href = href;
+                el.target = '_blank';
+                el.rel = 'noopener';
+            } else if (typeof options.onClick === 'function') {
+                el = document.createElement('button');
+                el.type = 'button';
+                el.addEventListener('click', (event) => {
+                    options.onClick(event, dialog);
+                });
+            } else {
+                return null;
+            }
+            el.className = 'jp-dialog-header-btn';
+            el.textContent = text;
+            if (options.ariaLabel) {
+                el.setAttribute('aria-label', String(options.ariaLabel));
+            }
+            if (options.tooltip) {
+                el.classList.add('jp-tooltip');
+                el.setAttribute('data-tooltip', String(options.tooltip));
+                el.setAttribute('data-tooltip-position', 'bottom');
+                if (jPulse.UI.tooltip && typeof jPulse.UI.tooltip.init === 'function') {
+                    jPulse.UI.tooltip.init(el);
+                }
+            }
+            actions.insertBefore(el, closeBtn);
+            return el;
         },
 
         /**
@@ -9237,9 +9303,13 @@ window.jPulse = {
             if (config.height) dialog.style.height = typeof config.height === 'number' ? `${config.height}px` : config.height;
             if (effectiveMinHeight) dialog.style.minHeight = typeof effectiveMinHeight === 'number' ? `${effectiveMinHeight}px` : effectiveMinHeight;
 
+            const closeLabel = '{{i18n.view.ui.dialog.close}}' || 'Close';
             dialog.innerHTML = `
                 <div class="jp-dialog-header jp-dialog-header-${type}">
                     <h3 class="jp-dialog-title">${jPulse.string.escapeHtml(title)}</h3>
+                    <div class="jp-dialog-header-actions">
+                        <button type="button" class="jp-dialog-header-btn jp-dialog-close" aria-label="${jPulse.string.escapeHtml(closeLabel)}">&times;</button>
+                    </div>
                 </div>
                 <div class="jp-dialog-content">
                     <div class="jp-dialog-message">${message}</div>
@@ -9461,6 +9531,19 @@ window.jPulse = {
                     const focusedBtnIdx = btns.indexOf(document.activeElement);
                     const isOnButton = focusedBtnIdx !== -1;
 
+                    // Header × and site controls activate themselves. Enter must not press the
+                    // default footer button. Space on a link is not native, so activate it here.
+                    const inHeaderActions = !!(target.closest
+                        && target.closest('.jp-dialog-header-actions')
+                        && dialog.contains(target));
+                    if (inHeaderActions && (e.key === 'Enter' || e.key === ' ')) {
+                        if (e.key === ' ' && target.tagName === 'A') {
+                            e.preventDefault();
+                            target.click();
+                        }
+                        return;
+                    }
+
                     // Prevent page scrolling with arrow keys while dialog is open (focus not in text field)
                     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                         e.preventDefault();
@@ -9578,6 +9661,9 @@ window.jPulse = {
 
             // Mouse down event
             header.addEventListener('mousedown', (e) => {
+                if (e.target.closest && e.target.closest('.jp-dialog-header-actions')) {
+                    return;
+                }
                 isDragging = true;
                 startX = e.clientX;
                 startY = e.clientY;

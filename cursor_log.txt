@@ -31957,3 +31957,81 @@ Reviewed tt-git-diff.txt against W-275. The diff matches the badge CSS, the unre
 
 
 ============================================================
+2026-12-01 15:15
+
+give me a paragraph or two with instructions what to change in bubblemap app for W-275 change
+
+released v2.0.22 (8139f0c70)
+
+After BubbleMap is on v2.0.22, replace local-map-change-badge, local-change-badge, and local-chat-launcher-badge with jp-count-badge and delete those three CSS blocks. Keep the 99+ text, tooltips, and the chat bounce class. Leave local-ai-launcher-dot. Update the two view tests that look for the old class names.
+
+
+============================================================
+2026-12-01 15:20
+
+next: [x] button in upper right of jpulse dialogs
+- do yo think this is a a good idea?
+
+Yes. A header close mark is the control people look for; toasts and float panels already have one. It must dismiss like Escape (confirmed false, button ESC, cancelled true) and must not activate the default or destructive button. Keep it out of the footer shortcut and arrow cycle, do not let it start a header drag, truncate long titles, and do not close on overlay click. No code changed. Waiting for a go-ahead.
+
+
+============================================================
+2026-12-01 16:06
+
+- click should do same like esc key
+- a site should be able to add a help button or any other button (site migration ok, no backward compat needed)
+- see ss of existing bubblemap app
+
+Close click uses the Escape result. Header gains an actions cluster: site buttons via jPulse.UI.addDialogHeaderButton (href link or onClick button), then a framework ×. Matches the preferences ? in the screenshot. Drag ignores that cluster. BubbleMap can drop jPulse.site.dialogHelp and the local-dialog-help CSS. No code changed. Waiting for a go-ahead.
+
+
+============================================================
+2026-12-01 16:10
+
+write work item @work-items.md (12413-12424)
+
+Wrote W-276 in place. Status stays IN_PROGRESS. The item specifies a header × that dismisses like Escape, addDialogHeaderButton for a site control such as ?, shared header chrome, drag and keyboard rules, the section 2.3 demo, tests, i18n, and the UI reference. BubbleMap migration, overlay dismiss, and hiding the button stay out of scope. No code changed.
+
+
+============================================================
+2026-12-01 16:26
+
+- just to make sure, this is for all dialogs, also generic jpulse dialog
+- implement if clear
+
+Yes. Alert, info, success, and confirmDialog, including a custom form dialog, all use one header builder, so each gets the ×. Implemented W-276: shared Escape dismiss, addDialogHeaderButton, header chrome, drag and Enter behavior, en/de close label, section 2.3 demo, UI reference, and widget tests (87 passed). Checked Confirm (? and ×, click dismisses), Alert (× on the red header), and the custom schema dialog in the browser.
+
+
+============================================================
+2026-12-01 16:28
+
+- seems implemented
+- the help button click leads to a 404
+- maybe load same page?
+
+The demo ? used /docs/my-map-preferences, which 404s on this site. It now opens /jpulse-examples/ui-widgets.shtml#dialog-example-panel, the same widgets page at the dialog section. Updated the live example, the source sample, the UI reference, the unit test, and that path in W-276. A click opened that page in a new tab.
+
+
+============================================================
+2026-12-01 16:36
+
+anything left before release prep?
+
+Nothing left in W-276. The header ×, addDialogHeaderButton, example, tests, translations, and UI reference match the work item. BubbleMap migration stays out of scope. Release prep is the next step: full test run, changelog, highlights, and commit-message.txt. Version headers and status were left alone.
+
+
+============================================================
+2026-12-01 16:39
+
+release prep:
+- assume W-276, v2.0.23, 2026-12-04
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-276. The diff matches the header ×, addDialogHeaderButton, CSS, en/de close label, section 2.3 demo, tests, and the UI reference. Features already record the widgets-page help link. Status stays IN_PROGRESS. Added the v2.0.23 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. Version headers were not bumped. Full Jest suite: 4403 passed, 1 skipped, exit 0. Nothing was committed. cursor_log.txt, tt-git-diff.txt, tmp-bubblemap-app, and tmp-jpulse.net are excluded.
+
+
+============================================================

@@ -3,8 +3,8 @@
  * @tagline         Theme discovery and schema extension utility
  * @description     Discovers themes from framework, plugins, and site; extends UserModel theme enum
  * @file            webapp/utils/theme-manager.js
- * @version         2.0.22
- * @release         2026-12-03
+ * @version         2.0.23
+ * @release         2026-12-04
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

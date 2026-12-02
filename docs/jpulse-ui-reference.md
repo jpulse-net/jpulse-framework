@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.22
+# jPulse Docs / jPulse.UI Widget Reference v2.0.23
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -265,23 +265,57 @@ const result = await jPulse.UI.confirmDialog({
   - `minHeight` (number): Minimum dialog height (default: 200)
   - `zIndex` (number): Custom z-index (default: auto-calculated). Omitted or `null` uses automatic stacking; any other value is applied (including **`0`**, v1.6.39+). The automatic floor is 5000, and a dialog opened on top of another adds 50.
   - `onOpen` (Function): Callback when dialog opens; receives `dialog` element. Fired **synchronously** after the dialog is appended to the DOM and **before** any open animation — use it to initialize widgets (e.g. `jPulse.UI.input.initAll(dialog)`) when `message` contains dynamic HTML with jpSelect, slider, or other input widgets.
-  - `onClose` (Function): Callback when dialog closes; fired on **all** close paths — button click, ESC key, and programmatic close. Not called when an object-style button callback returns `{ dontClose: true }` or throws (see below).
+  - `onClose` (Function): Callback when dialog closes; fired on **all** close paths — footer button click, the header ×, ESC key, and programmatic close. Not called when an object-style button callback returns `{ dontClose: true }` or throws (see below).
 
 **Returns:** `Promise<Object>` - Resolves with user choice:
 - `confirmed` (boolean): True if user clicked a non-cancel button
 - `button` (string): The button text that was clicked
 - `buttonIndex` (number): Index of clicked button (for array buttons)
-- `cancelled` (boolean): True if dialog was closed with ESC key
+- `cancelled` (boolean): True if the dialog was closed with the ESC key or the header ×. Both return `button: 'ESC'`
+
+### Header close button
+
+Every dialog — alert, info, success, and confirm, including a confirm dialog that only supplies custom message HTML — has a × at the right of the header. Clicking it dismisses like Escape: `{ confirmed: false, button: 'ESC', cancelled: true }`. It does not press the default footer button and it does not run an object-style button callback. Alert, info, and success ignore that result and resolve with no value. Only the top dialog closes.
+
+The title truncates when it is long. Pressing the ×, or any control in the header actions, does not drag the dialog.
+
+### Site header controls
+
+`jPulse.UI.addDialogHeaderButton(dialog, options)` inserts a control before the ×. Call it from `onOpen`. Each call sits to the right of the previous one and to the left of the ×.
+
+```javascript
+onOpen: (dialog) => {
+    jPulse.UI.addDialogHeaderButton(dialog, {
+        text: '?',
+        href: '/jpulse-examples/ui-widgets.shtml#dialog-example-panel',
+        ariaLabel: 'Help',
+        tooltip: 'Help'
+    });
+}
+```
+
+**Parameters:**
+- `dialog` (Element): The dialog element passed to `onOpen`
+- `options.text` (string): Visible label. Empty text adds nothing
+- `options.href` (string): When non-empty, the control is a link that opens in a new tab. `onClick` is not used
+- `options.onClick` (Function): Used when `href` is absent. Renders a button. The click runs the function and does not dismiss the dialog. From that function, `dialog.querySelector('.jp-dialog-close').click()` dismisses like Escape
+- `options.ariaLabel` (string): `aria-label`
+- `options.tooltip` (string): Tooltip text, shown below the control
+
+**Returns:** the inserted element, or `null` when nothing was added.
+
+A control the helper cannot express is an element with class `jp-dialog-header-btn`, appended into `.jp-dialog-header-actions` before `.jp-dialog-close`.
 
 ### Dialog Features
-- **Draggable headers**: All dialogs can be dragged by their header
+- **Header ×**: Present on every dialog. Same result as ESC
+- **Draggable headers**: All dialogs can be dragged by their header. The header actions are not a drag handle
 - **Mobile-friendly sizing**: On small or short screens, dialogs stay within the visible area so users are not stuck with clipped or sideways-scrolling modals. You usually do not need extra `onOpen` sizing for typical phone layouts—the framework adjusts for you.
 - **Background scroll lock**: While at least one modal is open, the framework locks page scrolling (`overflow: hidden` on `html` and `body`, `overscroll-behavior: none`, and optional `padding-right` to offset the missing scrollbar) so trackpad/touch/wheel does not scroll the content behind the overlay. Restored when the last dialog in the stack closes.
 - **Dialog stacking**: Multiple dialogs stack with automatic z-index management; only the topmost dialog responds to keyboard events. Alert, info, success, and confirm share one floor at 5000. A dialog opened on top of another starts 50 higher than the current top overlay. Content inside the dialog uses local z-index 0–48. A menu portaled out of the dialog uses offset 40 of that dialog.
 - **HTML support**: Message content supports simple HTML (site owner controlled)
 - **Keyboard navigation** (all dialog types):
-  - **Enter**: activates the default button (last button, or `defaultButton` option); excluded inside `<textarea>`
-  - **ESC**: closes dialog with `cancelled: true`
+  - **Enter**: activates the default button (last button, or `defaultButton` option); excluded inside `<textarea>`. Enter or Space on a focused header control activates that control instead
+  - **ESC** and the header ×: close the dialog with `cancelled: true` and `button: 'ESC'`
   - **Letter keys**: first letter of each button label activates it (e.g. `o` → OK, `c` → Cancel); inactive while focus is in an input/select/textarea
   - **Left / Right arrows**: move focus between buttons in the button row
   - **Up / Down / Page Up / Page Down**: With focus in a **`<textarea>`**, keys are left entirely to the browser (line/caret movement and in-field scrolling). With focus in an **`<input>`** (except `type="number"` / `type="range"`), scroll-type keys use `preventDefault` only so the **page behind the modal does not scroll** while other keys still reach the field (e.g. tagInput suggestions). With focus on a **jpSelect** trigger (or its portaled dropdown), **Enter / Space / arrows** reach the widget. With focus on other controls (e.g. dialog buttons), Up/Down are consumed so the background does not scroll.

@@ -1,4 +1,4 @@
-# jPulse Docs / Site Administration v2.0.22
+# jPulse Docs / Site Administration v2.0.23
 
 Complete guide to managing your jPulse site through the admin interface.
 

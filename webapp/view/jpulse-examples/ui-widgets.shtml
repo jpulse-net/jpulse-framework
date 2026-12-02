@@ -4,8 +4,8 @@
  * @tagline         Interactive UI widget examples and demonstrations
  * @description     Comprehensive examples of jPulse UI widgets including dialogs, accordions, tabs
  * @file            webapp/view/jpulse-examples/ui-widgets.shtml
- * @version         2.0.22
- * @release         2026-12-03
+ * @version         2.0.23
+ * @release         2026-12-04
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -611,7 +611,7 @@ segment.addEventListener('change', (event) =&gt; {
         <!-- Dialog Widget -->
         <h3 class="local-heading-3">2.3 Dialog Widget</h3>
         <div class="jp-info-box">
-            <p><strong>What you learn:</strong> How to create modal dialogs for user interactions including alerts, confirmations, and custom content dialogs with async/await patterns. Use the <strong>onOpen</strong> callback when your dialog <code>message</code> contains dynamic HTML with input widgets (jpSelect, slider, tagInput) — call <code>jPulse.UI.input.initAll(dialog)</code> inside onOpen so those widgets work. The <strong>Custom Dialog</strong> button opens a form with a text field, three-line textarea, checkbox, and jp-select with search — useful for checking keyboard behavior (caret moves, dropdown keys) inside a modal.</p>
+            <p><strong>What you learn:</strong> How to create modal dialogs for user interactions including alerts, confirmations, and custom content dialogs with async/await patterns. Use the <strong>onOpen</strong> callback when your dialog <code>message</code> contains dynamic HTML with input widgets (jpSelect, slider, tagInput) — call <code>jPulse.UI.input.initAll(dialog)</code> inside onOpen so those widgets work. The <strong>Custom Dialog</strong> button opens a form with a text field, three-line textarea, checkbox, and jp-select with search — useful for checking keyboard behavior (caret moves, dropdown keys) inside a modal. The header <strong>×</strong> dismisses like Escape. A site adds its own header control, such as Help, with <code>jPulse.UI.addDialogHeaderButton</code>.</p>
             <p><strong>Behind the scenes:</strong> Uses jPulse's dialog system with promise-based responses, customizable buttons, HTML content support, <code>onOpen</code> (fired before animation), <code>onClose</code>, and automatic focus management.</p>
         </div>
         <div id="dialog-demo-tabs" class="jp-tabs"></div>
@@ -662,6 +662,14 @@ document.getElementById('confirmBtn').addEventListener('click', async () =&gt; {
         title: 'Confirm Action',
         message: 'Are you sure you want to proceed?',
         buttons: [ 'Cancel', 'Yes, Continue' ],
+        onOpen: (dialog) => {
+            jPulse.UI.addDialogHeaderButton(dialog, {
+                text: '?',
+                href: '/jpulse-examples/ui-widgets.shtml#dialog-example-panel',
+                ariaLabel: 'Help',
+                tooltip: 'Help'
+            });
+        },
         // Alternative syntax:
         //buttons: {
         //    'Cancel': () => {}, // Don't return anything, let dialog close
@@ -1834,6 +1842,14 @@ jPulse.UI.sourceCode.initAll();
                     title: 'Confirm Action',
                     message: 'Are you sure you want to proceed with this action?',
                     buttons: [ 'Cancel', 'Yes, Continue' ],
+                    onOpen: (dialog) => {
+                        jPulse.UI.addDialogHeaderButton(dialog, {
+                            text: '?',
+                            href: '/jpulse-examples/ui-widgets.shtml#dialog-example-panel',
+                            ariaLabel: 'Help',
+                            tooltip: 'Help'
+                        });
+                    },
                     // Alternative syntax:
                     //buttons: {
                     //    'Cancel': () => {}, // Don't return anything, let dialog close

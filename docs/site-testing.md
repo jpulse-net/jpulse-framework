@@ -1,4 +1,4 @@
-# jPulse Docs / Site Testing v2.0.22
+# jPulse Docs / Site Testing v2.0.23
 
 jPulse sites include a ready-to-use, site-owned test scaffold under
 `site/webapp/tests/`. It is copied when the site is created and is never

@@ -1,4 +1,4 @@
-# jPulse Docs / Framework Comparison: jPulse vs. Alternatives v2.0.22
+# jPulse Docs / Framework Comparison: jPulse vs. Alternatives v2.0.23
 
 **For Site Administrators & Site Developers**
 

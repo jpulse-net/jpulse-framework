@@ -3,13 +3,13 @@
  * @tagline         Common CSS of the jPulse Framework
  * @description     Component-based CSS for the jPulse Framework with framework/site separation
  * @file            webapp/view/jpulse-common.css
- * @version         2.0.22
- * @release         2026-12-03
+ * @version         2.0.23
+ * @release         2026-12-04
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.30, Grok 4.7
+ * @genai           60%, Cursor 3.32, Grok 4.7
  */
 
 /* ========================================
@@ -4397,8 +4397,49 @@ body.jp-mobile-menu-open {
 
 /* Dialog Header */
 .jp-dialog-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 12px 25px 10px;
     border-bottom: 1px solid var(--jp-theme-border-color, #dee2e6);
+}
+
+.jp-dialog-header-actions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 8px;
+}
+
+.jp-dialog-header-btn {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.jp-dialog-header-btn:hover {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    color: inherit;
+}
+
+.jp-dialog-header-btn:focus {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 .jp-dialog-header-alert {
@@ -4429,6 +4470,11 @@ body.jp-mobile-menu-open {
 
 .jp-dialog-title {
     margin: 0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 1.2em;
     font-weight: 600;
 }

@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.22
+# jPulse Docs / Dev / Work Items v2.0.23
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12325,16 +12325,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     `sidebar.pageComponentLeft`, with an in-page fallback when that sidebar is absent. The
     Markdown namespace is passed explicitly to `jPulse.UI.docs.init()`
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-275, v2.0.22, 2026-12-03: jPulse.UI: corner count badge
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - ship one CSS corner count, `jp-count-badge`, that any positioned button or link can use for a
@@ -12415,6 +12407,116 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-276, v2.0.23, 2026-12-04: jPulse.UI dialog: close button in dialog header
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - every dialog (alert, info, success, confirm) has a `×` in the upper right of the header.
+    Clicking it dismisses the dialog with the same result as Escape
+  - a site can put its own header controls, such as a help link, to the left of that `×`. The
+    header owns the row. A site does not restyle `.jp-dialog-header` to make room
+- prerequisits:
+  - none. `confirmDialog` already builds the header, and alert, info, and success go through it
+- rationale:
+  - Escape is invisible to mouse and touch users. Toasts and float panels already dismiss from a
+    `×`. Dialogs only offer footer buttons
+  - the `×` must not press the default footer button. That button is the last one, often OK,
+    Save, or Delete. It must not run an object-style button callback
+  - BubbleMap's My Map Preferences dialog puts a `?` in the header by appending
+    `.local-dialog-help` from `jPulse.site.dialogHelp()` and turning the header into a flex row
+    in map CSS. The AI Agent float panel already shows `?` then `×`. The dialog header should
+    offer that same pair without a site layout hack
+- features:
+  - header markup, for every dialog type:
+    ```html
+    <div class="jp-dialog-header jp-dialog-header-${type}">
+        <h3 class="jp-dialog-title">My Map Preferences</h3>
+        <div class="jp-dialog-header-actions">
+            <button type="button" class="jp-dialog-header-btn jp-dialog-close" aria-label="Close">&times;</button>
+        </div>
+    </div>
+    ```
+  - the header is a flex row, `align-items: center`. The title is `flex: 1`, `min-width: 0`,
+    and truncates with an ellipsis. `.jp-dialog-header-actions` does not shrink, sits at the
+    right, and lays its controls out in a row with an 8px gap
+  - `×` is always the last control. One shared dismiss function serves Escape and this button,
+    so the result cannot drift. The result is `{ confirmed: false, button: 'ESC', cancelled: true }`.
+    `onClose` runs, as it already does for Escape. Alert, info, and success ignore the result and
+    resolve void, so `×` and OK are the same to those callers. Only the top dialog dismisses
+  - the accessible name comes from `{{i18n.view.ui.dialog.close}}`, falling back to `Close`.
+    English is `Close`. German is `Schließen`, the same word as `ui.floatPanel.close`. The button
+    has no tooltip
+  - both controls use one chrome, matching the bordered `?` on My Map Preferences: 24×24px,
+    `border: 1px solid currentColor`, transparent background, `color: inherit`,
+    `border-radius: 4px`, glyph at 16px. Hover fills with
+    `color-mix(in srgb, currentColor 16%, transparent)`. Focus is a 2px `currentColor` outline,
+    offset 2px, so it stays visible on the red, blue, green, and gray headers. Cursor is pointer
+  - `jPulse.UI.addDialogHeaderButton(dialog, options)` inserts a control before `×`. Calls run
+    left to right, so the first call stays leftmost
+    - `text` is the visible label, HTML-escaped. Empty text adds nothing
+    - a non-empty `href` renders `<a target="_blank" rel="noopener">`. `onClick` is not used
+    - otherwise a function `onClick` renders `<button type="button">`. The click runs `onClick`
+      and does not dismiss the dialog. To dismiss from that handler, click `.jp-dialog-close`
+    - `ariaLabel` sets `aria-label`. `tooltip` sets `jp-tooltip` with `data-tooltip` and
+      `data-tooltip-position="bottom"`, then initializes that element
+  - a site that needs markup the helper cannot express appends its own `.jp-dialog-header-btn`
+    into `.jp-dialog-header-actions`, before `.jp-dialog-close`. Appending into
+    `.jp-dialog-header` is not the supported place
+  - mousedown inside `.jp-dialog-header-actions` does not start a drag and does not
+    `preventDefault`, so the control still focuses and clicks. The rest of the header stays the
+    drag handle
+  - the close button and site controls are in the tab order, before the dialog body. Initial
+    focus stays on the first input or select, or the default footer button when there is no field
+  - Enter or Space on a focused header button or link activates that control. Enter there does
+    not activate the default footer button. Left and right arrows, and the first-letter
+    shortcuts, stay on the footer buttons. `×` is not a letter shortcut
+  - section 2.3 Dialog Widget: every demo shows `×` with no extra code. The Confirm Dialog
+    handler, live and in the source sample, adds a `?` with `addDialogHeaderButton` (`href`
+    `/jpulse-examples/ui-widgets.shtml#dialog-example-panel`, `ariaLabel` and `tooltip` `Help`). One sentence in "What you
+    learn" says `×` dismisses like Escape and a site button is added with that call
+- deliverables:
+  - `webapp/view/jpulse-common.js`:
+    - header markup, the shared dismiss used by Escape and `×`, drag ignore for the actions
+      cluster, `addDialogHeaderButton`, and the Enter path so a focused header control is not
+      redirected to the default footer button
+  - `webapp/view/jpulse-common.css`:
+    - flex header, title ellipsis, actions row, and `.jp-dialog-header-btn` including the close
+      button. The existing mobile header padding stays
+  - `webapp/translations/en.conf`, `webapp/translations/de.conf`:
+    - `ui.dialog.close`
+  - `webapp/view/jpulse-examples/ui-widgets.shtml`:
+    - section 2.3 Confirm Dialog demo and its source sample, plus the "What you learn" sentence
+  - `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`:
+    - `×` on an alert removes the dialog
+    - `×` on a confirm resolves `confirmed: false`, `button: 'ESC'`, `cancelled: true`, and does
+      not resolve as the OK button
+    - `×` with object-style buttons does not run the callback
+    - with two dialogs open, `×` dismisses only the top one
+    - `addDialogHeaderButton` with `href` inserts an anchor before `×`; a second call sits to
+      its right and still left of `×`; `onClick` runs and leaves the dialog open
+    - mousedown on `×` does not add `jp-dialog-dragging`
+    - Enter while `×` is focused does not activate the default footer button
+  - `docs/jpulse-ui-reference.md`:
+    - `×` is a close path with the same result as Escape, including `onClose` and the
+      `cancelled` description. Document `addDialogHeaderButton`, the actions slot, the drag
+      exception, and Enter on a header control. No work-item number
+- notes:
+  - OUT OF SCOPE: BubbleMap migration. Later, replace each `jPulse.site.dialogHelp(dialog, href)`
+    with `addDialogHeaderButton`, then delete `jPulse.site.dialogHelp` and the
+    `.local-dialog-help` rules in `site/webapp/view/map/index.shtml`. No shim keeps that old
+    append working
+  - OUT OF SCOPE: dismissing by clicking the dimmed page, a way to hide `×`, and any change to
+    the float-panel or toast close buttons
+  - do not touch `@version` / `@release` headers
+
+
+
+
+
+
 ### Pending
 
 ai pending:
@@ -12439,7 +12541,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-275, v2.0.22, 2026-12-03
+- assume W-276, v2.0.23, 2026-12-04
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12459,12 +12561,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.22 2026-12-03
+node bin/bump-version.js 2.0.23 2026-12-04
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.22; git push origin main --tags
+git tag v2.0.23; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

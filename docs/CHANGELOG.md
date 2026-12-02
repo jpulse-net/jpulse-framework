@@ -1,6 +1,41 @@
-# jPulse Docs / Version History v2.0.22
+# jPulse Docs / Version History v2.0.23
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.23, W-276, 2026-12-04
+
+**Commit:** `W-276, v2.0.23, 2026-12-04: jPulse.UI dialog: close button in dialog header`
+
+**FEATURE RELEASE**: Every dialog has a × at the right of the header. Clicking it dismisses like Escape. A site can add its own header control, such as Help, to the left of that ×.
+
+**Objective**: Mouse and touch users had no visible way to dismiss a dialog, and a site that wanted a header button had to restyle the header itself.
+
+**Key features**:
+- Alert, info, success, and confirm all use the same header, including a confirm dialog whose message is custom HTML
+- × and Escape share one dismiss: `{ confirmed: false, button: 'ESC', cancelled: true }`. `onClose` runs. The click does not press the default footer button and does not run an object-style button callback. Only the top dialog closes
+- `jPulse.UI.addDialogHeaderButton(dialog, options)` inserts a control before ×. A non-empty `href` is a link that opens in a new tab. Otherwise `onClick` is a button that does not dismiss the dialog. Calls run left to right
+- The header is a flex row. A long title truncates. Header controls are 24px, bordered in the header text color, so they stay visible on the red, blue, green, and gray bars. Pressing them does not start a drag
+- The accessible name is `ui.dialog.close` (`Close`, German `Schließen`). Initial focus stays on the first field or the default footer button. Enter on a header control activates that control
+- The Confirm demo in §2.3 adds a ? whose link opens `/jpulse-examples/ui-widgets.shtml#dialog-example-panel`
+
+**Documentation**: `docs/jpulse-ui-reference.md`
+
+**Files changed**:
+- `webapp/view/jpulse-common.js`: header markup, shared dismiss, `addDialogHeaderButton`, drag ignore, Enter path
+- `webapp/view/jpulse-common.css`: flex header, title ellipsis, `.jp-dialog-header-btn`
+- `webapp/translations/en.conf`, `webapp/translations/de.conf`: `ui.dialog.close`
+- `webapp/view/jpulse-examples/ui-widgets.shtml`: §2.3 Confirm demo and source sample
+- `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`: close, stack, header button, drag, Enter
+- `docs/jpulse-ui-reference.md`: close path and `addDialogHeaderButton`
+- `docs/dev/work-items.md`: W-276 features; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.23 / W-276
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-276
+- Version: v2.0.23
+- Release Date: 2026-12-04
 
 ________________________________________________
 ## v2.0.22, W-275, 2026-12-03

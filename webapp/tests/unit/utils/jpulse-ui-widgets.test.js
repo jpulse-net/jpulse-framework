@@ -3,13 +3,13 @@
  * @tagline         Unit Tests for jPulse.UI Dialog, Accordion, Tab, and Tooltip Widgets
  * @description     Tests for client-side UI widgets: alertDialog, infoDialog, accordion, tabs, tooltip
  * @file            webapp/tests/unit/utils/jpulse-ui-widgets.test.js
- * @version         2.0.22
- * @release         2026-12-03
+ * @version         2.0.23
+ * @release         2026-12-04
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.27, Grok 4.7
+ * @genai           80%, Cursor 3.32, Grok 4.7
  */
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
@@ -60,6 +60,7 @@ jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.infoDialo
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.infoDialog\.oKButton\}\}/g, 'OK');
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.successDialog\.title\}\}/g, 'Success');
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.successDialog\.oKButton\}\}/g, 'OK');
+jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.dialog\.close\}\}/g, 'Close');
 // W-185: strip the unquoted subtree-embed token (would otherwise break JS parse when loaded raw)
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.controller\.handlebar\.date\.fromNow\}\}/g, '{}');
 
@@ -391,6 +392,186 @@ describe('jPulse.UI Dialog Widgets (W-048)', () => {
             const buttons = document.querySelectorAll('.jp-dialog-btn');
             buttons[0].click();
             await new Promise(r => setTimeout(r, 50));
+        });
+    });
+
+    describe('Dialog header close button (W-276)', () => {
+
+        test('alert, info, success, and confirm each have one close button', () => {
+            window.jPulse.UI.alertDialog('Alert');
+            window.jPulse.UI.infoDialog('Info');
+            window.jPulse.UI.successDialog('Success');
+            window.jPulse.UI.confirmDialog({
+                title: 'Generic',
+                message: '<p>Custom content</p>',
+                buttons: ['Cancel', 'Save']
+            });
+            const dialogs = document.querySelectorAll('.jp-dialog');
+            expect(dialogs.length).toBe(4);
+            dialogs.forEach((dialog) => {
+                const closeButtons = dialog.querySelectorAll('.jp-dialog-close');
+                expect(closeButtons.length).toBe(1);
+                expect(closeButtons[0].getAttribute('aria-label')).toBe('Close');
+                expect(closeButtons[0].closest('.jp-dialog-header-actions')).toBeTruthy();
+            });
+            while (window.jPulse.UI._dialogStack.length) {
+                const top = window.jPulse.UI._dialogStack[window.jPulse.UI._dialogStack.length - 1];
+                top.dialog.querySelector('.jp-dialog-close').click();
+            }
+            expect(window.jPulse.UI._dialogStack.length).toBe(0);
+        });
+
+        test('close on an alert removes the dialog', async () => {
+            const dialogPromise = window.jPulse.UI.alertDialog('Test message');
+            document.querySelector('.jp-dialog-close').click();
+            await dialogPromise;
+            await new Promise(resolve => setTimeout(resolve, 350));
+            expect(document.querySelector('.jp-dialog-overlay')).toBeFalsy();
+        });
+
+        test('close on a confirm matches Escape and is not the OK button', async () => {
+            const dialogPromise = window.jPulse.UI.confirmDialog({
+                message: 'Proceed?',
+                buttons: ['Cancel', 'OK']
+            });
+            document.querySelector('.jp-dialog-close').click();
+            const result = await dialogPromise;
+            expect(result).toEqual({
+                confirmed: false,
+                button: 'ESC',
+                cancelled: true
+            });
+        });
+
+        test('close does not run an object-style button callback', async () => {
+            const onDelete = jest.fn();
+            const dialogPromise = window.jPulse.UI.confirmDialog({
+                message: 'Delete?',
+                buttons: {
+                    'Cancel': () => false,
+                    'Delete': onDelete
+                }
+            });
+            document.querySelector('.jp-dialog-close').click();
+            const result = await dialogPromise;
+            expect(onDelete).not.toHaveBeenCalled();
+            expect(result.cancelled).toBe(true);
+            expect(result.button).toBe('ESC');
+        });
+
+        test('close dismisses only the top dialog', async () => {
+            let firstSettled = false;
+            const firstPromise = window.jPulse.UI.confirmDialog({
+                message: 'First',
+                buttons: ['Cancel', 'OK']
+            }).then((result) => {
+                firstSettled = true;
+                return result;
+            });
+            const secondPromise = window.jPulse.UI.confirmDialog({
+                message: 'Second',
+                buttons: ['Cancel', 'Delete']
+            });
+            const closeButtons = document.querySelectorAll('.jp-dialog-close');
+            closeButtons[1].click();
+            const secondResult = await secondPromise;
+            expect(secondResult.cancelled).toBe(true);
+            expect(firstSettled).toBe(false);
+            expect(window.jPulse.UI._dialogStack.length).toBe(1);
+            document.querySelector('.jp-dialog-close').click();
+            const firstResult = await firstPromise;
+            expect(firstResult.cancelled).toBe(true);
+        });
+
+        test('addDialogHeaderButton inserts links before close, left to right', () => {
+            window.jPulse.UI.confirmDialog({
+                message: 'Help',
+                buttons: ['OK'],
+                onOpen: (dialog) => {
+                    const first = window.jPulse.UI.addDialogHeaderButton(dialog, {
+                        text: '?',
+                        href: '/jpulse-examples/ui-widgets.shtml#dialog-example-panel',
+                        ariaLabel: 'Help',
+                        tooltip: 'Help'
+                    });
+                    const second = window.jPulse.UI.addDialogHeaderButton(dialog, {
+                        text: 'i',
+                        href: '/docs/more',
+                        ariaLabel: 'Info'
+                    });
+                    expect(first.tagName).toBe('A');
+                    expect(first.getAttribute('target')).toBe('_blank');
+                    expect(first.getAttribute('href')).toBe('/jpulse-examples/ui-widgets.shtml#dialog-example-panel');
+                    expect(first.getAttribute('aria-label')).toBe('Help');
+                    expect(first.getAttribute('data-tooltip')).toBe('Help');
+                    expect(second.tagName).toBe('A');
+                    const actions = dialog.querySelector('.jp-dialog-header-actions');
+                    const controls = Array.from(actions.children);
+                    expect(controls.map((el) => el.textContent)).toEqual(['?', 'i', '×']);
+                }
+            });
+            document.querySelector('.jp-dialog-close').click();
+        });
+
+        test('onClick header button runs and leaves the dialog open', async () => {
+            const onHelp = jest.fn();
+            let settled = false;
+            const dialogPromise = window.jPulse.UI.confirmDialog({
+                message: 'Stay',
+                buttons: ['OK'],
+                onOpen: (dialog) => {
+                    window.jPulse.UI.addDialogHeaderButton(dialog, {
+                        text: '?',
+                        ariaLabel: 'Help',
+                        onClick: onHelp
+                    });
+                }
+            }).then((result) => {
+                settled = true;
+                return result;
+            });
+            const help = document.querySelector('.jp-dialog-header-actions button:not(.jp-dialog-close)');
+            expect(help.tagName).toBe('BUTTON');
+            help.click();
+            expect(onHelp).toHaveBeenCalledTimes(1);
+            expect(settled).toBe(false);
+            expect(window.jPulse.UI.addDialogHeaderButton(document.querySelector('.jp-dialog'), {
+                text: ''
+            })).toBeNull();
+            document.querySelector('.jp-dialog-close').click();
+            await dialogPromise;
+        });
+
+        test('mousedown on close does not start a drag', () => {
+            window.jPulse.UI.confirmDialog({ message: 'Drag', buttons: ['OK'] });
+            const dialog = document.querySelector('.jp-dialog');
+            const closeBtn = dialog.querySelector('.jp-dialog-close');
+            closeBtn.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+            expect(dialog.classList.contains('jp-dialog-dragging')).toBe(false);
+            closeBtn.click();
+        });
+
+        test('Enter on the close button does not activate the default footer button', async () => {
+            let settled = false;
+            const dialogPromise = window.jPulse.UI.confirmDialog({
+                message: 'Enter',
+                buttons: ['Cancel', 'OK']
+            }).then((result) => {
+                settled = true;
+                return result;
+            });
+            const closeBtn = document.querySelector('.jp-dialog-close');
+            closeBtn.focus();
+            closeBtn.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true
+            }));
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(settled).toBe(false);
+            closeBtn.click();
+            const result = await dialogPromise;
+            expect(result.cancelled).toBe(true);
         });
     });
 

@@ -12727,7 +12727,7 @@ npm test
 git add .
 git commit -m 'Checkpoint commit 1 for: W-209, v1.7.13, 2026-08-13: plugins: extensibe hook registry -- design doc update'
 git commit -m 'Follow-up commit 1 for: W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link -- rename cursor_log.txt to ai-log.txt'
-git push
+git push origin main
 
 === on failed package build on github ===
 git add .

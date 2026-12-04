@@ -32142,3 +32142,25 @@ Reviewed tt-git-diff.txt against W-277. The diff matches the selectable tooltip,
 
 
 ============================================================
+2026-12-01 21:54
+
+released:
+
+git commit -F commit-message.txt
+[main ce2a61488] W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link
+git tag v2.0.24; git push origin main --tags
+ecc1ceb08..ce2a61488  main -> main
+* [new tag] v2.0.24 -> v2.0.24
+
+v2.0.24 is on main at ce2a61488 and the tag is on the remote. Existing tooltip markup picks this up on update. No site call sites to change. The top position is only the widgets demo.
+
+
+============================================================
+2026-12-01 22:06
+
+do site apps need to be fixed for updated tooltip?
+
+No required site fix. Checked BubbleMap site/ and plugins/. Markup, init, and closeActive stay valid. Toolbar, chat, context menu, and the saves column already set top, bottom, or left. No site tooltip contains an anchor, so tab order is unchanged. A shown bubble now takes the pointer: the long search-save tooltip opens downward over the canvas and stays while the pointer is on it. The sheet's own popup uses jp-tooltip-show, so it accepts the pointer until the pointer leaves the cell. maps-admin clearSaveTooltips still removes the bubble-phase Escape listener; the new one is capture-phase, and the new mousemove and mouseup listeners are left attached. They no-op after the popup is removed.
+
+
+============================================================

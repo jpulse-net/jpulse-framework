@@ -12504,16 +12504,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     the float-panel or toast close buttons
   - do not touch `@version` / `@release` headers
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - moving the pointer onto the tooltip keeps it open, and the text can be selected and copied
@@ -12646,6 +12638,26 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-278, v2.0.25, 2026-12-06: FIXME
+- status: 🕑 PENDING
+- type: Feature
+- objectives:
+- prerequisits:
+- rationale:
+- features:
+- deliverables:
+  - FIXME `path/file`:
+    - FIXME summary
+- notes:
+
+
+
+
+
+
 ### Pending
 
 ai pending:
@@ -12714,6 +12726,7 @@ npm publish
 npm test
 git add .
 git commit -m 'Checkpoint commit 1 for: W-209, v1.7.13, 2026-08-13: plugins: extensibe hook registry -- design doc update'
+git commit -m 'Follow-up commit 1 for: W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link -- rename cursor_log.txt to ai-log.txt'
 git push
 
 === on failed package build on github ===

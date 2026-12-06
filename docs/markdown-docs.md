@@ -1,4 +1,4 @@
-# jPulse Docs / Markdown Documentation System v2.0.24
+# jPulse Docs / Markdown Documentation System v2.0.25
 
 **For Site Developers**
 
@@ -341,11 +341,12 @@ docs/my-help/
 
 ### Sections
 
-The `.markdown` file supports three optional sections:
+The `.markdown` file supports four optional sections:
 
 1. **`[publish-list]`** - Custom ordering and titles
 2. **`[ignore]`** - Exclude files/directories
 3. **`[title-case-fix]`** - Fix auto-generated titles
+4. **`[options]`** - Collection options, such as LaTeX math (`math = true`)
 
 ### `[publish-list]` Section
 
@@ -430,6 +431,66 @@ Javascript      JavaScript
 
 **Merging**: Framework defaults → Site `app.conf` → `.markdown` `[title-case-fix]` (each extends/overrides previous)
 
+### `[options]` Section
+
+Collection options, one `key = value` per line. Unknown keys are ignored.
+
+```ini
+[options]
+math = true
+```
+
+| Key | Values | Default | Effect |
+|-----|--------|---------|--------|
+| `math` | `true`, `yes`, `on`, `1` (anything else is false) | off | Render LaTeX math with KaTeX |
+
+With `math` off, every collection renders exactly as before: `$` in prose and code is never touched.
+
+### LaTeX Math
+
+Set `math = true` in `[options]` and the docs viewer typesets LaTeX formulas with KaTeX. KaTeX is served from the framework (`/common/katex/`), so it also works on an air-gapped install. The jPulse docs turn math on, so the examples below are live.
+
+| Syntax | Meaning | Source | Result |
+|--------|---------|--------|--------|
+| `$...$` | Inline math | `$x^2 + y^2 = r^2$` | $x^2 + y^2 = r^2$ |
+| `$$...$$` within a line | Inline math in display style | `$$\sum_{i=1}^{n} i$$` | $$\sum_{i=1}^{n} i$$ |
+| `$$` line, LaTeX lines, `$$` line | Block math | see below | see below |
+| `\$` | Literal dollar sign | `costs \$5` | costs \$5 |
+
+Block math is a line that is `$$`, one or more LaTeX lines, and a line that is `$$`. A single `$` on its own line is not a block:
+
+```markdown
+$$
+\int_0^1 x^2 \, dx = \frac{1}{3}
+$$
+```
+
+$$
+\int_0^1 x^2 \, dx = \frac{1}{3}
+$$
+
+**The dollar rule.** One rule decides what is math, so a dollar amount stays text:
+
+- An opening `$` (or `$$`) is at the start of a line or after a character that is not a letter, digit, backslash, or dollar sign
+- The content is on one line, and does not end with a backslash or a dollar sign
+- The closing `$` (same count as the opening) is followed by the end of the line, a space, or punctuation (`? ! . , : ; ) ] } " ' * _ ~`)
+
+| Text | Result |
+|------|--------|
+| `$x^2$` | math |
+| `($x$)`, `**$x$**`, `$x$.` | math |
+| `costs $5 and $10` | text (closing `$` is followed by a digit) |
+| `a$x$` | text (a letter comes before the `$`) |
+| `\$5` | text (escaped dollar) |
+
+Math is never found inside fenced code (`` ``` `` or `~~~`), indented code, inline code spans, link destinations, autolinks, or raw HTML tags. Use inline code to show LaTeX source in prose.
+
+**Bad LaTeX.** KaTeX shows the source in the theme error color with the parse message as tooltip; the rest of the page renders. Example: $\badmacro$
+
+**Safe options.** Links, images, and HTML attributes from LaTeX (`\href`, `\url`, `\includegraphics`, `\htmlClass` and friends) are off.
+
+**Your own markdown.** A site can render math in its own markdown views with the same rule; see [Front-End Development](front-end-development.md) (`jPulse.markdown.createRenderer`).
+
 ### Complete Example
 
 ```ini
@@ -453,6 +514,9 @@ archive/
 [title-case-fix]
 Api             API
 CHANGELOG       Version History
+
+[options]
+math = true
 ```
 
 ## Linking Between Documents
@@ -526,9 +590,12 @@ Returns processed markdown content with:
 {
     "success": true,
     "content": "# Page Title\n\nMarkdown content...",
-    "path": "guides/installation.md"
+    "path": "guides/installation.md",
+    "options": { "math": true }
 }
 ```
+
+`options` is present only when the collection `.markdown` file sets an option (for example `math = true`).
 
 ## Client-Side Integration
 

@@ -1,6 +1,46 @@
-# jPulse Docs / Version History v2.0.24
+# jPulse Docs / Version History v2.0.25
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.25, W-278, 2026-12-06
+
+**Commit:** `W-278, v2.0.25, 2026-12-06: markdown: LaTeX math with KaTeX for docs and site renderers`
+
+**FEATURE RELEASE**: A docs collection turns on LaTeX math in its `.markdown` file and the docs viewer typesets formulas with KaTeX, which the framework serves locally. A site renders LaTeX in its own markdown with one framework call, the same syntax, and the same safe options.
+
+**Objective**: Scientific and technical sites write formulas in LaTeX; today they see `$\\frac{a}{b}$` as text in docs and in site markdown. Each site adding KaTeX on its own duplicates fonts and options, and each picks its own dollar rule, so the same text renders differently across views.
+
+**Key features**:
+- KaTeX 0.19.1 is vendored in `webapp/static/common/katex/` (script, CSS, fonts, LICENSE) and pinned as a devDependency, so an air-gapped install renders math with no internet
+- One dollar rule lives once in `jPulse.markdown.math` and is used by `findSpans`, `mask`, and the marked extension: `$x^2$` is math, `costs $5 and $10` and `a$x$` stay text, `\\$` escapes. Math is never found in fenced or indented code, inline code, link destinations, autolinks, or HTML tags. The rule is ported from marked-katex-extension (MIT), credited in a code comment
+- `jPulse.markdown.math.findSpans(text)` locates spans with no marked or KaTeX. `mask(text)` swaps them for private-use placeholders and `restore` puts them back, so a site's own text passes (wiki-links, image strip) do not touch `_`, `*`, `[[`, `![` inside a formula. `load()` adds the KaTeX CSS and script once and resolves `false` when loading fails
+- `jPulse.markdown.createRenderer({ math: true })` returns `{ parse }` on its own marked instance; the global `marked` is unchanged. Without `window.katex` the dollar text renders as written. KaTeX runs `trust: false` (`\\href`, `\\url`, `\\includegraphics`, `\\html*` off) and colors bad LaTeX in `--jp-theme-color-danger`; block math is centered in `.jp-markdown-math-block`
+- `.markdown` collections accept `[options]` with `math = true` (`yes`, `on`, `1`); the file response gains `options` only when set. `jPulse.UI.docs._renderMarkdown` is async, awaits `math.load()`, and otherwise renders exactly as before
+- `String.replace` `$$` collapse fixed: the code-block restore and `%DYNAMIC{}%` replacements in the markdown controller use function replacers, so `$$` inside fences and generated content stays literal
+- The jPulse docs are the live example: `docs/.markdown` has `math = true` and `markdown-docs.md` shows inline, display, block, dollar amounts, `\\$`, and bad LaTeX. A test asserts no math span in the other published docs
+
+**Documentation**: `docs/markdown-docs.md` (`[options]`, the dollar rule, live examples), `docs/front-end-development.md` (`jPulse.markdown.*`), `docs/api-reference.md` (`options` in the file response), `docs/genai-instructions.md`
+
+**Files changed**:
+- `package.json`, `package-lock.json`: devDependency `katex` `0.19.1` (exact)
+- `webapp/static/common/katex/`: `katex.min.js`, `katex.min.css`, `fonts/`, `LICENSE`
+- `webapp/static/common/readme.txt`: KaTeX version
+- `webapp/view/jpulse-common.js`: `jPulse.markdown.math` (`findSpans`, `mask`, `load`, `_markedExtension`), `jPulse.markdown.createRenderer`, async `_renderMarkdown` with the math path
+- `webapp/view/jpulse-common.css`: `.jp-markdown-math-block`
+- `webapp/controller/markdown.js`: `[options]` parse, `options` in the file response, `$$`-literal function replacers
+- `docs/.markdown`: `math = true`
+- `webapp/tests/unit/utils/markdown-math-cases.js`, `jpulse-markdown-math.test.js`, `markdown-math-published-docs.test.js`: shared case table, parity, mask, renderer, loader, stray-span check
+- `webapp/tests/unit/controller/markdown-math-options.test.js`: `[options]` response and `$$` pass-through
+- `docs/markdown-docs.md`, `docs/front-end-development.md`, `docs/api-reference.md`, `docs/genai-instructions.md`
+- `docs/dev/work-items.md`: W-278; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.25 / W-278
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-278
+- Version: v2.0.25
+- Release Date: 2026-12-06
 
 ________________________________________________
 ## v2.0.24, W-277, 2026-12-05

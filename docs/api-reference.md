@@ -1,4 +1,4 @@
-# jPulse Docs / REST API Reference v2.0.24
+# jPulse Docs / REST API Reference v2.0.25
 
 Complete REST API documentation for the jPulse Framework `/api/1/*` endpoints with routing, authentication, and access control information.
 
@@ -2157,9 +2157,12 @@ Retrieve the content of a specific markdown file.
 {
     "success": true,
     "content": "# Architecture\n\nThis document describes...",
-    "path": "dev/architecture.md"
+    "path": "dev/architecture.md",
+    "options": { "math": true }
 }
 ```
+
+`options` is present only when the namespace `.markdown` file sets an option in its `[options]` section (currently `math = true`, which makes the docs viewer render LaTeX with KaTeX). It is omitted otherwise.
 
 **Error Responses:**
 - **400**: Namespace required
@@ -2181,6 +2184,7 @@ The API respects `.markdown` configuration files in namespace roots to control p
 - **`[publish-list]`**: Define custom order and titles for important docs
 - **`[ignore]`**: Exclude files/directories from publication (gitignore-like patterns)
 - **`[title-case-fix]`**: Fix auto-generated titles (e.g., "Api" → "API")
+- **`[options]`**: Collection options, one `key = value` per line (`math = true` turns on LaTeX math)
 
 **Ignore Patterns** (in `[ignore]` section):
 - **Exact files**: `temp.md`

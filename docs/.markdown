@@ -3,10 +3,11 @@
 # This file controls how your markdown documentation is published and displayed.
 # Place this file (.markdown) in your docs root directory (e.g., docs/.markdown).
 #
-# Three optional sections:
+# Four optional sections:
 #   [publish-list]   - Control the order of important docs and set custom titles
 #   [ignore]         - Exclude files/directories from publishing
 #   [title-case-fix] - Fix auto-generated titles (e.g., "Api" → "API")
+#   [options]        - Collection options, one "key = value" per line (math = true)
 #
 # All sections are optional. If this file doesn't exist, all .md files are
 # published in alphabetical order with auto-generated titles.
@@ -167,5 +168,13 @@ Ai              AI
 CHANGELOG       Version History
 Ldap            LDAP
 Oauth           OAuth
+
+#____________________________________________________________________________
+[options]
+
+# Collection options, one "key = value" per line. Unknown keys are ignored.
+#   math = true     - render LaTeX math ($x^2$, $$ blocks) with KaTeX (default: false)
+
+math = true
 
 # EOF docs/.markdown

@@ -1,4 +1,4 @@
-# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.24
+# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.25
 
 Instructions for AI assistants working with jPulse Framework site development. This document contains critical framework conventions, patterns, and guidance for generating correct code suggestions.
 
@@ -632,6 +632,15 @@ await jPulse.api.post('/api/1/endpoint', data)
 await jPulse.api.put('/api/1/endpoint', data)
 await jPulse.api.delete('/api/1/endpoint')
 ```
+
+**Markdown with LaTeX math**:
+```javascript
+await jPulse.markdown.math.load();  // loads the framework's KaTeX once
+const html = jPulse.markdown.createRenderer({ math: true }).parse(markdown);
+```
+- The dollar rule is owned by the framework (`jPulse.markdown.math`): `$x^2$` is math, `costs $5 and $10` stays text. Use `math.mask(text)` around your own text passes and `math.findSpans(text)` to locate spans
+- Do not add a site copy of KaTeX or another dollar rule
+- Docs collections turn math on with `[options]` / `math = true` in their `.markdown` file
 
 **Caching** (v1.6.0+):
 ```javascript

@@ -1,4 +1,4 @@
-# %SITE_NAME% - Site based on jPulse Framework v2.0.24
+# %SITE_NAME% - Site based on jPulse Framework v2.0.25
 
 A production-ready jPulse Framework site created with `npx jpulse configure`.
 
@@ -102,7 +102,7 @@ Create one site-owned collection under `docs/` with `npx jpulse docs-init`. The 
  * @site            %SITE_NAME%
  * @generated       %GENERATION_DATE%
  * @file            templates/README.md
- * @release         2026-12-05
+ * @release         2026-12-06
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

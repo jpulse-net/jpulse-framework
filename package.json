@@ -1,6 +1,6 @@
 {
     "name": "@jpulse-net/jpulse-framework",
-    "version": "2.0.24",
+    "version": "2.0.25",
     "description": "Generic web application framework using MongoDB, Node.js, Express",
     "type": "module",
     "main": "webapp/app.js",
@@ -72,6 +72,7 @@
         "babel-jest": "^30.4.0",
         "jest": "^30.4.0",
         "jsdom": "^26.1.0",
+        "katex": "0.19.1",
         "shellcheck": "^1.1.0",
         "supertest": "^7.1.4"
     },

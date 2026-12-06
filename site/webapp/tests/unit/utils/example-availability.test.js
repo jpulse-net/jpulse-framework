@@ -3,8 +3,8 @@
  * @tagline         Unit tests for the optional starter-example guard
  * @description     Keeps site tests informative after bundled examples are removed
  * @file            site/webapp/tests/unit/utils/example-availability.test.js
- * @version         2.0.24
- * @release         2026-12-05
+ * @version         2.0.25
+ * @release         2026-12-06
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/site/webapp/tests
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

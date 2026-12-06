@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.24
+# jPulse Docs / Dev / Work Items v2.0.25
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12641,17 +12641,203 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 -------------------------------------------------------------------------
 ## 🚧 IN_PROGRESS Work Items
 
-### W-278, v2.0.25, 2026-12-06: FIXME
-- status: 🕑 PENDING
+### W-278, v2.0.25, 2026-12-06: markdown: LaTeX math with KaTeX for docs and site renderers
+- status: 🚧 IN_PROGRESS
 - type: Feature
 - objectives:
+  - a docs collection can turn on LaTeX math, and `jPulse.UI.docs` shows typeset formulas
+  - a site can render LaTeX in its own markdown (for example BubbleMap bubble details) with one
+    framework call, the same syntax, and the same safe options, instead of its own copy of KaTeX
+  - one dollar rule, owned by the framework and written as one set of regular expressions, used
+    by the span finder, the masker, and the marked extension, so every renderer and a later editor
+    agree on what is math. A dollar amount such as "costs $5 and $10" stays text
+  - KaTeX is served from the framework, so an air-gapped install renders math with no internet
 - prerequisits:
+  - `marked` 15.0.12 is vendored in `webapp/static/common/marked/`, Prism in
+    `webapp/static/common/prism/`. `jpulse-header.tmpl` loads Prism, not marked. Pages that
+    render markdown add the marked script tag; the AI agent panel loads marked on demand when
+    `window.marked` is absent. The framework has no build script for `common/`; files are copied
+    by hand and committed
+  - `jPulse.UI.docs._renderMarkdown(viewer, content)` is synchronous: global `marked.parse`, wrap
+    tables in `.jp-markdown-table-wrap`, `Prism.highlightAll`, `jPulse.UI.headingAnchors.init()`,
+    then emit `content-changed`. `_loadDocument` fetches `/api/1/markdown/{namespace}/{path}`
+  - `MarkdownController.api` answers a file with `{ success: true, content, path }`.
+    `_getMarkdownFile` runs `_transformMarkdownLinks` (protects only ``` fences) and
+    `_processDynamicContent` (`%DYNAMIC{...}%`) before returning the content
+  - `.markdown` is parsed by `_initializeDocsConfig` with `[publish-list]`, `[ignore]`, and
+    `[title-case-fix]`; unknown sections are ignored. `webapp/static/assets/jpulse-docs` is a
+    symlink to `docs/`
+  - the default CSP has `font-src 'self'` and `style-src 'self' 'unsafe-inline'`: KaTeX fonts
+    from a CDN would be blocked; KaTeX inline styles are allowed
+  - `webapp/view/jpulse-common.js` is rendered by Handlebars when served (it contains `{{...}}`
+    expressions). New code, comments, and strings in that file must not contain `{{`; write
+    LaTeX samples that need braces in tests, not in that file
+  - unit tests already use `jsdom` (`webapp/tests/unit/utils/jpulse-common.test.js`)
 - rationale:
+  - scientific and technical sites write formulas in LaTeX. Today they see `$\frac{a}{b}$` as
+    text in docs and in site markdown
+  - each site adding KaTeX on its own duplicates fonts and options, and each picks its own dollar
+    rule, so the same text renders differently across views
+  - `marked-katex-extension` is not used: its opening rule depends on where marked splits the
+    inline text, which a plain-text span finder or another parser (BubbleMap T-215 uses
+    Milkdown/remark) cannot reproduce. Owning about 80 lines of tokenizer keeps one rule. Its
+    rule (v5.1.13, commit `570bdf86`, MIT) is the starting point, credited in a code comment
+  - math off by default keeps every existing collection unchanged; framework and site docs
+    contain `$` in prose and code
 - features:
+  - **library files.** KaTeX `0.19.1` (published 2026-10-23), pinned as a devDependency. Copy by
+    hand from `node_modules/katex/dist/` to `webapp/static/common/katex/`: `katex.min.js`,
+    `katex.min.css`, the whole `fonts/` folder (keep the relative `fonts/` path the CSS expects),
+    and `LICENSE` from the package root. Add the version to `webapp/static/common/readme.txt`.
+    No remote URL in any copied file (a test greps the CSS and script for `http://` and
+    `https://` in `url(` and `@import`)
+  - **syntax.**
+    - inline math: `$...$`
+    - inline math in display style: `$$...$$` within a line
+    - block math: a line that is `$$` (optional trailing spaces or tabs), one or more LaTeX
+      lines, and a line that is `$$`. A single `$` on its own line is not a block
+    - `\$` is a literal dollar sign (marked escape); it never opens or closes math
+    - math is never found inside fenced code (``` or `~~~`), indented code (4+ spaces after a
+      blank line, outside a list), inline code spans, link destinations `](...)`, autolinks
+      `<...>`, or raw HTML tags
+  - **dollar rule (the one rule).**
+    - opening: one or two `$`, not followed by a third `$`, at the start of a line or after a
+      character that is not a letter, digit, `\`, or `$` (Unicode letters and digits count:
+      `\p{L}`, `\p{N}`)
+    - content: one or more characters on the same line; a backslash escapes the next character;
+      the last character is not `\` and not `$`. Content may start or end with a space. The text
+      passed to KaTeX is trimmed
+    - closing: the same number of `$` as the opening, followed by the end of the line,
+      whitespace, or one of `? ! . , : ; ) ] } " ' * _ ~` or `？ ！ 。 ， ： ；`
+    - inline content regular expression (ported from the extension, with `u` flag):
+      `^(\${1,2})(?!\$)((?:\\.|[^\\\n])*?(?:\\.|[^\\\n\$]))\1(?=[\s?!.,:;)\]}"'*_~？！。，：；]|$)`
+    - block regular expression:
+      `^\$\$[ \t]*\n((?:\\[^]|[^\\])+?)\n\$\$[ \t]*(?:\n|$)`
+    - results: `$x^2$` math; `$5 and $10` text (closing `$` followed by a digit); `a$x$` text;
+      `($x$)` math; `**$x$**` math; `$x$.` math; `$$E=mc^2$$` display inline; `\$5` text
+  - **one module.** The regular expressions above live once in `jPulse.markdown.math` and are
+    used by `findSpans`, `mask`, and the marked extension. No other copy in the framework
+  - **`jPulse.markdown.math.findSpans(text)`.** Pure function, no marked and no KaTeX needed.
+    Returns `[{ start, end, display, block, tex }]` in source offsets (`end` exclusive; `tex`
+    trimmed; `display` true for `$$`; `block` true for block math). Applies the skip list above
+  - **`jPulse.markdown.math.mask(text)`.** Replaces each span from `findSpans` with
+    `\uE000` + index + `\uE001` (private-use characters that markdown, link, and HTML passes
+    leave alone). Returns `{ text, restore(str) }`; `restore` puts every original span back and
+    leaves unknown placeholders as they are. For a site that runs its own text passes before
+    marked (wiki-links, image strip) so `_`, `*`, `[[`, and `![` inside a formula are not changed
+  - **marked extension (internal).** `jPulse.markdown.math._markedExtension(katexOptions)`
+    returns `{ extensions: [inlineMath, blockMath] }` for `new marked.Marked(...)`.
+    - inline `start(src)` returns the index of the first `$` that has an allowed character
+      before it (or index 0) and matches the inline expression; `tokenizer(src)` matches the
+      inline expression at the start of `src`. At index 0 the previous character belongs to
+      another token (emphasis, code, link, line start), which is allowed. marked also calls
+      `tokenizer` after a cut one character before the `$` (its `start` sees `src.slice(1)`),
+      so `tokenizer(src, tokens)` returns undefined when the previous token's raw text ends
+      in a letter, digit, `\`, or `$`; otherwise `a$x$` would render math while `findSpans`
+      stays text
+    - block `tokenizer(src)` matches the block expression
+    - renderers call `katex.renderToString(tex, { ...katexOptions, displayMode })`. Block
+      output is wrapped in `<div class="jp-markdown-math-block">…</div>`; inline output is left
+      as KaTeX returns it
+  - **parity.** For every case in the shared test table, the spans from `findSpans` equal the
+    math tokens produced by marked with the extension (same `tex`, same order, same
+    display/block flags)
+  - **`jPulse.markdown.math.load()`.** Returns a promise. Adds `/common/katex/katex.min.css`
+    (`<link>`) and `/common/katex/katex.min.js` (`<script>`) once; later calls return the same
+    promise. Resolves `true` when `window.katex` is ready, `false` when loading fails (no
+    throw), so the caller renders without math. Resolves `true` at once when `window.katex`
+    already exists
+  - **`jPulse.markdown.createRenderer(options)`.** Returns `{ parse(md) }`. Options: `gfm`
+    (default true), `breaks` (default false), `math` (default false). Throws
+    `Error('jPulse.markdown.createRenderer: marked.js not loaded')` when `window.marked` is
+    missing. Uses `new marked.Marked({ gfm, breaks })`; the global `marked` is not changed.
+    `parse` checks `window.katex` on each call: with `math: true` and KaTeX present, it parses
+    with the math extension (built once, on first use); otherwise it parses without it and the
+    dollar text renders as written. It does not load KaTeX; callers call `load()` first
+  - **KaTeX options.** `throwOnError: false`, `trust: false` (no `\href`, `\url`,
+    `\includegraphics`, `\htmlClass`, `\htmlId`, `\htmlStyle`, `\htmlData`), `strict: 'ignore'`,
+    `maxSize: 50`, `maxExpand: 1000`, `output: 'htmlAndMathml'`,
+    `errorColor: 'var(--jp-theme-color-danger)'`
+  - **bad LaTeX.** KaTeX renders the source in the error color with the parse message as the
+    `title`. The rest of the document renders
+  - **docs collections.** New `.markdown` section `[options]`, one `key = value` per line;
+    `math = true` (also `yes`, `on`, `1`; anything else is false). Unknown keys are ignored.
+    The file response becomes `{ success: true, content, path, options: { math: true } }` when
+    set; `options` is omitted when no option is set. The directory listing does not change.
+    The server passes math through `_transformMarkdownLinks` and `_processDynamicContent`
+    unchanged. `String.replace(placeholder, content)` turns `$$` in the content into a
+    literal `$`, so the code-block restore and the three `%DYNAMIC{...}%` replacements use
+    function replacers
+  - **docs viewer.** `_renderMarkdown` becomes `async`. When the response has `options.math`, it
+    awaits `jPulse.markdown.math.load()` and renders with `createRenderer({ math: true })`;
+    otherwise it renders exactly as today with the global `marked.parse`. Table wrap, Prism,
+    heading anchors, and `content-changed` run after the HTML is in place, in the same order as
+    today. `_loadDocument` awaits it before scrolling to the hash
+  - **layout and theme.** In `jpulse-common.css`: `.jp-markdown-math-block` is a block with
+    vertical margin, centered content, and `overflow-x: auto`; `.katex` keeps the surrounding
+    text color (no color rule), so it follows every theme. No hard-coded colors
+  - **framework docs.** `docs/.markdown` gets `[options]` with `math = true`, so the jPulse docs
+    are the live example: `markdown-docs.md` shows inline math, block math, a dollar amount that
+    stays text, `\$`, and bad LaTeX, each next to its source in a code block. A test runs
+    `findSpans` over every published framework doc (23 files contain `$`, mostly in code) and
+    expects no span outside the `markdown-docs.md` examples. A stray span is fixed in the doc
+    (write `\$` or use inline code), never by loosening the rule
 - deliverables:
-  - FIXME `path/file`:
-    - FIXME summary
+  - `package.json`: devDependency `katex` `0.19.1` (exact)
+  - `webapp/static/common/katex/`: `katex.min.js`, `katex.min.css`, `fonts/`, `LICENSE`
+  - `webapp/static/common/readme.txt`: KaTeX version
+  - `webapp/view/jpulse-common.js`:
+    - `jPulse.markdown.math`: the regular expressions, `findSpans`, `mask`, `load`,
+      `_markedExtension`; credit comment for the ported extension rule
+    - `jPulse.markdown.createRenderer`
+    - `jPulse.UI.docs._renderMarkdown` async with the math path; `_loadDocument` awaits it
+  - `webapp/view/jpulse-common.css`: `.jp-markdown-math-block`
+  - `webapp/controller/markdown.js`: parse `[options]` in `.markdown`; add `options` to the
+    file response; `$$`-literal function replacers in the code-block and `%DYNAMIC{}%` restores
+  - `docs/.markdown`: `[options]` with `math = true`
+  - `webapp/tests/unit/utils/markdown-math-cases.js`: shared table of about 30 cases, each
+    `{ input, spans: [{ tex, display, block }] }`, covering every result listed under the dollar
+    rule, the skip list (fenced, tilde fence, indented, inline code, link destination, autolink,
+    HTML tag), `\$`, a span at line start and line end, two spans on one line, Unicode letters
+    before `$`, block math with trailing spaces, an unclosed block, and math inside a list item
+    and a table cell
+  - `webapp/tests/unit/utils/jpulse-markdown-math.test.js` (jsdom, KaTeX imported from
+    `node_modules/katex` and set as `window.katex`, marked from `webapp/static/common/marked`):
+    - `findSpans` matches the table; offsets slice back to the source text
+    - parity: marked with the extension yields the same spans as `findSpans` for every case
+    - `mask`/`restore`: round trip is identical; `_`, `*`, `[[`, `![` inside math survive a
+      sample link-rewrite pass; unknown placeholders are kept
+    - `createRenderer`: global `marked` unchanged; `math: false` output equals plain marked;
+      `math: true` without `window.katex` equals plain marked; with KaTeX renders `.katex`;
+      block math is inside `.jp-markdown-math-block`; bad LaTeX shows the error and the rest
+      renders; `\href{javascript:alert(1)}{x}` makes no link; missing marked throws
+    - `load`: two calls add one `<link>` and one `<script>`; script error resolves `false`;
+      existing `window.katex` resolves `true` without adding tags
+    - copied KaTeX CSS and script contain no remote `url(` or `@import`
+  - `webapp/tests/unit/controller/markdown-math-options.test.js`: `[options] math = true`
+    (plus `yes`, `on`, `1`) returns `options.math`; `math = no` and a collection without
+    `[options]` return no `options`; `$$` inside a fence and in `%DYNAMIC{}%` output passes
+    through unchanged
+  - `webapp/tests/unit/utils/markdown-math-published-docs.test.js`: no math span in published
+    framework docs outside the `markdown-docs.md` examples
+  - `docs/markdown-docs.md`: `[options]` section and `math = true`, the syntax, the dollar rule
+    with the result examples, `\$`, the skip list, and the live examples. No work-item number
+  - `docs/front-end-development.md`: `jPulse.markdown.math.findSpans`, `mask`, `load`, and
+    `jPulse.markdown.createRenderer`, with a site example that masks around its own passes,
+    calls `load()`, and renders again
+  - `docs/api-reference.md`: `options` in the markdown file response
+  - `docs/genai-instructions.md`: use `createRenderer({ math: true })` after `load()`, and the
+    dollar rule; do not add a site copy of KaTeX or another dollar rule
 - notes:
+  - first consumer: BubbleMap T-214 (bubble details render LaTeX) and T-215 (visual details
+    editor, whose inline-math tokenizer must give the same spans as `findSpans`; it can import
+    the shared case table)
+  - OUT OF SCOPE: math in the AI agent panel, chat, and other framework markdown views; server
+    side rendering of math; equation numbering and cross-references; `mhchem` and other KaTeX
+    extensions; MathJax; `marked-katex-extension` as a dependency
+  - no new translation strings. No `app.conf` change; the default CSP already allows local fonts
+    and inline styles
+  - do not touch `@version` / `@release` headers
 
 
 
@@ -12682,7 +12868,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-277, v2.0.24, 2026-12-05
+- assume W-278, v2.0.25, 2026-12-06
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -12702,12 +12888,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.24 2026-12-05
+node bin/bump-version.js 2.0.25 2026-12-06
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.24; git push origin main --tags
+git tag v2.0.25; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/auth-mfa

@@ -1,4 +1,4 @@
-# jPulse Docs / Style Reference v2.0.24
+# jPulse Docs / Style Reference v2.0.25
 
 Comprehensive CSS framework documentation for the jPulse `jp-*` styling system, providing consistent, responsive, and enterprise-ready components for web applications.
 

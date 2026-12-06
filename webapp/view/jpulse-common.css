@@ -3,8 +3,8 @@
  * @tagline         Common CSS of the jPulse Framework
  * @description     Component-based CSS for the jPulse Framework with framework/site separation
  * @file            webapp/view/jpulse-common.css
- * @version         2.0.24
- * @release         2026-12-05
+ * @version         2.0.25
+ * @release         2026-12-06
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -5164,6 +5164,16 @@ body.jp-mobile-menu-open {
 .jp-markdown-content img {
     max-width: 100%;
     height: auto;
+}
+
+/* Markdown math (KaTeX): block math is centered and scrolls when wide; .katex inherits the text color */
+.jp-markdown-math-block {
+    display: block;
+    margin: 1rem 0;
+    text-align: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
 }
 
 /* Markdown Table Styling

@@ -32164,3 +32164,37 @@ No required site fix. Checked BubbleMap site/ and plugins/. Markup, init, and cl
 
 
 ============================================================
+2026-12-05 23:52
+
+next: W-278, v2.0.25, 2026-12-06: markdown: LaTeX math with KaTeX for docs and site renderers
+- review W-278 in docs/dev/work-items.md
+- ask questions if unclear
+- implement unless questions
+
+Implemented W-278. KaTeX 0.19.1 is a pinned devDependency; katex.min.js, katex.min.css, fonts/, and LICENSE are vendored in webapp/static/common/katex/ and the version is in readme.txt. New jPulse.markdown.math owns the one dollar rule (ported from marked-katex-extension, credited): findSpans, mask/restore, load(), and the internal marked extension, plus jPulse.markdown.createRenderer on its own marked instance. jPulse.UI.docs._renderMarkdown is async and renders math when the collection .markdown sets [options] math = true; the markdown controller parses that section and adds options to the file response. docs/.markdown turns math on and markdown-docs.md is the live example. Tests: 33-case shared table, marked/findSpans parity, mask, renderer, loader, controller options, and a stray-span check over the published docs. One fix beyond the spec: the inline tokenizer checks the previous token's raw text so a$x$ stays text. 204 unit suites green.
+
+2026-12-05 23:52
+
+- screenshot of the rendered LaTeX Math section
+- this looks good
+- anything else before release prep?
+
+Found and fixed a real bug: the fenced source example showed $ instead of $$. String.replace(placeholder, codeBlock) collapses $$ in the replacement to a literal $, so _transformMarkdownLinks was eating $$ inside fenced code before KaTeX saw it. The code-block restore and the three %DYNAMIC{}% replacements in webapp/controller/markdown.js now use function replacers. Tests cover $$ inside a fence and in generated content. Unit suite still green (4391 tests).
+
+
+============================================================
+2026-12-05 23:51
+
+- fixed
+- release prep:
+- assume W-278, v2.0.25, 2026-12-06
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to cursor_log.txt
+
+Reviewed tt-git-diff.txt against W-278. The diff is accurate and complete, including the '$$' String.replace fix. The work item now documents the two deviations from spec: the inline tokenizer's previous-token check (marked calls start with src.slice(1), so 'a$x$' needs the last token's raw text) and the function replacers in the code-block and %DYNAMIC{}% restores; deliverables name the two new test files. Status stays IN_PROGRESS. Added the v2.0.25 highlight to README.md and docs/README.md, the changelog section, and commit-message.txt. Title-line versions are left for the bump script. Version headers were not bumped. Nothing was committed.
+
+
+============================================================

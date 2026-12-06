@@ -3,8 +3,8 @@
  * @tagline         Markdown controller for the jPulse Framework
  * @description     Markdown document serving with caching support, part of jPulse Framework
  * @file            webapp/controller/markdown.js
- * @version         2.0.24
- * @release         2026-12-05
+ * @version         2.0.25
+ * @release         2026-12-06
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -205,7 +205,12 @@ class MarkdownController {
             } else {
                 // W-104: _getMarkdownFile is now async (dynamic content processing)
                 const content = await MarkdownController._getMarkdownFile(namespace, filePath, baseDir);
-                res.json({ success: true, content, path: filePath });
+                const docsConfig = await MarkdownController._initializeDocsConfig(baseDir);
+                const response = { success: true, content, path: filePath };
+                if (docsConfig.options && Object.keys(docsConfig.options).length > 0) {
+                    response.options = { ...docsConfig.options };
+                }
+                res.json(response);
             }
             const duration = Date.now() - startTime;
             LogController.logInfo(req, 'markdown.api', `success: ${namespace}/${filePath} completed in ${duration}ms`);
@@ -423,10 +428,10 @@ class MarkdownController {
             }
         );
 
-        // Restore code blocks
+        // Restore code blocks (function replacer: '$$' inside code stays literal, W-278)
         codeBlocks.forEach((codeBlock, index) => {
             const placeholder = `${codeBlockPlaceholder}${index}${codeBlockPlaceholder}`;
-            processedContent = processedContent.replace(placeholder, codeBlock);
+            processedContent = processedContent.replace(placeholder, () => codeBlock);
         });
 
         return processedContent;
@@ -768,7 +773,7 @@ class MarkdownController {
     /**
      * W-120: Initialize and parse .markdown configuration file
      * @param {string} baseDir - Base directory for the namespace
-     * @returns {Object} Config object with publishList, ignore, titleCaseFix, titleCaseFixRegex
+     * @returns {Object} Config object with publishList, ignore, titleCaseFix, titleCaseFixRegex, options
      */
     static async _initializeDocsConfig(baseDir) {
         // Check cache first
@@ -781,7 +786,8 @@ class MarkdownController {
             publishList: [], // Array of {path, title} objects
             ignore: [], // Array of ignore pattern objects
             titleCaseFix: {}, // Merged title case fix object
-            titleCaseFixRegex: null // Regex for title case fixes
+            titleCaseFixRegex: null, // Regex for title case fixes
+            options: {} // Collection options from the [options] section, e.g. { math: true }
         };
 
         // Start with framework defaults from app.conf
@@ -864,6 +870,16 @@ class MarkdownController {
                         const fromWord = parts[0];
                         const toWord = parts.slice(1).join(' ').trim();
                         config.titleCaseFix[fromWord] = toWord;
+                    }
+                } else if (currentSection === 'options') {
+                    // Format: key = value (unknown keys are ignored)
+                    const eq = line.indexOf('=');
+                    if (eq > 0) {
+                        const key = line.substring(0, eq).trim();
+                        const value = line.substring(eq + 1).trim().toLowerCase();
+                        if (key === 'math' && ['true', 'yes', 'on', '1'].includes(value)) {
+                            config.options.math = true;
+                        }
                     }
                 }
                 // Unknown sections are ignored gracefully
@@ -1059,21 +1075,21 @@ class MarkdownController {
                     LogController.logError(null, 'markdown._processDynamicContent',
                         `error: Unknown dynamic content: ${name}`);
                     processed = processed.replace(fullToken,
-                        `_Error: Unknown dynamic content: \`${name}\`_`);
+                        () => `_Error: Unknown dynamic content: \`${name}\`_`);
                     continue;
                 }
 
                 // Call generator with parameters (async)
                 const generatedContent = await generator(params);
 
-                // Replace token with generated content
-                processed = processed.replace(fullToken, generatedContent || '');
+                // Replace token with generated content (function replacer: '$$' stays literal, W-278)
+                processed = processed.replace(fullToken, () => generatedContent || '');
 
             } catch (error) {
                 LogController.logError(null, 'markdown._processDynamicContent',
                     `error: Failed to process token "${tokenContent}": ${error.message}`);
                 processed = processed.replace(fullToken,
-                    `_Error: ${error.message}_`);
+                    () => `_Error: ${error.message}_`);
             }
         }
 

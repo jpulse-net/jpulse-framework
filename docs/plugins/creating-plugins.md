@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Plugins v2.0.24
+# jPulse Docs / Plugins / Creating Plugins v2.0.25
 
 A step-by-step guide to creating your first jPulse plugin.
 

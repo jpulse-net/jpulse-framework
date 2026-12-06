@@ -3,8 +3,8 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.24
- * @release         2026-12-05
+ * @version         2.0.25
+ * @release         2026-12-06
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -8980,7 +8980,7 @@ window.jPulse = {
                     if (!data.success) {
                         throw new Error(data.error || 'Failed to load document');
                     }
-                    jPulse.UI.docs._renderMarkdown(viewer, data.content);
+                    await jPulse.UI.docs._renderMarkdown(viewer, data.content, data.options);
 
                     // Handle scrolling: if hash provided or in URL, scroll to that element; otherwise scroll to top
                     const targetHash = hash || window.location.hash;
@@ -9018,13 +9018,20 @@ window.jPulse = {
              * Render markdown content
              * @param {Object} viewer - Viewer instance
              * @param {string} content - Markdown content (already transformed by server)
+             * @param {Object} [options] - Collection options from the server, e.g. math: true
              */
-            _renderMarkdown: (viewer, content) => {
+            _renderMarkdown: async (viewer, content, options) => {
                 // Check if marked.js is available
                 if (typeof marked !== 'undefined') {
                     // W-130: marked.js automatically adds language-* classes to code blocks
                     // No custom renderer needed - just call Prism.highlightAll() after rendering
-                    const html = marked.parse(content);
+                    let html;
+                    if (options && options.math) {
+                        await jPulse.markdown.math.load();
+                        html = jPulse.markdown.createRenderer({ math: true }).parse(content);
+                    } else {
+                        html = marked.parse(content);
+                    }
                     viewer._contentEl.innerHTML = html;
                     viewer._contentEl.querySelectorAll('table').forEach(table => {
                         if (table.parentElement?.classList.contains('jp-markdown-table-wrap')) {
@@ -14430,6 +14437,344 @@ window.jPulse = {
                     return false;
                 }
             }
+        }
+    },
+
+    // ========================================
+    // jPulse.markdown: Markdown rendering helpers (LaTeX math with KaTeX)
+    // ========================================
+
+    markdown: {
+        math: {
+            // The one dollar rule. Ported from marked-katex-extension v5.1.13 (commit 570bdf86, MIT,
+            // https://github.com/UziTech/marked-katex-extension); used by findSpans, mask, and the
+            // marked extension so every renderer agrees on what is math.
+            // Inline: one or two dollar signs, closed by the same count, then end of line, space, or punctuation.
+            INLINE_SOURCE: '^(\\${1,2})(?!\\$)((?:\\\\.|[^\\\\\\n])*?(?:\\\\.|[^\\\\\\n\\$]))\\1(?=[\\s?!.,:;)\\]}"\'*_~？！。，：；]|$)',
+            // Block: a line with two dollar signs, LaTeX lines, a line with two dollar signs
+            BLOCK_SOURCE: '^\\$\\$[ \\t]*\\n((?:\\\\[^]|[^\\\\])+?)\\n\\$\\$[ \\t]*(?:\\n|$)',
+            // Character before an opening dollar sign must not be a letter, digit, backslash, or dollar sign
+            PREV_SOURCE: '[^\\p{L}\\p{N}\\\\$]',
+
+            _inline: null,
+            _block: null,
+            _prev: null,
+            _loadPromise: null,
+
+            /**
+             * Safe KaTeX options shared by every renderer
+             */
+            katexOptions: {
+                throwOnError: false,
+                trust: false,
+                strict: 'ignore',
+                maxSize: 50,
+                maxExpand: 1000,
+                output: 'htmlAndMathml',
+                errorColor: 'var(--jp-theme-color-danger)'
+            },
+
+            _regex: () => {
+                const m = jPulse.markdown.math;
+                if (!m._inline) {
+                    m._inline = new RegExp(m.INLINE_SOURCE, 'u');
+                    m._block = new RegExp(m.BLOCK_SOURCE);
+                    m._prev = new RegExp(m.PREV_SOURCE, 'u');
+                }
+                return m;
+            },
+
+            /**
+             * Test whether the character before position i in str may precede an opening dollar sign
+             */
+            _prevAllowed: (str, i) => {
+                if (i === 0) {
+                    return true;
+                }
+                const m = jPulse.markdown.math._regex();
+                const prev = Array.from(str.slice(Math.max(0, i - 2), i)).pop();
+                return m._prev.test(prev);
+            },
+
+            /**
+             * Find math spans in markdown source. Pure function, no marked or KaTeX needed.
+             * @param {string} text - Markdown source
+             * @returns {Array} Spans: { start, end (exclusive), display, block, tex }
+             */
+            findSpans: (text) => {
+                const m = jPulse.markdown.math._regex();
+                const spans = [];
+                if (typeof text !== 'string' || text.indexOf('$') < 0) {
+                    return spans;
+                }
+                const lines = text.split('\n');
+                let offset = 0;
+                let fence = null;
+                let prevBlank = true;
+                let inList = false;
+                for (let n = 0; n < lines.length; n++) {
+                    const line = lines[n];
+                    const lineStart = offset;
+                    offset += line.length + 1;
+                    if (fence) {
+                        const close = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+                        if (close && close[1][0] === fence[0] && close[1].length >= fence.length) {
+                            fence = null;
+                        }
+                        continue;
+                    }
+                    const blank = /^[ \t]*$/.test(line);
+                    const open = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                    if (open && !(open[1][0] === '`' && line.indexOf('`', open[0].length) >= 0)) {
+                        fence = open[1];
+                        prevBlank = false;
+                        continue;
+                    }
+                    if (blank) {
+                        prevBlank = true;
+                        continue;
+                    }
+                    const indented = /^(?: {4}|\t)/.test(line);
+                    if (!indented) {
+                        inList = /^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]/.test(line);
+                    }
+                    if (indented && prevBlank && !inList) {
+                        continue;
+                    }
+                    prevBlank = false;
+                    if (/^\$\$[ \t]*$/.test(line)) {
+                        const rest = text.slice(lineStart);
+                        const b = rest.match(m._block);
+                        if (b) {
+                            let len = b[0].length;
+                            if (b[0].endsWith('\n')) {
+                                len--;
+                            }
+                            spans.push({ start: lineStart, end: lineStart + len, display: true, block: true, tex: b[1].trim() });
+                            const consumed = b[0].split('\n').length - (b[0].endsWith('\n') ? 1 : 0);
+                            n += consumed - 1;
+                            offset = lineStart + len + 1;
+                            prevBlank = false;
+                            continue;
+                        }
+                    }
+                    let i = 0;
+                    while (i < line.length) {
+                        const ch = line[i];
+                        if (ch === '\\') {
+                            i += 2;
+                        } else if (ch === '`') {
+                            let j = i;
+                            while (line[j] === '`') {
+                                j++;
+                            }
+                            const run = line.slice(i, j);
+                            let k = j;
+                            let end = -1;
+                            while ((k = line.indexOf(run, k)) >= 0) {
+                                if (line[k + run.length] !== '`' && line[k - 1] !== '`') {
+                                    end = k + run.length;
+                                    break;
+                                }
+                                while (line[k] === '`') {
+                                    k++;
+                                }
+                            }
+                            i = end >= 0 ? end : j;
+                        } else if (ch === ']' && line[i + 1] === '(') {
+                            let depth = 0;
+                            let j = i + 1;
+                            for (; j < line.length; j++) {
+                                if (line[j] === '\\') {
+                                    j++;
+                                } else if (line[j] === '(') {
+                                    depth++;
+                                } else if (line[j] === ')' && --depth === 0) {
+                                    break;
+                                }
+                            }
+                            i = j + 1;
+                        } else if (ch === '<') {
+                            const tag = line.slice(i).match(/^<[a-zA-Z/!?][^>]*>/);
+                            i += tag ? tag[0].length : 1;
+                        } else if (ch === '$' && jPulse.markdown.math._prevAllowed(line, i)) {
+                            const im = line.slice(i).match(m._inline);
+                            if (im) {
+                                spans.push({
+                                    start: lineStart + i,
+                                    end: lineStart + i + im[0].length,
+                                    display: im[1].length === 2,
+                                    block: false,
+                                    tex: im[2].trim()
+                                });
+                                i += im[0].length;
+                            } else {
+                                i++;
+                            }
+                        } else {
+                            i++;
+                        }
+                    }
+                }
+                return spans;
+            },
+
+            /**
+             * Replace each math span with a private-use placeholder so other text passes leave it alone
+             * @param {string} text - Markdown source
+             * @returns {Object} { text: masked string, restore: function that puts the spans back }
+             */
+            mask: (text) => {
+                const spans = jPulse.markdown.math.findSpans(text);
+                const originals = [];
+                let out = '';
+                let pos = 0;
+                spans.forEach((span, index) => {
+                    out += text.slice(pos, span.start) + '\uE000' + index + '\uE001';
+                    originals.push(text.slice(span.start, span.end));
+                    pos = span.end;
+                });
+                out += text.slice(pos);
+                return {
+                    text: out,
+                    restore: (str) => String(str).replace(/\uE000(\d+)\uE001/g, (all, idx) => (
+                        originals[idx] !== undefined ? originals[idx] : all
+                    ))
+                };
+            },
+
+            /**
+             * Load KaTeX CSS and script from the framework once
+             * @returns {Promise<boolean>} true when window.katex is ready, false when loading fails
+             */
+            load: () => {
+                const m = jPulse.markdown.math;
+                if (window.katex) {
+                    return Promise.resolve(true);
+                }
+                if (!m._loadPromise) {
+                    m._loadPromise = new Promise((resolve) => {
+                        const link = document.createElement('link');
+                        link.rel = 'stylesheet';
+                        link.href = '/common/katex/katex.min.css';
+                        document.head.appendChild(link);
+                        const script = document.createElement('script');
+                        script.src = '/common/katex/katex.min.js';
+                        script.onload = () => resolve(!!window.katex);
+                        script.onerror = () => resolve(false);
+                        document.head.appendChild(script);
+                    });
+                }
+                return m._loadPromise;
+            },
+
+            /**
+             * Build the marked extension (internal). Token types: jpMathInline, jpMathBlock
+             * @param {Object} [katexOptions] - Override of the default KaTeX options
+             * @returns {Object} Marked extension object with an extensions array
+             */
+            _markedExtension: (katexOptions) => {
+                const m = jPulse.markdown.math._regex();
+                const options = { ...m.katexOptions, ...katexOptions };
+                const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const render = (tex, displayMode, raw) => {
+                    try {
+                        return window.katex.renderToString(tex, { ...options, displayMode });
+                    } catch (e) {
+                        return escapeHtml(raw);
+                    }
+                };
+                return {
+                    extensions: [
+                        {
+                            name: 'jpMathInline',
+                            level: 'inline',
+                            start(src) {
+                                for (let i = src.indexOf('$'); i >= 0; i = src.indexOf('$', i + 1)) {
+                                    if (m._prevAllowed(src, i) && m._inline.test(src.slice(i))) {
+                                        return i;
+                                    }
+                                }
+                                return undefined;
+                            },
+                            tokenizer(src, tokens) {
+                                const last = tokens && tokens.length ? tokens[tokens.length - 1] : null;
+                                if (last && last.raw && !m._prevAllowed(last.raw, last.raw.length)) {
+                                    return undefined;
+                                }
+                                const im = src.match(m._inline);
+                                if (im) {
+                                    return {
+                                        type: 'jpMathInline',
+                                        raw: im[0],
+                                        tex: im[2].trim(),
+                                        display: im[1].length === 2,
+                                        block: false
+                                    };
+                                }
+                                return undefined;
+                            },
+                            renderer(token) {
+                                return render(token.tex, token.display, token.raw);
+                            }
+                        },
+                        {
+                            name: 'jpMathBlock',
+                            level: 'block',
+                            start(src) {
+                                const hit = src.match(/(?:^|\n)\$\$[ \t]*\n/);
+                                return hit ? hit.index + (hit[0][0] === '\n' ? 1 : 0) : undefined;
+                            },
+                            tokenizer(src) {
+                                const bm = src.match(m._block);
+                                if (bm) {
+                                    return {
+                                        type: 'jpMathBlock',
+                                        raw: bm[0],
+                                        tex: bm[1].trim(),
+                                        display: true,
+                                        block: true
+                                    };
+                                }
+                                return undefined;
+                            },
+                            renderer(token) {
+                                return '<div class="jp-markdown-math-block">' + render(token.tex, true, token.raw) + '</div>\n';
+                            }
+                        }
+                    ]
+                };
+            }
+        },
+
+        /**
+         * Create a markdown renderer on its own marked instance; the global marked is not changed
+         * @param {Object} [options] - gfm (default true), breaks (default false), math (default false)
+         * @returns {Object} Renderer with a parse(md) method returning HTML
+         */
+        createRenderer: (options = {}) => {
+            if (!window.marked || typeof window.marked.Marked !== 'function') {
+                throw new Error('jPulse.markdown.createRenderer: marked.js not loaded');
+            }
+            const gfm = options.gfm !== false;
+            const breaks = options.breaks === true;
+            const wantMath = options.math === true;
+            let plain = null;
+            let withMath = null;
+            return {
+                parse: (md) => {
+                    if (wantMath && window.katex) {
+                        if (!withMath) {
+                            withMath = new window.marked.Marked({ gfm, breaks }, jPulse.markdown.math._markedExtension());
+                        }
+                        return withMath.parse(md);
+                    }
+                    if (!plain) {
+                        plain = new window.marked.Marked({ gfm, breaks });
+                    }
+                    return plain.parse(md);
+                }
+            };
         }
     },
 

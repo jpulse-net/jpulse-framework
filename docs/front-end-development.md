@@ -1,4 +1,4 @@
-# jPulse Docs / Front-End Development Guide v2.0.24
+# jPulse Docs / Front-End Development Guide v2.0.25
 
 Complete guide to client-side development with the jPulse JavaScript framework, covering utilities, form handling, UI components, and best practices for building interactive web applications.
 
@@ -1116,6 +1116,31 @@ jPulse.url.isInternal('#section');                // true (anchor)
 jPulse.url.isInternal('https://same.com/page');   // true (if on same.com)
 jPulse.url.isInternal('https://other.com/page');  // false (external)
 ```
+
+### Markdown and LaTeX Math
+
+`jPulse.markdown.createRenderer(options)` renders markdown on its own `marked` instance (the global `marked` is not changed). Options: `gfm` (default true), `breaks` (default false), `math` (default false). It throws when `window.marked` is missing; load `/common/marked/marked.min.js` first.
+
+KaTeX is served from the framework. Call `jPulse.markdown.math.load()` once before rendering with `math: true`; it adds the KaTeX CSS and script, and resolves `true` when ready or `false` when loading fails (the page then shows the dollar text as written).
+
+```javascript
+await jPulse.markdown.math.load();
+const renderer = jPulse.markdown.createRenderer({ math: true });
+element.innerHTML = renderer.parse('Energy: $E = mc^2$');
+```
+
+Supported syntax: `$...$` inline, `$$...$$` inline in display style, a `$$` line / LaTeX lines / `$$` line block, and `\$` for a literal dollar sign. Amounts like `costs $5 and $10` stay text. See [Markdown Docs](markdown-docs.md) for the full dollar rule.
+
+For a site that runs its own text passes before markdown (wiki-links, image strip), mask the math so `_`, `*`, `[[`, and `![` inside a formula are not changed:
+
+```javascript
+const masked = jPulse.markdown.math.mask(source);
+const text = masked.text.replace(/\[\[(\w+)\]\]/g, '[$1](/wiki/$1)'); // your own pass
+await jPulse.markdown.math.load();
+const html = jPulse.markdown.createRenderer({ math: true }).parse(masked.restore(text));
+```
+
+`jPulse.markdown.math.findSpans(text)` returns `[{ start, end, display, block, tex }]` (source offsets, `end` exclusive) without needing marked or KaTeX; use it in an editor or any other parser so every view agrees on what is math. Block math is wrapped in `<div class="jp-markdown-math-block">`. KaTeX runs with `trust: false`, so `\href`, `\url`, `\includegraphics`, and `\html*` commands are disabled.
 
 ### Date Utilities
 

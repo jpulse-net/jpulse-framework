@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Framework Development Installation v2.0.24
+# jPulse Docs / Dev / Framework Development Installation v2.0.25
 
 This guide covers setting up the jPulse Framework for core development and contributions.
 

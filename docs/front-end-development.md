@@ -1,4 +1,4 @@
-# jPulse Docs / Front-End Development Guide v2.0.25
+# jPulse Docs / Front-End Development Guide v2.0.26
 
 Complete guide to client-side development with the jPulse JavaScript framework, covering utilities, form handling, UI components, and best practices for building interactive web applications.
 
@@ -1119,7 +1119,7 @@ jPulse.url.isInternal('https://other.com/page');  // false (external)
 
 ### Markdown and LaTeX Math
 
-`jPulse.markdown.createRenderer(options)` renders markdown on its own `marked` instance (the global `marked` is not changed). Options: `gfm` (default true), `breaks` (default false), `math` (default false). It throws when `window.marked` is missing; load `/common/marked/marked.min.js` first.
+`jPulse.markdown.createRenderer(options)` renders markdown on its own `marked` instance (the global `marked` is not changed). Options: `gfm` (default true), `breaks` (default false), `math` (default false), `tokens` (custom inline tokens, see below). It throws when `window.marked` is missing; load `/common/marked/marked.min.js` first.
 
 KaTeX is served from the framework. Call `jPulse.markdown.math.load()` once before rendering with `math: true`; it adds the KaTeX CSS and script, and resolves `true` when ready or `false` when loading fails (the page then shows the dollar text as written).
 
@@ -1141,6 +1141,39 @@ const html = jPulse.markdown.createRenderer({ math: true }).parse(masked.restore
 ```
 
 `jPulse.markdown.math.findSpans(text)` returns `[{ start, end, display, block, tex }]` (source offsets, `end` exclusive) without needing marked or KaTeX; use it in an editor or any other parser so every view agrees on what is math. Block math is wrapped in `<div class="jp-markdown-math-block">`. KaTeX runs with `trust: false`, so `\href`, `\url`, `\includegraphics`, and `\html*` commands are disabled.
+
+#### Wiki-bracket links
+
+`[[target]]` and `[[target][label]]` render as links when the target is a link target, and as literal text otherwise. `jPulse.markdown.wikiTarget(target)` decides: `#anchor` navigates within the page, a scheme URL such as `https:` or `mailto:` links out, a URI starting with `/` links within the site, and anything else (wiki topic names such as `Home` or `Web.Topic`) resolves to null and renders as literal protected text. The protection matters even then: without it GFM autolinking eats the trailing brackets and mangles the output. The bare `[[url]]` form uses the target as its label.
+
+#### Link targets
+
+Every link in rendered markdown opens in a new browser tab (`target="_blank" rel="noopener"`), except `#anchor` links which navigate within the page. Links that already carry a target are left alone, so a token `render()` can override per link with `target` (`null` suppresses).
+
+#### Custom inline tokens
+
+A site registers inline syntax with `createRenderer({ tokens: [...] })`, using the same token definition shape as the edit-markdown editor: `{ name, pattern, render }`, where `pattern` is a regex source or RegExp matched against a single line, and `render(raw)` returns `{ text, href, title, target }`. Output is escaped; a token without `href` renders as text. Token patterns are tried before any built-in inline rule, so autolinking can never mangle a URL inside a token, and a site token wins over the built-in wiki-bracket handling.
+
+```javascript
+const renderer = jPulse.markdown.createRenderer({
+    tokens: [{
+        name: 'wiki',
+        pattern: '\\[\\[[^\\]\\n]+(?:\\]\\[[^\\]\\n]+)?\\]\\]',
+        render: (raw) => {
+            const parts = raw.slice(2, -2).split('][');
+            const href = jPulse.markdown.wikiTarget(parts[0]);
+            return { text: parts[1] || parts[0], href: href || '/wiki/' + parts[0], title: raw };
+        }
+    }]
+});
+element.innerHTML = renderer.parse('Go to [[Home][the home page]] now.');
+```
+
+#### Editing markdown
+
+The framework itself ships without a markdown editor: text areas and `createRenderer` cover source editing and rendering. A visual (WYSIWYG) editor for markdown exists as the **edit-markdown plugin** - it is not part of the framework. Admins install it with `npx jpulse plugin install edit-markdown` and enable it in Admin → Plugins. Once installed, its documentation is at [Installed Plugins / Edit Markdown](installed-plugins/edit-markdown/README.md) and its dashboard page carries a live demo editor.
+
+With the plugin installed, use it instead of building an editor: `await jPulse.UI.editMarkdown.load()`, then `jPulse.UI.editMarkdown.create(element, options)` returns one adapter (`getText`, `setText`, `isDirty`, `getMode`, `setMode`, `destroy`) for both the visual editor and the plain Markdown textarea, so dirty checks and save logic have a single code path. Storage stays markdown; render the stored text with `createRenderer`. Unchanged blocks keep their original source text byte for byte, so change history shows only the lines that were touched. Because a site may run without the plugin, feature-detect the namespace and fall back to a textarea when `jPulse.UI.editMarkdown` is missing; `load()` resolving `false` (it never throws) is the second fallback trigger. See the plugin guide for options, custom tokens (wiki-links, mentions), and settings.
 
 ### Date Utilities
 

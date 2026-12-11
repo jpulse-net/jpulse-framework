@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Plugins API Reference v2.0.25
+# jPulse Docs / Plugins / Plugins API Reference v2.0.26
 
 Complete API reference for jPulse plugin developers.
 
@@ -432,6 +432,42 @@ window.jPulse.schemaHandlers['mfa.regenerateBackupCodes'] = async function(userD
     return { error: true };
 };
 ```
+
+### Injecting Fields into Core Settings Panels
+
+`UserModel.extendSchema()` renders plugin settings as separate cards at the end of the settings page. When a setting is a user preference in nature it belongs inside a core panel next to language and theme, not in a plugin card. `UserModel.extendDisplaySchema(blockKey, fields)` injects fields into a core display block such as `preferences`, while storage stays in the plugin's own schema extension namespace:
+
+```javascript
+// In the plugin's model, called from initialize()
+UserModel.extendSchema({
+    editMarkdown: {
+        _meta: { plugin: 'edit-markdown' },
+        mode: { type: 'string', default: '' }
+    }
+});
+
+UserModel.extendDisplaySchema('preferences', {
+    editMarkdownMode: {
+        type: 'string',
+        inputType: 'select',
+        label: 'Editor Mode',
+        dataPath: 'editMarkdown.mode',      // required: storage stays in the plugin namespace
+        options: [
+            { value: '',        label: 'Site default' },
+            { value: 'visual',  label: 'Visual' },
+            { value: 'markdown', label: 'Markdown' }
+        ],
+        userCard: { visible: true }
+    }
+});
+```
+
+Rules and behavior:
+
+- Purely additive: the call throws on an unknown core block, a field key collision, a missing or invalid `dataPath`, or a `dataPath` rooted in the core block itself - plugin data can never mix into core storage
+- `dataPath` must be rooted in the plugin's schema extension block (e.g. `editMarkdown.mode`); the field renders inside the core panel but reads and writes the plugin namespace, and the delegated input listeners sync it exactly like plugin card fields
+- `inputType: 'select'` supports static `options` from the field definition; rendering, i18n label expansion, and runtime visibility mutation work exactly as for core fields
+- Writability follows visibility: the user update filter accepts writes to the plugin block when its own `userCard` is visible or an injected field is `userCard`-visible - read live on every write, so a plugin can hide the field at runtime (for example when the feature is off in the plugin config) and write access closes with it
 
 ## Client-Side JavaScript
 

@@ -3,8 +3,8 @@
  * @tagline         Unit tests for W-129: themes dynamic markdown generators
  * @description     Tests for themes-default, themes-count, themes-list, and themes-list-table generators
  * @file            webapp/tests/unit/controller/markdown-themes-dynamic.test.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

@@ -1,4 +1,4 @@
-# jPulse Docs / Examples & Use Cases v2.0.25
+# jPulse Docs / Examples & Use Cases v2.0.26
 
 Real-world examples of building applications with the jPulse Framework, targeting enterprise and government scenarios.
 

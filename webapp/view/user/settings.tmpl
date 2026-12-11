@@ -5,8 +5,8 @@
  * @description     W-134: Settings template of user profile SPA. W-161: Single mode (always edit).
  *                  W-171: Tabs interface replacing vertical card stack.
  * @file            webapp/view/user/settings.tmpl
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -296,7 +296,13 @@
                 profile: originalValues.profile || {}
             });
         }
-        if (prefPanel) jPulse.UI.input.setAllValues(prefPanel, { preferences: originalValues.preferences || {} });
+        if (prefPanel) {
+            const prefValues = { preferences: originalValues.preferences || {} };
+            for (const key of Object.keys(schemaMetadata)) {
+                if (originalValues[key] !== undefined) prefValues[key] = originalValues[key];
+            }
+            jPulse.UI.input.setAllValues(prefPanel, prefValues);
+        }
 
         // Restore plugin block data from baseline
         for (const key of Object.keys(schemaMetadata)) {
@@ -494,7 +500,7 @@
                     // First init: build panel content (panels exist in DOM, tabs not yet registered)
                     // profile: blockData=user.profile, rootData=user (for username/email dataPath fields)
                     renderCoreSchemaBlock('profile', coreSchema.profile, user.profile || {}, 'user', user);
-                    renderCoreSchemaBlock('preferences', coreSchema.preferences, user.preferences || {}, 'user');
+                    renderCoreSchemaBlock('preferences', coreSchema.preferences, user.preferences || {}, 'user', user);
                     renderEmailVerifyStatus(user); // W-205: see function doc comment
                 } else {
                     // Re-nav: panels inside .jp-tabs-panels — repopulate via per-panel setAllValues.
@@ -509,7 +515,13 @@
                         });
                     }
                     if (prefPanel) {
-                        jPulse.UI.input.setAllValues(prefPanel, { preferences: user.preferences || {} });
+                        // plugin blocks included: fields injected into this panel via
+                        // extendDisplaySchema carry data-paths rooted in their block
+                        const prefValues = { preferences: user.preferences || {} };
+                        for (const key of Object.keys(schemaMetadata)) {
+                            if (user[key] !== undefined) prefValues[key] = user[key];
+                        }
+                        jPulse.UI.input.setAllValues(prefPanel, prefValues);
                     }
                     renderEmailVerifyStatus(user); // W-205: see function doc comment
                 }
@@ -590,21 +602,39 @@
             const inputType = fieldDef.inputType || 'text';
             const dataPath = fieldDef.dataPath || (blockKey + '.' + fieldKey);
             const fieldId = 'core-' + dataPath.replace(/\./g, '-');
-            // dataPath fields (username, email) live at root; others live in blockData
+            // dataPath fields (username, email, plugin-injected fields) live outside the
+            // block; resolved with dot notation so nested paths like editMarkdown.mode work
             const src = fieldDef.dataPath ? (rootData || blockData) : blockData;
             const rawKey = fieldDef.dataPath ? fieldDef.dataPath : fieldKey;
-            const rawVal = src[rawKey] !== undefined ? src[rawKey] : (fieldDef.default !== undefined ? fieldDef.default : '');
+            const resolvedVal = getSettingsNestedValue(src, rawKey);
+            const rawVal = resolvedVal !== undefined ? resolvedVal : (fieldDef.default !== undefined ? fieldDef.default : '');
             const escapedVal = esc(rawVal);
             const readonlyClass = isReadOnly ? ' jp-read-only-field' : '';
             const readonlyAttr = isReadOnly ? ' readonly' : '';
             const fullWidth = !!fieldDef.fullWidth;
+            // Fields injected by plugins (dataPath rooted in a schema extension block) carry
+            // the plugin sync attributes so the delegated input/change listeners update
+            // currentUserData exactly as they do for plugin card fields
+            const pathRoot = dataPath.split('.')[0];
+            const pluginAttrs = (fieldDef.dataPath && schemaMetadata[pathRoot])
+                ? ` data-plugin-block="${pathRoot}" data-plugin-field="${esc(dataPath.slice(pathRoot.length + 1))}"`
+                : '';
 
             let inputHtml;
             if (inputType === 'select') {
-                // Options populated post-render by loadSettingsLanguages / loadSettingsThemes
-                inputHtml = `<select id="${fieldId}" name="${fieldKey}" class="jp-form-select" data-path="${dataPath}"><option value="${escapedVal}" selected>${escapedVal}</option></select>`;
+                if (Array.isArray(fieldDef.options) && fieldDef.options.length) {
+                    // Static options from the field definition (plugin-injected fields)
+                    const optsHtml = fieldDef.options.map(opt => {
+                        const sel = String(opt.value) === String(rawVal) ? ' selected' : '';
+                        return `<option value="${esc(opt.value)}"${sel}>${esc(opt.label)}</option>`;
+                    }).join('');
+                    inputHtml = `<select id="${fieldId}" name="${fieldKey}" class="jp-form-select" data-path="${dataPath}"${pluginAttrs}>${optsHtml}</select>`;
+                } else {
+                    // Options populated post-render by loadSettingsLanguages / loadSettingsThemes
+                    inputHtml = `<select id="${fieldId}" name="${fieldKey}" class="jp-form-select" data-path="${dataPath}"${pluginAttrs}><option value="${escapedVal}" selected>${escapedVal}</option></select>`;
+                }
             } else {
-                inputHtml = `<input type="text" id="${fieldId}" name="${fieldKey}" class="jp-form-input${readonlyClass}" data-path="${dataPath}" value="${escapedVal}"${readonlyAttr}>`;
+                inputHtml = `<input type="text" id="${fieldId}" name="${fieldKey}" class="jp-form-input${readonlyClass}" data-path="${dataPath}" value="${escapedVal}"${readonlyAttr}${pluginAttrs}>`;
             }
 
             const groupHtml = `<div class="jp-form-group"><label for="${fieldId}" class="jp-form-label">${label}</label>${inputHtml}</div>`;

@@ -3,8 +3,8 @@
  * @tagline         Unit Tests for jPulse.schemaForm namespace (W-189)
  * @description     Registry, showWhen evaluator + setup pass, helper API
  * @file            webapp/tests/unit/utils/jpulse-schema-form.test.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

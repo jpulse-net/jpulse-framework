@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Plugins v2.0.25
+# jPulse Docs / Plugins / Creating Plugins v2.0.26
 
 A step-by-step guide to creating your first jPulse plugin.
 
@@ -820,6 +820,8 @@ Create `webapp/bump-version.conf` in your plugin directory with:
 - **filePatterns**: Glob patterns for files to process (e.g., `README.md`, `plugin.json`, `webapp/**/*.js`)
 - **fileUpdateRules**: Regex patterns for version strings in specific files (e.g., `"version": "x.x.x"`)
 - **headerUpdatePatterns**: Patterns for `@version` and `@release` in file headers
+
+Glob semantics: `**/` matches zero or more directories, so `webapp/**/*.js` also covers files directly in `webapp/` - a separate `webapp/*.js` pattern is unnecessary.
 
 See `plugins/auth-mfa/webapp/bump-version.conf` for a complete example.
 

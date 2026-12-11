@@ -3,8 +3,8 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -10941,7 +10941,7 @@ window.jPulse = {
                 const selector = config.levels.map(n => `h${n}`).join(', ');
 
                 document.querySelectorAll(selector).forEach(heading => {
-                    if (heading.closest && heading.closest('.jp-float-panel, .jp-dialog')) {
+                    if (heading.closest && heading.closest('.jp-float-panel, .jp-dialog, [contenteditable="true"]')) {
                         return;
                     }
                     // Skip if already has ID
@@ -10980,7 +10980,7 @@ window.jPulse = {
                     .join(', ');
 
                 document.querySelectorAll(selector).forEach(heading => {
-                    if (heading.closest && heading.closest('.jp-float-panel, .jp-dialog')) {
+                    if (heading.closest && heading.closest('.jp-float-panel, .jp-dialog, [contenteditable="true"]')) {
                         return;
                     }
                     // Skip if already has anchor link
@@ -14748,6 +14748,128 @@ window.jPulse = {
         },
 
         /**
+         * marked extension: render caller-supplied custom tokens, same shape as the
+         * edit-markdown editor token system. Token patterns are tried in order before
+         * any built-in inline rule, so autolinking can never mangle a URL inside one.
+         * render(raw) returns { text, href, title } and produces an escaped link or span
+         * @param {Array} tokens - [{ name, pattern, render }] pattern: regex source or RegExp
+         * @returns {Object} marked extension pack
+         */
+        _customTokenExtension: (tokens) => {
+            const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const compiled = (tokens || [])
+                .filter((t) => t && t.name && t.pattern)
+                .map((t) => {
+                    const source = t.pattern instanceof RegExp ? t.pattern.source : String(t.pattern);
+                    return { def: t, scan: new RegExp(source), anchored: new RegExp('^(?:' + source + ')') };
+                });
+            return {
+                extensions: [
+                    {
+                        name: 'jpCustomToken',
+                        level: 'inline',
+                        start(src) {
+                            let min = -1;
+                            for (const c of compiled) {
+                                const m = c.scan.exec(src);
+                                if (m && (min < 0 || m.index < min)) {
+                                    min = m.index;
+                                }
+                            }
+                            return min;
+                        },
+                        tokenizer(src) {
+                            for (const c of compiled) {
+                                const m = src.match(c.anchored);
+                                if (m) {
+                                    return { type: 'jpCustomToken', raw: m[0], def: c.def };
+                                }
+                            }
+                            return undefined;
+                        },
+                        renderer(token) {
+                            const r = typeof token.def.render === 'function' ? (token.def.render(token.raw) || {}) : {};
+                            const text = escapeHtml(r.text || token.raw);
+                            if (!r.href) {
+                                return text;
+                            }
+                            const title = r.title ? ' title="' + escapeHtml(r.title) + '"' : '';
+                            // New tab by default, same tab for anchor links;
+                            // render() may override with target
+                            const anchor = /^#/.test(r.href);
+                            const target = r.target === undefined ? (anchor ? null : '_blank') : r.target;
+                            const targetAttr = target ? ' target="' + escapeHtml(target) + '" rel="noopener"' : '';
+                            return '<a href="' + escapeHtml(r.href) + '"' + title + targetAttr + '>' + text + '</a>';
+                        }
+                    }
+                ]
+            };
+        },
+
+        /**
+         * Resolve a wiki-link target to an href. jPulse natively understands link
+         * targets only: '#anchor' for same-page navigation, scheme URLs such as
+         * 'https://host/path#anchor' or 'mailto:...', and site-local URIs starting
+         * with '/'. Anything else (wiki topic names like 'Home' or 'Web.Topic') is
+         * site-specific and resolves to null; sites map those in their token render
+         * @param {string} target - Target inside [[...]] or [[...][label]]
+         * @returns {string|null} href, or null when not a link target
+         */
+        wikiTarget: (target) => {
+            if (typeof target !== 'string' || !target) {
+                return null;
+            }
+            if (target.charAt(0) === '#' || target.charAt(0) === '/') {
+                return target;
+            }
+            if (/^[a-z][a-z0-9+.-]*:/i.test(target)) {
+                return target;
+            }
+            return null;
+        },
+
+        /**
+         * marked extension: wiki-style bracket links. The protection half matters
+         * even for unrecognized targets: GFM autolink-literals eat trailing brackets
+         * and percent-encode them into a broken href, so [[https://example.org/][x]]
+         * otherwise renders mangled. Matches [[target]] and [[target][label]].
+         * Targets resolving through wikiTarget render as links; the rest renders as
+         * literal text. Anchor links navigate in the same tab, other links pick up
+         * target=_blank in the createRenderer finish pass
+         */
+        _wikiBracketExtension: () => {
+            const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            return {
+                extensions: [
+                    {
+                        name: 'jpWikiBracket',
+                        level: 'inline',
+                        start(src) {
+                            return src.indexOf('[[');
+                        },
+                        tokenizer(src) {
+                            const m = src.match(/^\[\[[^\]\n]+(?:\]\[[^\]\n]+)?\]\]/);
+                            if (!m) {
+                                return undefined;
+                            }
+                            return { type: 'jpWikiBracket', raw: m[0], text: m[0] };
+                        },
+                        renderer(token) {
+                            const inner = token.text.slice(2, -2);
+                            const parts = inner.split('][');
+                            const href = jPulse.markdown.wikiTarget(parts[0]);
+                            if (!href) {
+                                return escapeHtml(token.text);
+                            }
+                            const label = parts[1] || parts[0];
+                            return '<a href="' + escapeHtml(href) + '">' + escapeHtml(label) + '</a>';
+                        }
+                    }
+                ]
+            };
+        },
+
+        /**
          * Create a markdown renderer on its own marked instance; the global marked is not changed
          * @param {Object} [options] - gfm (default true), breaks (default false), math (default false)
          * @returns {Object} Renderer with a parse(md) method returning HTML
@@ -14759,20 +14881,42 @@ window.jPulse = {
             const gfm = options.gfm !== false;
             const breaks = options.breaks === true;
             const wantMath = options.math === true;
+            const tokens = Array.isArray(options.tokens) ? options.tokens : [];
+            const tokenExt = tokens.length ? jPulse.markdown._customTokenExtension(tokens) : null;
             let plain = null;
             let withMath = null;
+            // Links in rendered markdown open in a new tab, except anchor links which
+            // navigate within the page; links that already carry a target are left alone
+            const linkTargets = (html) => html.replace(/<a href="([^"]*)"(?![^>]*\btarget=)/g, (match, href) => {
+                if (href.charAt(0) === '#') {
+                    return match;
+                }
+                return match + ' target="_blank" rel="noopener"';
+            });
+            const finish = (html) => linkTargets(taskGlyphs(html));
+            // Task list items read better as checkbox glyphs than disabled input fields
+            const taskGlyphs = (html) => html
+                .replace(/<input checked="" disabled="" type="checkbox">\s?/g, '<span class="jp-task-cb">\u2611</span> ')
+                .replace(/<input disabled="" type="checkbox">\s?/g, '<span class="jp-task-cb">\u2610</span> ');
             return {
                 parse: (md) => {
                     if (wantMath && window.katex) {
                         if (!withMath) {
-                            withMath = new window.marked.Marked({ gfm, breaks }, jPulse.markdown.math._markedExtension());
+                            const mathExt = jPulse.markdown.math._markedExtension();
+                            const wikiExt = jPulse.markdown._wikiBracketExtension();
+                            // marked tries later extensions first: custom tokens must win
+                            // over the bracket protection and over math
+                            const merged = { extensions: [...mathExt.extensions, ...wikiExt.extensions, ...(tokenExt ? tokenExt.extensions : [])] };
+                            withMath = new window.marked.Marked({ gfm, breaks }, merged);
                         }
-                        return withMath.parse(md);
+                        return finish(withMath.parse(md));
                     }
                     if (!plain) {
-                        plain = new window.marked.Marked({ gfm, breaks });
+                        const wikiExt = jPulse.markdown._wikiBracketExtension();
+                        const merged = { extensions: [...wikiExt.extensions, ...(tokenExt ? tokenExt.extensions : [])] };
+                        plain = new window.marked.Marked({ gfm, breaks }, merged);
                     }
-                    return plain.parse(md);
+                    return finish(plain.parse(md));
                 }
             };
         }

@@ -3,8 +3,8 @@
  * @tagline         User Model for jPulse Framework WebApp
  * @description     This is the user model for the jPulse Framework WebApp using native MongoDB driver
  * @file            webapp/model/user.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -281,6 +281,75 @@ class UserModel {
      */
     static getSchemaExtensionsMetadata() {
         return this.schemaExtensionsMetadata;
+    }
+
+    /**
+     * Plugin API to add fields to a core display schema block (e.g. 'preferences').
+     * Purely additive: fields are appended to the existing block; plugins can neither
+     * redefine core fields nor omit the storage decoupling. Rendering, i18n expansion
+     * and visibility mutation work exactly as for core fields since the same live
+     * coreDisplaySchema object is mutated.
+     *
+     * @param {string} blockKey - Target core display block, e.g. 'preferences'
+     * @param {object} fields - Field definitions keyed by field name, e.g.:
+     *   {
+     *       mode: {
+     *           type: 'string', inputType: 'select',
+     *           label: '{{i18n.plugin.example.mode}}',
+     *           dataPath: 'example.mode',   // required: storage stays in the plugin namespace
+     *           options: [ { value: '', label: '...' } ],
+     *           userCard: { visible: true },
+     *           adminCard: { visible: false }
+     *       }
+     *   }
+     * @throws {Error} On unknown block, field key collision, or invalid dataPath
+     */
+    static extendDisplaySchema(blockKey, fields) {
+        const block = this.coreDisplaySchema[blockKey];
+        if (!block) {
+            throw new Error(`extendDisplaySchema: unknown core display block '${blockKey}'`);
+        }
+        for (const [fieldKey, fieldDef] of Object.entries(fields || {})) {
+            if (fieldKey === '_meta' || block[fieldKey] !== undefined) {
+                throw new Error(`extendDisplaySchema: field '${fieldKey}' already exists in '${blockKey}'`);
+            }
+            const dataPath = fieldDef && fieldDef.dataPath;
+            if (!dataPath || typeof dataPath !== 'string' || !dataPath.includes('.')) {
+                throw new Error(`extendDisplaySchema: field '${fieldKey}' requires a dataPath rooted in the plugin namespace (e.g. 'myPlugin.${fieldKey}')`);
+            }
+            if (dataPath.split('.')[0] === blockKey) {
+                throw new Error(`extendDisplaySchema: field '${fieldKey}' dataPath '${dataPath}' must not be rooted in the core block '${blockKey}'`);
+            }
+            block[fieldKey] = fieldDef;
+        }
+    }
+
+    /**
+     * Check whether a schema extension block is writable by a regular (non-admin) user:
+     * either the block's own userCard is visible, or a field injected into a core
+     * display block via extendDisplaySchema is userCard-visible with its dataPath
+     * rooted in that block. Read live on every write, so runtime visibility mutation
+     * is honored without re-registration
+     * @param {string} blockKey - Schema extension block key, e.g. 'editMarkdown'
+     * @returns {boolean} True when the user may write the block
+     */
+    static isUserWritableBlock(blockKey) {
+        const meta = this.schemaExtensionsMetadata[blockKey];
+        if (meta?._meta?.userCard?.visible) {
+            return true;
+        }
+        const prefix = blockKey + '.';
+        for (const blockDef of Object.values(this.coreDisplaySchema)) {
+            for (const [fieldKey, fieldDef] of Object.entries(blockDef)) {
+                if (fieldKey === '_meta') {
+                    continue;
+                }
+                if (fieldDef?.dataPath?.startsWith(prefix) && fieldDef?.userCard?.visible) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

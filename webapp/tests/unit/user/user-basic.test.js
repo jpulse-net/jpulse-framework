@@ -3,8 +3,8 @@
  * @tagline         Basic tests for User Model and Controller
  * @description     Unit tests for User Model validation and basic functionality
  * @file            webapp/tests/unit/user/user-basic.test.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -516,6 +516,91 @@ describe('User Model Basic Tests', () => {
             expect(metadata.testFieldAttrs.status.displayAs).toBe('badge');
             expect(metadata.testFieldAttrs.status.showIf).toBe('hasValue');
             expect(metadata.testFieldAttrs.secret.adminCard.visible).toBe(false);
+        });
+
+        test('extendDisplaySchema appends fields to a core display block', () => {
+            const UserModel = global.UserModel;
+            if (!UserModel) {
+                console.log('UserModel not available in test environment, skipping');
+                return;
+            }
+
+            UserModel.extendDisplaySchema('preferences', {
+                testInjectedField: {
+                    type: 'string',
+                    inputType: 'select',
+                    label: 'Test Injected',
+                    dataPath: 'testPlugin.testInjectedField',
+                    options: [{ value: '', label: 'Default' }],
+                    userCard: { visible: true }
+                }
+            });
+
+            const field = UserModel.coreDisplaySchema.preferences.testInjectedField;
+            expect(field).toBeDefined();
+            expect(field.dataPath).toBe('testPlugin.testInjectedField');
+            expect(field.userCard.visible).toBe(true);
+            // core fields untouched
+            expect(UserModel.coreDisplaySchema.preferences.language).toBeDefined();
+            expect(UserModel.coreDisplaySchema.preferences.theme).toBeDefined();
+        });
+
+        test('extendDisplaySchema rejects unknown blocks, collisions and invalid dataPaths', () => {
+            const UserModel = global.UserModel;
+            if (!UserModel) {
+                console.log('UserModel not available in test environment, skipping');
+                return;
+            }
+
+            expect(() => UserModel.extendDisplaySchema('bogusBlock', {
+                x: { dataPath: 'p.x' }
+            })).toThrow(/unknown core display block/);
+            expect(() => UserModel.extendDisplaySchema('preferences', {
+                language: { dataPath: 'p.language' }
+            })).toThrow(/already exists/);
+            expect(() => UserModel.extendDisplaySchema('preferences', {
+                noDataPath: { type: 'string' }
+            })).toThrow(/requires a dataPath/);
+            expect(() => UserModel.extendDisplaySchema('preferences', {
+                polluted: { dataPath: 'preferences.polluted' }
+            })).toThrow(/must not be rooted in the core block/);
+        });
+
+        test('isUserWritableBlock honors card visibility and injected field visibility', () => {
+            const UserModel = global.UserModel;
+            if (!UserModel) {
+                console.log('UserModel not available in test environment, skipping');
+                return;
+            }
+
+            UserModel.extendSchema({
+                testWritableCard: {
+                    _meta: { plugin: 'test-writable-card', userCard: { visible: true } },
+                    mode: { type: 'string', default: '' }
+                }
+            });
+            expect(UserModel.isUserWritableBlock('testWritableCard')).toBe(true);
+
+            UserModel.extendSchema({
+                testWritableInjected: {
+                    _meta: { plugin: 'test-writable-injected' },
+                    mode: { type: 'string', default: '' }
+                }
+            });
+            expect(UserModel.isUserWritableBlock('testWritableInjected')).toBe(false);
+
+            UserModel.extendDisplaySchema('preferences', {
+                testWritableInjectedField: {
+                    type: 'string',
+                    dataPath: 'testWritableInjected.mode',
+                    userCard: { visible: true }
+                }
+            });
+            expect(UserModel.isUserWritableBlock('testWritableInjected')).toBe(true);
+
+            // hiding the injected field revokes writability, mirroring card visibility semantics
+            UserModel.coreDisplaySchema.preferences.testWritableInjectedField.userCard.visible = false;
+            expect(UserModel.isUserWritableBlock('testWritableInjected')).toBe(false);
         });
     });
 

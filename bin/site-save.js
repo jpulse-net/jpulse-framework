@@ -4,8 +4,8 @@
  * @tagline         Numbered .saveN paths for site-owned snapshots
  * @description     Picks the lowest free save number without overwriting
  * @file            bin/site-save.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

@@ -1,4 +1,4 @@
-# jPulse Docs / Markdown Documentation System v2.0.25
+# jPulse Docs / Markdown Documentation System v2.0.26
 
 **For Site Developers**
 
@@ -543,6 +543,19 @@ For links to other documentation namespaces, use absolute paths with `.md` exten
 ```markdown
 See the [Plugin Guide](/jpulse-docs/plugins/README.md) for details.
 ```
+
+### Wiki-Style Bracket Links
+
+Besides standard markdown links, double-bracket syntax renders as a link when the target is a link target:
+
+| Syntax | Renders as |
+|---|---|
+| `[[#section][jump to section]]` | same-page anchor link |
+| `[[https://example.org/][Example]]` | external link |
+| `[[https://example.org/]]` | external link with the URL as its label |
+| `[[/jpulse-docs/plugins/README.md][plugins]]` | site-local link |
+
+The target decides: `#anchor` navigates within the page, a scheme URL such as `https:` or `mailto:` links out, and a URI starting with `/` links within the site. Anything else - wiki topic names like `[[Home]]` - renders as literal text. Links other than `#anchors` open in a new browser tab, here and in markdown rendered anywhere else in the framework.
 
 ### Image Links
 

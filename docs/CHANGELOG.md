@@ -1,6 +1,48 @@
-# jPulse Docs / Version History v2.0.25
+# jPulse Docs / Version History v2.0.26
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.26, W-279, 2026-12-11
+
+**Commit:** `W-279, v2.0.26, 2026-12-11: user settings: extend display schema; markdown: wiki-links, custom tokens, link targets`
+
+**FEATURE RELEASE**: A plugin places a user-facing setting inside a core settings panel, such as preferences, while storage stays in the plugin's own namespace. Rendered markdown understands wiki-style `[[...]]` bracket links, a site renders its own custom inline tokens with the framework renderer, and links open in a new tab except in-page anchors.
+
+**Objective**: Plugin settings rendered only as separate plugin cards at the end of the settings page; a preference such as an editor mode does not belong in a card but next to language and theme. GFM autolinking mangled `[[https://example.org/][label]]` into broken links and corrupted such documents on save; sites with wiki-style syntax had no renderer support. And bump-version silently skipped files sitting directly in a covered directory.
+
+**Key features**:
+- `UserModel.extendDisplaySchema(blockKey, fields)` injects fields into a core display block such as `preferences`. Purely additive: it throws on an unknown block, a field key collision, a missing or invalid `dataPath`, or a `dataPath` rooted in the core block - plugin data can never mix into core storage. `UserModel.isUserWritableBlock` ties write access to live visibility, so a runtime-hidden field closes write access with it
+- The settings page renders injected fields like core fields: nested dot-notation `dataPath` resolution, static `options` for `inputType: 'select'`, sync through the same delegated listeners as plugin card fields, correct restore on cancel and re-navigation
+- `jPulse.markdown.wikiTarget(target)` resolves `#anchor`, scheme URLs, and site-local URIs; `[[target]]` and `[[target][label]]` render as links when resolvable and as literal text otherwise - protected from autolink corruption either way. Wiki topic names are site-specific and stay literal in the framework
+- `createRenderer({ tokens })` renders a site's custom inline tokens with the same definition shape the edit-markdown editor uses (`{ name, pattern, render }`). Token patterns win over built-in inline rules, so autolinking can never mangle a URL inside a token; output is escaped; `render()` may override the link target per token
+- Links in rendered markdown open in a new tab (`target="_blank" rel="noopener"`) except `#anchors`; a link that already carries a target is left alone. Task list items render as checkbox glyphs instead of disabled input fields
+- Automatic heading ids and anchor links skip `[contenteditable="true"]` content, so a visual editor's content is not mutated
+- `modifierKeys` translations (en/de) for keyboard shortcut labels; consumed by the edit-markdown plugin, groundwork for os-aware shortcut keys in docs
+- bump-version: `**/` matches zero or more directories per standard glob semantics, so files directly in a covered directory are no longer silently skipped; existing redundant pattern pairs stay harmless. jest ignores `.saveN` backup directories
+
+**Documentation**: `docs/plugins/plugin-api-reference.md` (`extendDisplaySchema`), `docs/front-end-development.md` (wiki-links, tokens, link targets, editing markdown), `docs/markdown-docs.md` (wiki-bracket syntax), `docs/genai-instructions.md`, `docs/plugins/creating-plugins.md` (glob semantics), `docs/jpulse-ui-reference.md` (markdown pointer)
+
+**Files changed**:
+- `webapp/model/user.js`: `extendDisplaySchema`, `isUserWritableBlock`
+- `webapp/controller/user.js`: user update filter uses `isUserWritableBlock`
+- `webapp/view/user/settings.tmpl`: injected-field rendering, nested dataPath resolution, static select options, plugin sync attributes, cancel/re-navigation restore
+- `webapp/view/jpulse-common.js`: `wikiTarget`, `_wikiBracketExtension`, `_customTokenExtension`, `createRenderer` tokens option and finish pass, heading id/anchor skip for `[contenteditable="true"]`
+- `webapp/view/jpulse-common.css`: `.jp-task-cb` glyph styling, list spacing
+- `webapp/translations/en.conf`, `de.conf`: `modifierKeys`
+- `bin/bump-version.js`: `**/` glob fix
+- `package.json`: jest `testPathIgnorePatterns` for `.saveN`
+- `webapp/tests/unit/user/user-basic.test.js`: extendDisplaySchema and isUserWritableBlock cases
+- `webapp/tests/unit/utils/jpulse-markdown-math.test.js`: wiki-bracket links, custom tokens, link targets
+- the docs listed under Documentation
+- `docs/dev/work-items.md`: W-279; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights - v2.0.26 / W-279
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-279
+- Version: v2.0.26
+- Release Date: 2026-12-11
 
 ________________________________________________
 ## v2.0.25, W-278, 2026-12-06
@@ -9,16 +51,16 @@ ________________________________________________
 
 **FEATURE RELEASE**: A docs collection turns on LaTeX math in its `.markdown` file and the docs viewer typesets formulas with KaTeX, which the framework serves locally. A site renders LaTeX in its own markdown with one framework call, the same syntax, and the same safe options.
 
-**Objective**: Scientific and technical sites write formulas in LaTeX; today they see `$\\frac{a}{b}$` as text in docs and in site markdown. Each site adding KaTeX on its own duplicates fonts and options, and each picks its own dollar rule, so the same text renders differently across views.
+**Objective**: Scientific and technical sites write formulas in LaTeX; today they see `$\frac{a}{b}$` as text in docs and in site markdown. Each site adding KaTeX on its own duplicates fonts and options, and each picks its own dollar rule, so the same text renders differently across views.
 
 **Key features**:
 - KaTeX 0.19.1 is vendored in `webapp/static/common/katex/` (script, CSS, fonts, LICENSE) and pinned as a devDependency, so an air-gapped install renders math with no internet
-- One dollar rule lives once in `jPulse.markdown.math` and is used by `findSpans`, `mask`, and the marked extension: `$x^2$` is math, `costs $5 and $10` and `a$x$` stay text, `\\$` escapes. Math is never found in fenced or indented code, inline code, link destinations, autolinks, or HTML tags. The rule is ported from marked-katex-extension (MIT), credited in a code comment
+- One dollar rule lives once in `jPulse.markdown.math` and is used by `findSpans`, `mask`, and the marked extension: `$x^2$` is math, `costs $5 and $10` and `a$x$` stay text, `\$` escapes. Math is never found in fenced or indented code, inline code, link destinations, autolinks, or HTML tags. The rule is ported from marked-katex-extension (MIT), credited in a code comment
 - `jPulse.markdown.math.findSpans(text)` locates spans with no marked or KaTeX. `mask(text)` swaps them for private-use placeholders and `restore` puts them back, so a site's own text passes (wiki-links, image strip) do not touch `_`, `*`, `[[`, `![` inside a formula. `load()` adds the KaTeX CSS and script once and resolves `false` when loading fails
-- `jPulse.markdown.createRenderer({ math: true })` returns `{ parse }` on its own marked instance; the global `marked` is unchanged. Without `window.katex` the dollar text renders as written. KaTeX runs `trust: false` (`\\href`, `\\url`, `\\includegraphics`, `\\html*` off) and colors bad LaTeX in `--jp-theme-color-danger`; block math is centered in `.jp-markdown-math-block`
+- `jPulse.markdown.createRenderer({ math: true })` returns `{ parse }` on its own marked instance; the global `marked` is unchanged. Without `window.katex` the dollar text renders as written. KaTeX runs `trust: false` (`\href`, `\url`, `\includegraphics`, `\html*` off) and colors bad LaTeX in `--jp-theme-color-danger`; block math is centered in `.jp-markdown-math-block`
 - `.markdown` collections accept `[options]` with `math = true` (`yes`, `on`, `1`); the file response gains `options` only when set. `jPulse.UI.docs._renderMarkdown` is async, awaits `math.load()`, and otherwise renders exactly as before
 - `String.replace` `$$` collapse fixed: the code-block restore and `%DYNAMIC{}%` replacements in the markdown controller use function replacers, so `$$` inside fences and generated content stays literal
-- The jPulse docs are the live example: `docs/.markdown` has `math = true` and `markdown-docs.md` shows inline, display, block, dollar amounts, `\\$`, and bad LaTeX. A test asserts no math span in the other published docs
+- The jPulse docs are the live example: `docs/.markdown` has `math = true` and `markdown-docs.md` shows inline, display, block, dollar amounts, `\$`, and bad LaTeX. A test asserts no math span in the other published docs
 
 **Documentation**: `docs/markdown-docs.md` (`[options]`, the dollar rule, live examples), `docs/front-end-development.md` (`jPulse.markdown.*`), `docs/api-reference.md` (`options` in the file response), `docs/genai-instructions.md`
 

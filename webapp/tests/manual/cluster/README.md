@@ -1,4 +1,4 @@
-# jPulse Framework / WebApp / Tests / Manual / Cluster Tests v2.0.25
+# jPulse Framework / WebApp / Tests / Manual / Cluster Tests v2.0.26
 
 ## Overview
 

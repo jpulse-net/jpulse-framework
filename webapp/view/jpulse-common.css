@@ -3,8 +3,8 @@
  * @tagline         Common CSS of the jPulse Framework
  * @description     Component-based CSS for the jPulse Framework with framework/site separation
  * @file            webapp/view/jpulse-common.css
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -5156,8 +5156,13 @@ body.jp-mobile-menu-open {
     padding-left: 2rem;
 }
 
+/* Nested lists: no bottom margin, the parent li owns the spacing */
+.jp-markdown-content li ul,
+.jp-markdown-content li ol {
+    margin-bottom: 0;
+}
+
 .jp-markdown-content li {
-    margin-bottom: 0.5rem;
     font-size: 16px;
 }
 
@@ -5184,6 +5189,17 @@ body.jp-mobile-menu-open {
     max-width: 100%;
     margin: 1.5rem 0;
     -webkit-overflow-scrolling: touch;
+}
+
+/* Task list items: checkbox glyph instead of the disc, input field is replaced
+   by .jp-task-cb in jPulse.markdown.createRenderer */
+.jp-markdown-content li:has(> .jp-task-cb) {
+    list-style: none;
+    margin-left: -1.3em;
+}
+
+.jp-markdown-content .jp-task-cb {
+    color: var(--jp-theme-text-secondary, #495057);
 }
 
 .jp-markdown-content table {

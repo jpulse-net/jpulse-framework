@@ -185,3 +185,135 @@ describe('copied KaTeX files', () => {
         expect(js).not.toMatch(/@import/);
     });
 });
+
+describe('jPulse.markdown.createRenderer wiki-bracket links', () => {
+    test('labeled URL form renders as a link', () => {
+        const html = jp.createRenderer().parse('See [[https://twiki.org/][TWiki.org]] end.');
+        expect(html).toContain('<a href="https://twiki.org/"');
+        expect(html).toContain('>TWiki.org</a>');
+        expect(html).not.toContain('][');
+    });
+
+    test('bare URL form renders as a link with the URL as label', () => {
+        const html = jp.createRenderer().parse('See [[https://twiki.org/]] end.');
+        expect(html).toContain('<a href="https://twiki.org/"');
+        expect(html).toContain('>https://twiki.org/</a>');
+    });
+
+    test('anchor targets render as same-tab links', () => {
+        const html = jp.createRenderer().parse('Jump [[#section][to section]] or [[#top]].');
+        expect(html).toContain('<a href="#section">to section</a>');
+        expect(html).toContain('<a href="#top">#top</a>');
+        expect(html).not.toContain('target="_blank"');
+    });
+
+    test('site-local URIs render as links', () => {
+        const html = jp.createRenderer().parse('Open [[/jpulse-plugins/edit-markdown.shtml#qa][quick actions]] now.');
+        expect(html).toContain('<a href="/jpulse-plugins/edit-markdown.shtml#qa"');
+        expect(html).toContain('>quick actions</a>');
+    });
+
+    test('unresolvable targets render as literal protected text', () => {
+        const html = jp.createRenderer().parse('Go to [[Home]] or [[Home][the home page]] now.');
+        expect(html).toContain('[[Home]]');
+        expect(html).toContain('[[Home][the home page]]');
+        expect(html).not.toContain('<a');
+    });
+
+    test('linkification also applies to the math renderer instance', () => {
+        const html = jp.createRenderer({ math: true }).parse('See [[https://twiki.org/][TWiki.org]] end.');
+        expect(html).toContain('<a href="https://twiki.org/"');
+    });
+
+    test('normal autolinks outside brackets still link', () => {
+        const html = jp.createRenderer().parse('Visit https://twiki.org/ today.');
+        expect(html).toContain('<a href="https://twiki.org/"');
+    });
+
+    test('special characters inside brackets are escaped', () => {
+        const html = jp.createRenderer().parse('X [[a<b&c]] Y');
+        expect(html).toContain('[[a&lt;b&amp;c]]');
+        expect(html).not.toContain('a<b&c');
+    });
+});
+
+describe('jPulse.markdown.createRenderer custom tokens', () => {
+    const wikiToken = {
+        name: 'wiki',
+        pattern: '\\[\\[[^\\]\\n]+(?:\\]\\[[^\\]\\n]+)?\\]\\]',
+        render: (raw) => {
+            const inner = raw.slice(2, -2);
+            const parts = inner.split('][');
+            const target = parts[0];
+            const isUrl = /^https?:\/\//.test(target);
+            return {
+                text: parts[1] || target,
+                href: isUrl ? target : '#wiki-' + encodeURIComponent(target),
+                title: raw
+            };
+        }
+    };
+
+    test('token matches render as links via the render callback', () => {
+        const html = jp.createRenderer({ tokens: [wikiToken] }).parse('Go to [[Home][the home page]] now.');
+        expect(html).toContain('<a href="#wiki-Home"');
+        expect(html).toContain('>the home page</a>');
+        expect(html).toContain('title="[[Home][the home page]]"');
+    });
+
+    test('URL targets link directly', () => {
+        const html = jp.createRenderer({ tokens: [wikiToken] }).parse('See [[https://twiki.org/][TWiki.org]] end.');
+        expect(html).toContain('<a href="https://twiki.org/"');
+        expect(html).toContain('target="_blank"');
+        expect(html).toContain('rel="noopener"');
+        expect((html.match(/<a /g) || []).length).toBe(1);
+    });
+
+    test('render output is escaped', () => {
+        const evil = { name: 'x', pattern: '\\[\\[[^\\]\\n]+\\]\\]', render: () => ({ text: '<img>', href: 'javascript:alert(1)' }) };
+        const html = jp.createRenderer({ tokens: [evil] }).parse('x [[y]] z');
+        expect(html).not.toContain('<img>');
+        expect(html).toContain('&lt;img&gt;');
+    });
+
+    test('without tokens the bracket protection still applies', () => {
+        const html = jp.createRenderer().parse('See [[Home]] end.');
+        expect(html).toContain('[[Home]]');
+        expect(html).not.toContain('<a');
+    });
+
+    test('render() may override or suppress the target', () => {
+        const noTarget = { name: 'x', pattern: '\\[\\[[^\\]\\n]+\\]\\]', render: () => ({ text: 't', href: '#h', target: null }) };
+        const html = jp.createRenderer({ tokens: [noTarget] }).parse('x [[y]] z');
+        expect(html).not.toContain('target=');
+    });
+
+    test('tokens compose with the math renderer', () => {
+        const html = jp.createRenderer({ math: true, tokens: [wikiToken] }).parse('See [[Home]] end.');
+        expect(html).toContain('<a href="#wiki-Home"');
+    });
+});
+
+describe('jPulse.markdown.createRenderer link targets', () => {
+    test('plain markdown links open in a new tab', () => {
+        const html = jp.createRenderer().parse('A [link](https://example.com) here.');
+        expect(html).toContain('target="_blank"');
+        expect(html).toContain('rel="noopener"');
+    });
+
+    test('anchor links navigate in the same tab', () => {
+        const html = jp.createRenderer().parse('Jump to [section](#section).');
+        expect(html).not.toContain('target="_blank"');
+    });
+
+    test('token anchor links have no new-tab target', () => {
+        const token = { name: 'w', pattern: '\\[\\[[^\\]\\n]+\\]\\]', render: () => ({ text: 't', href: '#wiki-Home' }) };
+        const html = jp.createRenderer({ tokens: [token] }).parse('x [[y]] z');
+        expect(html).not.toContain('target=');
+    });
+
+    test('autolinks open in a new tab', () => {
+        const html = jp.createRenderer().parse('Visit https://example.com now.');
+        expect(html).toContain('target="_blank"');
+    });
+});

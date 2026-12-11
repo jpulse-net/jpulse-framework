@@ -1,4 +1,4 @@
-# jPulse Docs / Sending Email v2.0.25
+# jPulse Docs / Sending Email v2.0.26
 
 Complete guide to configuring and sending emails from jPulse Framework applications using the standardized email sending strategy.
 

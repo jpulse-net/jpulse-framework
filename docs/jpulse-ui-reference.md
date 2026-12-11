@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.25
+# jPulse Docs / jPulse.UI Widget Reference v2.0.26
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -1833,6 +1833,10 @@ jPulse.UI.headingAnchors.init({ levels: [1, 2] });
 - [Site Customization](site-customization.md#view-configuration) - Configuration guide
 
 ---
+
+## Markdown Rendering
+
+`jPulse.markdown` is not part of `jPulse.UI`, but it is the framework's client-side rendering counterpart to many widgets documented here: `jPulse.markdown.createRenderer(options)` renders markdown (with optional LaTeX math, wiki-bracket links, and custom inline tokens) into HTML you place in panels, dialogs, or any container. See [Front-End Development - Markdown and LaTeX Math](front-end-development.md#markdown-and-latex-math) for the full API.
 
 ## Additional UI Components
 

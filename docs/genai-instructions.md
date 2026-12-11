@@ -1,4 +1,4 @@
-# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.25
+# jPulse Docs / Generative-AI Instructions for AI Assistants v2.0.26
 
 Instructions for AI assistants working with jPulse Framework site development. This document contains critical framework conventions, patterns, and guidance for generating correct code suggestions.
 
@@ -168,7 +168,9 @@ When working with plugins:
    - `plugins/[plugin-name]/webapp/view/jpulse-common.js` appended after framework JS
    - Use plugin-specific prefixes to avoid conflicts
 
-5. **Plugin Documentation**:
+5. **Plugin User Settings**: `UserModel.extendSchema()` with `_meta.userCard` adds a plugin card to the settings page; `UserModel.extendDisplaySchema('preferences', fields)` injects individual fields into a core panel instead - storage stays in the plugin namespace via `dataPath` (see [Plugin API Reference](plugins/plugin-api-reference.md))
+
+6. **Plugin Documentation**:
    - Complete guides in [docs/plugins/](plugins/)
    - Reference: [Plugin Architecture](plugins/plugin-architecture.md)
    - Reference: [Creating Plugins](plugins/creating-plugins.md)
@@ -641,6 +643,8 @@ const html = jPulse.markdown.createRenderer({ math: true }).parse(markdown);
 - The dollar rule is owned by the framework (`jPulse.markdown.math`): `$x^2$` is math, `costs $5 and $10` stays text. Use `math.mask(text)` around your own text passes and `math.findSpans(text)` to locate spans
 - Do not add a site copy of KaTeX or another dollar rule
 - Docs collections turn math on with `[options]` / `math = true` in their `.markdown` file
+
+**Editing markdown**: the framework ships without a markdown editor. A visual editor exists as the edit-markdown plugin - installed with `npx jpulse plugin install edit-markdown` and enabled in Admin → Plugins; only then does `jPulse.UI.editMarkdown` exist. When a site needs markdown editing, use it rather than building an editor: feature-detect the namespace and fall back to a textarea when missing or when `load()` resolves false. Storage stays markdown; render the stored text with `createRenderer`. Once installed, the plugin's docs are at [installed-plugins/edit-markdown](installed-plugins/edit-markdown/README.md): `create(element, options)`, custom tokens, and the adapter.
 
 **Caching** (v1.6.0+):
 ```javascript

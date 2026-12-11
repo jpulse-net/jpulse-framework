@@ -5,8 +5,8 @@
  * @tagline         Version bump script for jPulse Framework
  * @description     Updates version numbers and release dates across all source files
  * @file            bin/bump-version.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -184,8 +184,10 @@ function matchesPattern(filePath, pattern) {
     // Convert glob pattern to regex
     const regex = pattern
         .replace(/\./g, '\\.')           // Escape dots first
-        .replace(/\*\*/g, '__DOUBLESTAR__')  // Temporary placeholder for **
+        .replace(/\*\*\//g, '__DS_SLASH__')   // **/ first: zero or more directories
+        .replace(/\*\*/g, '__DOUBLESTAR__')  // Temporary placeholder for remaining **
         .replace(/\*/g, '[^/]*')         // * matches any characters except /
+        .replace(/__DS_SLASH__/g, '(?:.*/)?') // zero dirs included: unit/**/x matches unit/x
         .replace(/__DOUBLESTAR__/g, '.*'); // ** matches any characters including /
 
     return new RegExp(`^${regex}$`).test(filePath);

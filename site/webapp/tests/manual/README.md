@@ -1,4 +1,4 @@
-# jPulse Framework / Site / WebApp / Tests / Manual / Manual Tests Overview v2.0.25
+# jPulse Framework / Site / WebApp / Tests / Manual / Manual Tests Overview v2.0.26
 
 Manual checks complement automated tests when behavior depends on a real browser,
 session, WebSocket connection, external service, or operator workflow.

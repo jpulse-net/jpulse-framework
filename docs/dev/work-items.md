@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.25
+# jPulse Docs / Dev / Work Items v2.0.26
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12633,16 +12633,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - no new translation strings. No `app.conf` change
   - do not touch `@version` / `@release` headers
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-278, v2.0.25, 2026-12-06: markdown: LaTeX math with KaTeX for docs and site renderers
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - a docs collection can turn on LaTeX math, and `jPulse.UI.docs` shows typeset formulas
@@ -12844,7 +12836,255 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-279, v2.0.26, 2026-12-11: user settings: extend display schema; markdown: wiki-links, custom tokens, link targets
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - a plugin places user-facing settings fields inside the core settings panels (e.g. preferences), while storage stays in the plugin's own schema extension namespace, so a user preference is not buried in a separate plugin card
+  - rendered markdown treats wiki-style `[[...]]` bracket syntax as a first-class link when the target is a link target, and never corrupts it through autolinking
+  - a site renders its own custom inline tokens (wiki-links with site semantics, mentions, ticket IDs) through the framework renderer with the same token definition shape the edit-markdown editor uses
+  - links in rendered markdown open in a new tab, except in-page anchors, consistently across plain links, autolinks, and token links
+  - task list items render as checkbox glyphs instead of disabled input fields
+  - bump-version `**/` matches zero or more directories per standard glob semantics, so files directly in a covered directory are never silently skipped
+- prerequisits:
+  - W-107: `UserModel.extendSchema()` with `_meta.userCard`; plugin settings render as separate plugin cards
+  - W-278: `jPulse.markdown.createRenderer`, `jPulse.markdown.math`, the marked extension pattern
+  - W-280: edit-markdown plugin, first consumer of `extendDisplaySchema`, the renderer `tokens` option, and `modifierKeys`
+- rationale:
+  - plugin user settings render as plugin cards at the end of the settings page; a preference such as the editor mode belongs next to language and theme, not in a plugin card. Before this work there was no way for a plugin to place a field in a core panel: the storage schema (`extendSchema`) and the core display schema (`coreDisplaySchema`) were separate worlds
+  - storage decoupling is a hard requirement: plugin data must never mix into core blocks, so an injected field requires a `dataPath` rooted in the plugin namespace; the write filter must follow the injected field's visibility exactly as it follows a card's visibility
+  - GFM autolink-literals eat trailing brackets and percent-encode them into a broken href: `[[https://example.org/][label]]` rendered mangled, and saving such a text corrupted the document. Wiki topic names (`Home`, `Web.Topic`) are site-specific, so jPulse resolves only generic link targets: `#anchor`, scheme URLs, and site-local URIs; anything else renders as literal protected text
+  - token rendering belongs in the framework next to token editing: a site registers one token definition shape `{ name, pattern, render }` and both the editor (W-280) and View render it
+  - bump-version's `**/` compiled to `.*` with the surrounding slashes kept, so it required at least one subdirectory; files directly in a covered directory were silently skipped (found when two edit-markdown test files kept their old `@release`). In standard glob semantics `**/` matches zero or more directories, and existing configs carry redundant pairs (`x/*.js` plus `x/**/*.js`) as a workaround
+- features:
+  - **user settings: extend display schema**
+    - `UserModel.extendDisplaySchema(blockKey, fields)`: purely additive mutation of the live `coreDisplaySchema` object, so rendering, i18n expansion, and runtime visibility mutation work exactly as for core fields. Throws on an unknown block, a field key collision, a missing or invalid `dataPath`, or a `dataPath` rooted in the core block
+    - `UserModel.isUserWritableBlock(blockKey)`: true when the extension block's own `userCard` is visible, or a field injected into a core display block is `userCard`-visible with its `dataPath` rooted in that block. Read live on every write, so runtime visibility mutation is honored without re-registration. The user update filter in the controller uses it
+    - settings page rendering: an injected field renders inside the core panel like a core field; `dataPath` resolution is dot-notation nested (`editMarkdown.mode`); `inputType: 'select'` supports static `options` from the field definition (previously only the dynamically populated language and theme selects existed); injected fields carry `data-plugin-block`/`data-plugin-field`, so the delegated input/change listeners sync `currentUserData` exactly as for plugin card fields; cancel and re-navigation restore include the plugin block values in the preferences panel
+  - **markdown: wiki-bracket links**
+    - `jPulse.markdown.wikiTarget(target)` resolves `#anchor`, scheme URLs (`https:`, `mailto:`, ...), and site-local URIs (`/path#anchor`) to an href; anything else resolves to null
+    - `[[target]]` and `[[target][label]]` render as links when the target resolves; the bare form uses the target as its label. Unresolvable targets render as literal text, protected from autolink corruption either way
+  - **markdown: custom tokens**
+    - `createRenderer({ tokens })` accepts `[{ name, pattern, render }]`, the same definition shape as the edit-markdown editor token system. Token patterns are tried before any built-in inline rule, so autolinking can never mangle a URL inside a token. `render(raw)` returns `{ text, href, title, target }`; output is escaped; a token without href renders as text
+    - within a merged marked extension pack later extensions are tried first, so the merge order is math, wiki-bracket protection, custom tokens: a site token always wins over the built-in forms
+  - **markdown: link targets**
+    - a postprocess pass over the rendered HTML adds `target="_blank" rel="noopener"` to every link except `#anchors`; links that already carry a target are left alone, so a token `render()` may override per link (`target: null` suppresses)
+  - **markdown: task lists and list spacing**
+    - task list items render as checkbox glyphs (`☑`/`☐`, `.jp-task-cb`) instead of disabled input fields; the per-item bottom margin is removed and nested lists carry no bottom margin, the parent item owns the spacing
+  - **editor coexistence**
+    - automatic heading ids and anchor links skip headings inside `[contenteditable="true"]`, so content in a visual editor is not mutated by the heading machinery
+  - **translations**
+    - `modifierKeys` (`ctrl`, `alt`, `shift`) in en.conf and de.conf; consumed by the edit-markdown plugin toolbar tooltips, groundwork for the os-aware `%DYNAMIC{kbd}%` docs feature (pending item)
+  - **tooling**
+    - bump-version: `**/` compiles to `(?:.*/)?`, matching zero or more directories; trailing `**` without a slash and single `*` are unchanged. Existing redundant pattern pairs remain harmless (the replacements are idempotent); configs may drop the single-star duplicates, as edit-markdown's does
+    - jest: `testPathIgnorePatterns` excludes `.saveN` backup directories, so a copied tree does not run its tests twice
+  - **docs**
+    - `docs/plugins/plugin-api-reference.md`: `extendDisplaySchema` section after the userCard documentation - example, rejection rules, namespace decoupling, writability contract
+    - `docs/front-end-development.md`: wiki-bracket links, link targets, custom tokens subsections; editing-markdown guidance in discovery order (the framework ships no editor; the plugin exists; install; docs location; then usage with the fallback contract)
+    - `docs/markdown-docs.md`: wiki-style bracket link syntax in the linking section, with the new-tab behavior
+    - `docs/genai-instructions.md`: plugin user settings bullet (both mechanisms), editing-markdown guidance
+    - `docs/plugins/creating-plugins.md`: `**/` glob semantics note in the bump-version section
+    - `docs/jpulse-ui-reference.md`: short markdown rendering blurb linking to front-end-development.md
+- deliverables:
+  - `webapp/model/user.js`: `extendDisplaySchema`, `isUserWritableBlock`
+  - `webapp/controller/user.js`: user update filter uses `isUserWritableBlock`
+  - `webapp/view/user/settings.tmpl`: injected-field rendering, nested dataPath resolution, static select options, plugin sync attributes, cancel/re-navigation restore
+  - `webapp/view/jpulse-common.js`: `wikiTarget`, `_wikiBracketExtension`, `_customTokenExtension`, `createRenderer` tokens option and finish pass (`linkTargets`, `taskGlyphs`), heading id/anchor skip for `[contenteditable="true"]`
+  - `webapp/view/jpulse-common.css`: `.jp-task-cb` glyph styling, list spacing
+  - `webapp/translations/en.conf`, `de.conf`: `modifierKeys`
+  - `bin/bump-version.js`: `**/` glob fix
+  - `package.json`: jest `testPathIgnorePatterns` for `.saveN`
+  - `webapp/tests/unit/user/user-basic.test.js`: extendDisplaySchema append and rejection cases, isUserWritableBlock visibility cases
+  - `webapp/tests/unit/utils/jpulse-markdown-math.test.js`: wiki-bracket links, custom tokens, link targets (18 tests)
+  - `docs/plugins/plugin-api-reference.md`: extendDisplaySchema section
+  - `docs/front-end-development.md`: renderer subsections, editing-markdown guidance
+  - `docs/markdown-docs.md`: wiki-bracket link syntax
+  - `docs/genai-instructions.md`: user settings bullet, editing-markdown guidance
+  - `docs/plugins/creating-plugins.md`: glob semantics note
+  - `docs/jpulse-ui-reference.md`: markdown rendering blurb
+  - `docs/CHANGELOG.md`: escape fixes in the v2.0.25 entry (`\\` inside code spans renders literally)
+- notes:
+  - umbrella item per user decision 2026-12-11: covers all framework-side v2.0.26 changes in one item; W-280 covers the plugin itself
+  - behavior change for every rendered page: links in rendered markdown now open in a new tab except `#anchors` - worth its own line in the v2.0.26 release notes
+  - `wikiTarget` accepts any scheme including `javascript:`; this matches the existing exposure of plain markdown links (marked does not sanitize). Revisit when a sanitization pass is introduced
+  - first consumer of all three mechanisms: edit-markdown plugin W-280 (settings field in the preferences panel, wiki-token rendering, toolbar tooltips), then BubbleMap T-214/T-215
+  - verified 2026-12-11: `user-basic.test.js` + `jpulse-markdown-math.test.js` 120/120; edit-markdown plugin tests 213/213; plugin css constraint tests 62/62
+
+
+
+
+
+### W-280, v1.0.0, 2026-12-11: edit-markdown plugin: WYSIWYG editor with Markdown storage
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - a site gives its users a visual (WYSIWYG) editor for Markdown text with one framework call, so a user does not need to know Markdown
+  - the text stays stored as Markdown only, so users of the visual editor, users of the plain Markdown textarea, and AI agents read and write the same text
+  - a small edit makes a small change to the stored text, so change history and diffs show only the lines that were touched
+  - the editor agrees with the framework renderer (`jPulse.markdown.createRenderer`): same GFM, same `breaks` option, same math rule (W-278), so what a user edits is what View shows
+  - every library is served from the plugin or the framework, so an air-gapped install works with no internet access; no bundler or editor library in any `package.json`
+  - phase 1 is a round-trip test against real and synthetic text; phase 2 (the component API and UI) starts only when phase 1 passes and the user approves
+  - no core change: the plugin uses only existing framework extension points
+- prerequisits:
+  - W-278: `jPulse.markdown.math` (`INLINE_SOURCE`, `BLOCK_SOURCE`, `PREV_SOURCE`, `findSpans`, `load`, `katexOptions`), `jPulse.markdown.createRenderer`, KaTeX `0.19.1` in `webapp/static/common/katex/` (`window.katex`), shared case table `webapp/tests/unit/utils/markdown-math-cases.js`, jsdom test pattern in `webapp/tests/unit/utils/jpulse-markdown-math.test.js`
+  - Vue `3.5.20` global build in `webapp/static/common/vue/` (`vue.min.js`, `vue.js`; sets `window.Vue`). No page loads it by default
+  - plugin static files: `plugins/[name]/webapp/static/[path]` is served at `/[path]` through `PathResolver.resolveModuleWithPlugins` (W-045, `webapp/routes.js`). So `plugins/edit-markdown/webapp/static/assets/edit-markdown/x.js` is `/assets/edit-markdown/x.js`
+  - plugin `webapp/view/jpulse-common.js` and `jpulse-common.css` are appended to the framework files (W-098, `ViewController.load`) and the result is expanded by i18n and Handlebars. The plugin JS may use `{{i18n.plugin.editMarkdown.*}}` for strings, and must not contain any other `{{` (write template-tag examples such as `{{...}}` only in docs and tests)
+  - the Handlebars context has no plugin config and no user extension blocks: `user.preferences` comes from the session, and `appConfig` does not hold plugin config (`HandlebarController._buildInternalContext`). The client reads the editor settings from a plugin API instead
+  - plugin routes: `static routes = [{ method, path, handler, auth }]` on the controller, `auth` is `none`, `user` (default), or `admin` (auth-ldap `webapp/controller/ldapAuth.js`, `webapp/utils/site-controller-registry.js`). Plugin init: `static async initialize()`. Hooks: `static hooks = { onPluginConfigBeforeSave: { priority } }` (context `req`, `pluginName`, `configData`, `oldConfig`)
+  - plugin config on the server: `PluginModel.getByName('edit-markdown')` (hello-world `webapp/controller/helloPlugin.js`)
+  - plugin user settings: `UserModel.extendSchema()` with `_meta.userCard` (W-107; auth-ldap `webapp/model/ldapAuth.js`). `UserModel.getSchemaExtensionsMetadata()` returns the live block objects; `GET /api/1/user?includeSchema=1` (settings page) and the user update filter (`meta.userCard.visible`) read them on every request. `webapp/view/user/settings.tmpl` renders `inputType: 'select'` with `options` (`{ value, label }`) in plugin cards
+  - plugin vendor refresh precedent: auth-ldap `bin/copy-vendor-ldapts.js` (W-262), run by a developer only on a library upgrade, output committed
+  - plugin layout and tests: auth-ldap (`plugin.json`, `package.json`, `jest.config.cjs`, `.gitignore`, `webapp/bump-version.conf`, `translations/`); `jest.config.cjs` delegates Jest to the framework checkout (`plugins/hello-ai/jest.config.cjs`); `jsdom` is a framework devDependency
+  - Milkdown Crepe (`@milkdown/crepe`, MIT) ships ESM and CJS modules only, no browser bundle, so a bundle step is needed. It exports `./builder` (`CrepeBuilder`) and one entry per feature (`./feature/toolbar`, `./feature/table`, `./feature/latex`, `./feature/list-item`, `./feature/code-mirror`, ...). Dependencies include `@milkdown/kit` (ProseMirror, remark), `vue ^3.5.20`, `codemirror` with `@codemirror/language-data`, `katex ^0.19.0`, `remark-math`, `dompurify`. 7.24.0 was published 2026-12-06; pin a release published at least 7 days before it is added
+- rationale:
+  - several site apps need rich text editing (first: BubbleMap T-215 bubble details). Each site building its own editor repeats the hard part: making a visual editor load and save text under the framework's Markdown rules without changing it
+  - Markdown storage (not HTML) keeps the text readable and writable by AI agents and by users who prefer the textarea, and keeps diffs meaningful
+  - a plugin, not core: the bundle is large, and sites without rich text editing do not need it. Markdown rendering and the math rule stay in core; the plugin builds on them
+  - Milkdown is Markdown-native (remark parser and serializer on ProseMirror), unlike editors that store HTML and convert. Its serializer still changes untouched text (bullet markers, list numbers, escapes, table padding, setext headings, empty paragraphs as `<br />`, Milkdown issue #2379), so block-by-block save is required
+  - a bin script run on library upgrade (the Lucide icon and ldapts pattern), not a build dependency: installs never build, and the bundler lives only in a throwaway folder during the upgrade
+  - Vue and KaTeX come from the framework (`/common/vue/`, `/common/katex/`), not as second copies in the bundle: smaller bundle, one version per page
+  - settings come from a plugin API on `load()`, not from Handlebars in the plugin `jpulse-common.js`: the Handlebars context has neither plugin config nor user extension blocks, so the template route needs a core change. `load()` is async anyway, and the request runs in parallel with the script load
+- features:
+  - **phase 1: bundle and round-trip test (gate)**
+    - **build script.** `bin/build-assets` (bash) installs the pinned versions from `bin/build-versions.json` (esbuild, `@milkdown/crepe`, remark helpers) with `npm install --no-save --prefix tmp/build`, runs `bin/build-assets.js`, then removes `tmp/build/`. Nothing is added to any `package.json`. A developer runs it only to upgrade the library or change `bin/src/`
+    - **bundle output.** One browser script (IIFE, one global `window.jPulseEditMarkdownLib`) and one CSS file in `webapp/static/assets/edit-markdown/`, plus `licenses/` with the license file of every bundled package (from the esbuild metafile) and `VERSION` with the pinned versions. The built files are committed. The script prints the bundle sizes
+    - **framework Vue.** esbuild maps every `vue` import to `window.Vue` (a small shim module), so Vue is not bundled. The build fails if the pinned Crepe's `vue` range does not include the framework Vue version (read from the `/common/vue/vue.js` header), or if any `vue` or `@vue/*` module ends up in the metafile
+    - **framework KaTeX.** The same shim approach maps `katex` to `window.katex`; the build fails if any `katex` module ends up in the bundle. Math renders with `jPulse.markdown.math.katexOptions`
+    - **trimmed bundle.** Build the editor with `CrepeBuilder` and add only the features used (toolbar, list items, table, link tooltip, placeholder, cursor, and math UI). No image block, image upload, AI, top bar, or CodeMirror; code blocks are plain text. The build fails if any `codemirror` or `@codemirror/*` module ends up in the bundle. Use Crepe's latex feature only if its parsing can be replaced by the math tokenizer below; otherwise write the math nodes and views in `bin/src/`
+    - **no remote access.** No CDN, no remote fonts, no remote icons. The build fails if the bundle or CSS contains a remote `@import`, `url(http…)`, or a fetch to an outside host
+    - **line breaks (`breaks` option).** With `breaks: true` a remark plugin turns a single newline in a paragraph into a hard break on load and writes a hard break back as a plain newline, so the editor shows the same lines as `createRenderer({ breaks: true })`. With `breaks: false` text loads as plain CommonMark
+    - **math (`math` option).** A micromark tokenizer replaces remark-math's rules. Its regular expressions are built at runtime from `jPulse.markdown.math.INLINE_SOURCE`, `BLOCK_SOURCE`, and `PREV_SOURCE`, never copied, so the editor and View cannot drift apart. Same skip list as `findSpans`. Inline math, display-style inline math, and block math save back as their original source text
+    - **custom tokens (generic hook).** A site registers inline syntax the editor must keep as is, e.g. wiki-links `[[...]]`, mentions `@name`, template tags, ticket IDs. Each token is `{ name, pattern, render(raw), onFollow(raw, event) }`: `pattern` is a single-line regular expression; `render` returns `{ text, href, title, className }` for display. The token is an atomic inline node, shown rendered, and switches to its source text while the cursor is inside it (same as inline math). It saves back byte for byte and is never escaped (`[[` never becomes `\[\[`). Tokens are not matched inside code or math. Typing text that completes a pattern turns it into a token
+    - **output style.** Bullets `-`, emphasis `*`, strong `**`, fenced code with backticks, rule `---`, one space after a list marker, tables without alignment padding (editing one cell changes only its row). Matches typical AI agent output
+    - **block-by-block save (`minimalSave(original, edited)`).** Parse the original text with remark to get each top-level block and its source range. Match old and new blocks in order (longest common subsequence). Two blocks are equal when their syntax trees are equal with positions removed, so a block that the serializer only re-formats counts as unchanged. An unchanged block keeps its original source text byte for byte; only a changed, added, or removed block uses the serializer output. Lists go one level deeper: an unchanged list item keeps its original text. Blank lines between untouched blocks are kept as found
+    - **no-op save.** `isDirty()` compares the editor document with the loaded document. With no edit, `getText()` returns the original text unchanged
+    - **raw HTML and images.** Raw HTML and image Markdown load and save back unchanged
+    - **test data.**
+      - committed synthetic fixtures (one `.md` file per case) covering headings (ATX and setext), nested and ordered lists, task lists, tables with alignment, fenced (backtick and tilde) and indented code, inline code, block quotes, links, autolinks, custom tokens (wiki-link sample), single-newline line breaks, raw HTML, images, escaped characters, trailing spaces, empty lines, inline and block math, dollar amounts, `\$`, dollars in code, math containing `_`, `*`, and `[[`, bad LaTeX
+      - local corpus: a one-time copy of BubbleMap production details text (one `.md` file per document), provided by the user for the initial gate only, kept outside the plugin and never committed. Tests read it from the folder in `EDIT_MARKDOWN_CORPUS` and skip when it is not set
+    - **pass criteria.** For every fixture and corpus document: (1) load and save with no edit gives the identical text, also with the no-op guard disabled; (2) one edited paragraph, list item, or table cell changes only the lines of that block, item, or row; (3) a second save of the saved text gives the same text; (4) custom tokens, line breaks, math, raw HTML, and image text survive unchanged; (5) the editor finds the same math spans as `jPulse.markdown.math.findSpans` for every document and every case in `markdown-math-cases.js`. The test prints each failing document with its line diff
+    - **decision.** Results go in the notes of this item. If a criterion fails and cannot be fixed with a plugin or a serializer option, stop and review before phase 2
+  - **phase 2: component API and UI**
+    - **lazy load.** `await jPulse.UI.editMarkdown.load()` runs once (later calls return the same promise) and resolves `true` when ready, `false` when anything fails (no throw), so the caller falls back to the textarea. In parallel: `/common/vue/vue.min.js` when `window.Vue` is missing, `jPulse.markdown.math.load()`, the plugin CSS, and `GET /api/1/edit-markdown/settings`; then the plugin script (after Vue and KaTeX are ready). Pages that never call `load()` pay nothing
+    - **settings API.** `GET /api/1/edit-markdown/settings` (`auth: 'none'`, so public pages work) reads the plugin config fresh on each call and returns `{ success: true, data: { defaultMode, allowUserChoice, userMode, mode } }`. `userMode` is the signed-in user's setting (`''` when unset or anonymous); `mode` is the resolved value: `userMode` when `allowUserChoice` and `userMode` is set, otherwise `defaultMode`. Logged per the framework rule (`editMarkdown.settings`)
+    - **create.** `jPulse.UI.editMarkdown.create(element, options)` (after `load()`) with options `value`, `mode` (`auto` default, `visual`, `markdown`), `breaks` (default false), `math` (default false), `tokens`, `toolbar` (list of buttons, default set below), `sourceToggle` (default true), `readOnly`, `placeholder`, callbacks `onChange`, `onSave`, `onCancel`, `onLinkFollow`
+    - **adapter.** The returned object has `getText()` (block-by-block output), `setText(md)` (new baseline, not dirty), `isDirty()`, `getMode()`, `setMode(mode)`, `focus()`, `destroy()`. The same object works in visual and Markdown mode, so a site's dirty check, conflict handling, and save code have one code path
+    - **mode.** `auto` uses `mode` from the settings API. A call site can force `visual` or `markdown`. No per-page admin flags
+    - **Markdown mode.** A plain `jp-form-textarea`; `getText()` returns the textarea value as is
+    - **source toggle.** A `</>` button at the end of the toolbar switches between visual and Markdown for this editor instance only; the setting is not changed. Unsaved edits carry over in both directions. Switching from Markdown to visual and back with no edit gives the same text
+    - **toolbar.** One small row: heading, bold, italic, inline code, link, bullet list, numbered list, task list, quote, code block, table, and math (with `math`). Tooltips from `{{i18n.plugin.editMarkdown.*}}`. Markdown typing shortcuts work (`## ` heading, `- ` list, three backticks code block, `$x^2$` then space inline math, `$$` then Enter math block). Mod+B, Mod+I, Mod+K (link)
+    - **math editing.** Inline math shows typeset and switches to its LaTeX source while the cursor is inside. A math block shows a source box with a live preview below it. Bad LaTeX shows the same error style as View
+    - **keys and links.** Mod+S and Mod+Enter call `onSave`; Escape calls `onCancel`. Mod+click (Cmd on Mac, Ctrl elsewhere) on a link calls `onLinkFollow(href, event)` (default: open the link); on a custom token it calls the token's `onFollow`. A plain click places the cursor. Hover shows the link target
+    - **read-only.** `readOnly: true` shows the rendered document without toolbar or editing
+    - **theme.** Crepe CSS variables map to `--jp-theme-*`, so the editor follows light and dark themes. No hard-coded colors
+    - **plugin config.** `defaultMode` (select: `visual` default, `markdown`) and `allowUserChoice` (boolean, default true)
+    - **user setting.** Block `editMarkdown`, field `mode` (string, `inputType: 'select'`, options `''` "Site default", `visual` "Visual", `markdown` "Markdown", default `''`), in a plugin `userCard` added with `UserModel.extendSchema` in `initialize()`
+    - **user card visibility at runtime (no core change).** `userCard.visible` on the live block object follows `allowUserChoice`: set in `initialize()` from `PluginModel.getByName` (default `true` when the config cannot be read yet), updated in `onPluginConfigBeforeSave` from the new `configData`, and re-synced by every settings API call. In a multi-instance deployment another instance may show a stale card until its next settings API call or restart; this never changes which editor a user gets, because the settings API resolves the mode from fresh config
+    - **out of scope.** Image upload and image editing; real-time co-editing of one text; equation numbering and `mhchem`; syntax highlighting in code blocks; HTML storage
+- deliverables:
+  - phase 1:
+    - `plugins/edit-markdown/plugin.json`, `package.json`, `jest.config.cjs`, `.gitignore`, `README.md`, `docs/README.md`, `webapp/bump-version.conf`:
+      - manifest with icon, `jpulseVersion >=2.0.25`, `autoEnable: false`, config schema (`defaultMode`, `allowUserChoice`); `package.json` with `@jpulse-net/plugin-edit-markdown`, GitHub registry `publishConfig`, `test` script, no dependencies; `.gitignore` covers `tmp/`
+    - `plugins/edit-markdown/bin/build-assets`, `bin/build-assets.js`, `bin/build-versions.json`:
+      - temp install of pinned tools, bundle, Vue/KaTeX shims and checks, CodeMirror check, license collection, `VERSION`, remote URL check, size report, temp folder removed
+    - `plugins/edit-markdown/bin/src/`:
+      - bundle entry exposing `window.jPulseEditMarkdownLib`; `vue` and `katex` shims; line-break plugin; math tokenizer built from `jPulse.markdown.math`; custom-token node and serializer; output style options; `minimalSave`
+    - `plugins/edit-markdown/webapp/static/assets/edit-markdown/`:
+      - built script, CSS, `licenses/`, `VERSION` (committed)
+    - `plugins/edit-markdown/webapp/tests/fixtures/markdown/`:
+      - committed synthetic fixtures
+    - `plugins/edit-markdown/webapp/tests/unit/roundtrip.test.js` (jsdom; committed bundle; framework `jpulse-common.js` for `jPulse.markdown.math`; `window.Vue` from `webapp/static/common/vue/vue.js`; `window.katex` from `node_modules/katex`):
+      - the pass criteria above over the fixtures and, when `EDIT_MARKDOWN_CORPUS` is set, the local corpus; `minimalSave` unit cases; no remote URL, no bundled Vue, KaTeX, or CodeMirror in the bundle
+  - phase 2:
+    - `plugins/edit-markdown/webapp/controller/editMarkdown.js`:
+      - `initialize()` (schema extension, card visibility), `onPluginConfigBeforeSave` (card visibility), `routes` with `GET /api/1/edit-markdown/settings` (`apiSettings`), logging, `CommonUtils.sendError` on failure
+    - `plugins/edit-markdown/webapp/model/editMarkdown.js`:
+      - `extendUserSchema()` for the `editMarkdown` block and card; `resolveMode(config, userMode)` pure function
+    - `plugins/edit-markdown/webapp/view/jpulse-common.js`:
+      - `jPulse.UI.editMarkdown.load`, `create`, adapter, mode, toolbar, `</>` toggle, keys, link follow
+    - `plugins/edit-markdown/webapp/view/jpulse-common.css`:
+      - toolbar and editor layout with `plg-emd-*` classes (plugin `plg-` prefix, as `plg-ai-*` and `plg-oauth-*`), Crepe variables mapped to `--jp-theme-*`
+    - `plugins/edit-markdown/webapp/view/jpulse-plugins/edit-markdown.shtml`:
+      - plugin info page with a live demo editor (math, a sample custom token, `</>` toggle)
+    - `plugins/edit-markdown/webapp/translations/en.conf`, `de.conf`:
+      - `plugin.editMarkdown.*` strings (card label, setting label and options, toolbar tooltips, config labels)
+    - `plugins/edit-markdown/webapp/tests/unit/`:
+      - `resolveMode` table; settings API (anonymous, user with and without a setting, `allowUserChoice` off); card visibility follows config in `initialize()`, `onPluginConfigBeforeSave`, and the settings API; load once, load failure resolves `false`, Vue loaded only when missing; adapter (`setText` not dirty, no-op `getText`); `</>` carries edits over; custom token round trip and follow; read-only; plugin CSS has no hard-coded colors; plugin `jpulse-common.js` has no `{{` other than `{{i18n.`
+    - `plugins/edit-markdown/docs/README.md`:
+      - developer guide (API, options, custom tokens, adapter, settings, air-gapped, library upgrade procedure with `bin/build-assets`)
+    - framework `docs/front-end-development.md`, `docs/genai-instructions.md`:
+      - short pointer: for Markdown editing use the edit-markdown plugin, store Markdown, render with `createRenderer`; no work-item number
+- implementation:
+  - handover: implemented by SWE-2.1 from this item. Everything needed is in this item; where it is silent, follow the reference files listed under prerequisits and ask the user rather than guess
+  - order:
+    - step 1: plugin skeleton (`plugin.json`, `package.json`, `jest.config.cjs`, `.gitignore`, `webapp/bump-version.conf`, `README.md`), modeled on auth-ldap. New files get the standard jPulse file header copied from the auth-ldap file of the same kind, with `@version 1.0.0` and `@release 2026-12-07`
+    - step 2: pick the Crepe version (published at least 7 days before it is added, `vue` range includes `3.5.20`, `katex` range includes `0.19.1`) and the esbuild and remark helper versions; write `bin/build-versions.json`
+    - step 3: build script and `bin/src/`; run `plugins/edit-markdown/bin/build-assets` until it passes all its checks
+    - step 4: fixtures and `roundtrip.test.js`; run the tests on the fixtures; ask the user for the `EDIT_MARKDOWN_CORPUS` folder and run on the corpus
+    - step 5 (stop): write the phase 1 results in the notes (per criterion: pass or fail, failing documents, sizes of the built script and CSS) and wait for the user's go-ahead before phase 2
+    - step 6: phase 2 server side (model, controller, translations) and its tests
+    - step 7: phase 2 client side (`jpulse-common.js`, `jpulse-common.css`, demo page) and its tests
+    - step 8: docs (plugin `docs/README.md`, the two framework doc pointers)
+  - verification:
+    - `cd plugins/edit-markdown && npm test` (or `npx jest plugins/edit-markdown/webapp/tests --runInBand` from the framework root)
+    - `npm run test:unit` in the framework root still passes (no framework code changes expected)
+    - manual check by the user: enable the plugin in Admin → Plugins, open the demo page, user settings card shows and hides with `allowUserChoice`, light and dark theme, air-gapped check (browser network tab shows no outside request)
+  - guardrails:
+    - no git commands without asking the user first; the plugin repo is created by the user
+    - do not edit framework files under `webapp/`, and do not edit `.jpulse/`; the only framework edits are the two doc pointers in phase 2 step 8
+    - do not run bump-version and do not change `@version` / `@release` in existing files
+    - do not change the status or the location of this work item; only add results to its notes
+    - 4 spaces, no tabs, no trailing spaces, no spaces on blank lines
+    - plugin `jpulse-common.js`: no `{{` except `{{i18n.`
+    - no hard-coded colors; theme variables only; plugin CSS classes use the `plg-emd-*` prefix, never new `jp-*` classes
+    - no runtime request to an outside host; no new dependency in any `package.json`
+- notes:
+  - spec agreed with the user 2026-12-06: plugin (not core), bin script on library upgrade (no bundler in `package.json`), no runtime outside requests, lazy load, generic custom-token hook, round-trip gate in the plugin from the start
+  - decided 2026-12-07: Vue from `/common/vue/` (no second copy); settings from the plugin API on `load()` (Handlebars context lacks plugin config and user extension blocks); user card visibility set at runtime by the plugin (no core change); repo `github.com/jpulse-net/plugin-edit-markdown`, package `@jpulse-net/plugin-edit-markdown` (GitHub registry, like the other `plugin-*` packages)
+  - first consumer: BubbleMap T-215 (bubble details). T-215 stays as written for now; it will later be reduced to the wiki-link token registration, the details dialog changes, viewer handling, and the collaboration wiring through the adapter, using the plugin setting instead of its own `detailsEditor` setting
+  - BubbleMap production text: one-time copy for the initial gate only, not committed to the plugin
+  - version and date in the heading are left for bump-version; a new plugin may start at v1.0.0
+  - do not touch `@version` / `@release` headers
+  - phase 1 results 2026-12-07 (SWE-2.1), ready for review:
+    - build: `bin/build-assets` temp-installs pinned versions (crepe 7.23.1, esbuild 0.28.2) under `tmp/build`, bundles with esbuild, collects licenses, removes `tmp/` again; committed output `webapp/static/assets/edit-markdown/`: `edit-markdown.js` 648 kB, `edit-markdown.css` 20 kB, 108 license files, `VERSION`; no Vue, KaTeX, or CodeMirror in the bundle (build fails otherwise, checked against the esbuild metafile); no remote URL or `@import` in js/css (tested)
+    - tests: `plugins/edit-markdown/webapp/tests/unit/roundtrip.test.js`, 107 tests, all pass (`npx jest plugins/edit-markdown`); run against the committed minified bundle in jsdom with the framework Vue, KaTeX, and `jPulse.markdown.math`
+    - pass criteria, all met on 20 committed fixtures (`webapp/tests/fixtures/markdown/`):
+      - (1) load and save with no edit is byte-for-byte identical, and `isDirty()` is false
+      - (2) small edit, small diff: a paragraph edit changes only its lines; a list item edit changes only its lines (item-level merge inside changed lists); a table cell edit changes only the lines of the edited row (row-level merge inside changed tables; an unchanged header row also keeps the original delimiter line byte for byte)
+      - (3) saving the saved text again is stable
+      - (4) custom tokens, hard breaks written as plain newlines, math, raw HTML, image text survive unchanged
+      - (5) editor math spans equal `jPulse.markdown.math.findSpans` spans, over the fixtures and over every case of the shared `markdown-math-cases.js` table
+    - corpus: run 2026-12-07 against a one-time BubbleMap production export (sub-tree, 4 bubbles with details, 2.6-9.0 kB each, extracted to `/tmp/mded-corpus/`, not committed): all 119 tests pass (107 fixture/framework + 4 documents x 3 corpus criteria: no-edit identity, second-save stability, math span parity). The corpus exercises fenced code, task lists, and inline html-ish placeholders (`<id>`, `<varName>`); it contains no `$` math or wiki-links. Added the framework's own `docs/markdown-docs.md` as a fifth corpus document (25 kB, math examples, 35 fenced code blocks): passes all three criteria. Added five BubbleMap user docs (`hyperlinks`, `glossary`, `keyboard-shortcuts`, `math-functions-aggregation`, `widget-development`), two of them with real production `[[wiki-links]]` and two with `$` math: all pass, 137/137 tests total. To re-run: `EDIT_MARKDOWN_CORPUS=/tmp/mded-corpus npx jest plugins/edit-markdown`
+    - known limitation, accepted for v1 (user decision 2026-12-07): reference-style links `[text][id]` plus `[id]: url` definitions do not survive. Milkdown resolves them to inline links on load and drops the definition lines, so a no-edit save of such a document is not identical. Inline links are unaffected. The fixtures use inline links only
+    - wiki-links vs reference-style links, tested 2026-12-07: no conflict in practice. All BubbleMap forms (`[[alias]]`, `[[#alias]]`, `[[alias|label]]`, `[[mapId#alias|label]]`) tokenize and round-trip byte for byte, single or multiple per line. Reason: the inner `[alias]` is only a reference link when a matching `[alias]: url` definition exists in the same document; without one it stays literal text, which the tokenizer matches. The one conflicting edge case: a document that also carries a reference definition whose label equals the wiki target (for example `[alias]: https://...`); then the inner part parses as a real link before tokenization and the wiki token is mangled. That case is subsumed by the accepted reference-link limitation, since such definitions do not survive the editor anyway. A future fix, if ever needed: mask token syntax before parsing with a scanner that skips code spans and fences (tokenization currently runs on parsed text nodes by design, so code, math, and raw HTML are never matched)
+    - stopped after phase 1 per spec, waiting for go-ahead
+  - phase 2 results 2026-12-07 (SWE-2.1), go-ahead given 2026-12-07:
+    - server side: `webapp/model/editMarkdown.js` (schema extension, `resolveMode`, runtime card visibility), `webapp/controller/editMarkdown.js` (`GET /api/1/edit-markdown/settings` with `auth: 'none'`, logging, `initialize` and `onPluginConfigBeforeSave` visibility sync), translations `en.conf`/`de.conf`
+    - client side: `webapp/view/jpulse-common.js` (`jPulse.UI.editMarkdown.load/create`, adapter with `getText/setText/isDirty/getMode/setMode/focus/destroy`, fixed toolbar row, `</>` source toggle, Mod+S/Mod+Enter/Escape keys, Mod+click link and token follow), `webapp/view/jpulse-common.css` (`plg-emd-*`, Crepe variables mapped to `--jp-theme-*`, no hard-coded colors, tested), demo page `webapp/view/jpulse-plugins/edit-markdown.shtml` with live editor, sample wiki-link token, and live markdown output
+    - toolbar commands run inside the bundle (`runCommand` in `bin/src/editor.js`, prosemirror stays bundled); the crepe floating toolbar feature is not used (spec: one small row)
+    - bug found and fixed: `$view` registrations must use the inner `$node` plugin (`schema.node`), not the composed `$nodeSchema` result whose `.id` copies before it is set; before the fix all custom node views registered under the key `undefined` and math/token chips rendered through schema `toDOM` only
+    - tests: 145/145 pass in 4 suites (`npx jest plugins/edit-markdown`): roundtrip gate 107, resolveMode 9, settings API + card visibility 12, client wrapper 17 (load once/failure resolves false/no double Vue or bundle load, adapter baseline and no-op, mode auto from settings, `</>` carries edits both directions, markdown-visual-markdown no-edit identity, token chip round trip + Mod+click follow, link follow, read-only, keys, CSS and `{{` static checks)
+    - framework `npm run test:unit` still passes: 4536/4536 in 208 suites
+    - docs: plugin `docs/README.md` developer guide; short pointers in `docs/genai-instructions.md` and `docs/front-end-development.md` (no work-item numbers)
+    - v1 simplifications: link creation asks for the URL with `window.prompt` (the crepe link tooltip edits existing links); the heading button toggles H2
+    - remaining for the user: manual check per spec (enable the plugin in Admin, demo page, user settings card shows/hides with `allowUserChoice`, light/dark theme, air-gapped network tab); plugin repo creation and npm publishing
+
+
+
+
+
+
+
 ### Pending
+
+- editor: typing / on an empty line opens a menu: block math, code block, table, quote, and so on. Notion made this pattern popular; it makes every block type easier to find, and it suits power users
+- editor: a hint while typing `$` at the start of line, show faint text after it: "type `$` again for block math"; this teaches the shortcut at the point where the user needs it
+- docs: os-aware shortcut keys: %DYNAMIC{kbd keys="ctrl+shift+alt+1"}%, use language specific modifiers, in de.conf: modifierKeys: { ctrl: 'Strg', alt: 'Alt', shift: 'Umschalt' }
+- user model: exclude secrets like TOTP secret, mfa backup codes, etc from log
 
 ai pending:
 - voice input for user prompt
@@ -12868,12 +13108,12 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-278, v2.0.25, 2026-12-06
+- assume W-279, v2.0.26, 2026-12-11
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
 - update commit-message.txt, following the same format (don't commit)
-- append to cursor_log.txt
+- append to ai-log.txt
 
 plugin release prep:
 - assume W-268, v1.0.22, 2026-10-16
@@ -12888,23 +13128,23 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.25 2026-12-06
+node bin/bump-version.js 2.0.26 2026-12-11
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.25; git push origin main --tags
+git tag v2.0.26; git push origin main --tags
 
 === PLUGIN release & package build on github ===
-cd plugins/auth-mfa
+cd plugins/edit-markdown
 git diff
 git status
-node ../../bin/bump-version.js 1.0.22 2026-10-16
+node ../../bin/bump-version.js 1.0.0 2026-12-11
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v1.0.22; git push origin main --tags
+git tag v1.0.0; git push origin main --tags
 npm publish
 (or this in jpulse prj root: npx jpulse plugin publish auth-mfa --registry=https://npm.pkg.github.com )
 

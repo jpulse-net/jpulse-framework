@@ -1,6 +1,6 @@
 {
     "name": "@jpulse-net/jpulse-framework",
-    "version": "2.0.25",
+    "version": "2.0.26",
     "description": "Generic web application framework using MongoDB, Node.js, Express",
     "type": "module",
     "main": "webapp/app.js",
@@ -107,7 +107,11 @@
             "<rootDir>/webapp/tests/setup/env-setup.js"
         ],
         "globalSetup": "./webapp/tests/setup/global-setup.mjs",
-        "globalTeardown": "./webapp/tests/setup/global-teardown.mjs"
+        "globalTeardown": "./webapp/tests/setup/global-teardown.mjs",
+        "testPathIgnorePatterns": [
+            "/node_modules/",
+            "\\.save\\d+(/|$)"
+        ]
     },
     "allowScripts": {
         "bcrypt@6.0.0": true,

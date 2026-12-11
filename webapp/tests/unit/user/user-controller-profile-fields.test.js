@@ -6,8 +6,8 @@
  *                   computed `initials` (a derived, session-only value never persisted on the DB
  *                   document), so admin/users.shtml's list fell back to '?' for every row.
  * @file            webapp/tests/unit/user/user-controller-profile-fields.test.js
- * @version         2.0.25
- * @release         2026-12-06
+ * @version         2.0.26
+ * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

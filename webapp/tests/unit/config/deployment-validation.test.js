@@ -3,7 +3,7 @@
  * @tagline         Unit tests for deployment configuration validation
  * @description     Validates deployment configuration
  * @file            webapp/tests/unit/config/deployment-validation.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

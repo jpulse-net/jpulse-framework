@@ -3,7 +3,7 @@
  * @tagline         Unit tests for W-187: jPulse.UI.input.jpCombo combo-box widget
  * @description     Source-code structural tests verifying jpCombo widget implementation in jpulse-common.js
  * @file            webapp/tests/unit/controller/jpcombo.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

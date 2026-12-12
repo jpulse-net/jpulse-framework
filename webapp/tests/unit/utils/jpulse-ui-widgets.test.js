@@ -3,7 +3,7 @@
  * @tagline         Unit Tests for jPulse.UI Dialog, Accordion, Tab, and Tooltip Widgets
  * @description     Tests for client-side UI widgets: alertDialog, infoDialog, accordion, tabs, tooltip
  * @file            webapp/tests/unit/utils/jpulse-ui-widgets.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -572,6 +572,75 @@ describe('jPulse.UI Dialog Widgets (W-048)', () => {
             closeBtn.click();
             const result = await dialogPromise;
             expect(result.cancelled).toBe(true);
+        });
+    });
+
+    describe('confirmDialog - contenteditable fields', () => {
+
+        const openEditorDialog = () => {
+            let settled = false;
+            const dialogPromise = window.jPulse.UI.confirmDialog({
+                message: '<div contenteditable="true" tabindex="0"><p><span id="editor-leaf">editable text</span></p></div>',
+                buttons: ['Cancel', 'Save']
+            }).then((result) => {
+                settled = true;
+                return result;
+            });
+            const dialog = document.querySelector('.jp-dialog');
+            const editor = dialog.querySelector('[contenteditable="true"]');
+            const leaf = dialog.querySelector('#editor-leaf');
+            editor.focus();
+            expect(document.activeElement).toBe(editor);
+            return { dialogPromise, dialog, leaf, isSettled: () => settled };
+        };
+
+        const keydown = (target, key) => {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true
+            });
+            target.dispatchEvent(event);
+            return event;
+        };
+
+        test('letter keys do not fire footer button shortcuts', async () => {
+            const { dialogPromise, leaf, isSettled } = openEditorDialog();
+
+            const event = keydown(leaf, 'c');
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(isSettled()).toBe(false);
+            expect(document.querySelector('.jp-dialog-overlay')).toBeTruthy();
+
+            document.querySelector('.jp-dialog-close').click();
+            await dialogPromise;
+        });
+
+        test('Enter does not activate the default footer button', async () => {
+            const { dialogPromise, leaf, isSettled } = openEditorDialog();
+
+            const event = keydown(leaf, 'Enter');
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(isSettled()).toBe(false);
+            expect(document.querySelector('.jp-dialog-overlay')).toBeTruthy();
+
+            document.querySelector('.jp-dialog-close').click();
+            await dialogPromise;
+        });
+
+        test('ArrowUp is not prevented inside contenteditable', async () => {
+            const { dialogPromise, leaf } = openEditorDialog();
+
+            const event = keydown(leaf, 'ArrowUp');
+
+            expect(event.defaultPrevented).toBe(false);
+
+            document.querySelector('.jp-dialog-close').click();
+            await dialogPromise;
         });
     });
 

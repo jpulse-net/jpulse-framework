@@ -1,4 +1,4 @@
-# jPulse Docs / Security & Authentication v2.0.26
+# jPulse Docs / Security & Authentication v2.0.27
 
 Complete guide to security features, authentication, authorization, and security best practices in the jPulse Framework.
 

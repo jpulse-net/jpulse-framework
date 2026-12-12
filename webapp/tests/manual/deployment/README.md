@@ -1,4 +1,4 @@
-# jPulse Framework / WebApp / Tests / Manual / Deployment Tests v2.0.26
+# jPulse Framework / WebApp / Tests / Manual / Deployment Tests v2.0.27
 
 ## Overview
 

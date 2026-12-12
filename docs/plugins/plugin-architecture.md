@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Plugin Architecture v2.0.26
+# jPulse Docs / Plugins / Plugin Architecture v2.0.27
 
 Understanding how the jPulse plugin system works under the hood.
 

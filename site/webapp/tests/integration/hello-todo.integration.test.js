@@ -3,7 +3,7 @@
  * @tagline         Starter integration test for the HelloTodo MVC example
  * @description     Exercises the real controller and model with external services isolated
  * @file            site/webapp/tests/integration/hello-todo.integration.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/site/webapp/tests
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

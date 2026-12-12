@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.26
+# jPulse Docs / Dev / Work Items v2.0.27
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -12831,16 +12831,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     and inline styles
   - do not touch `@version` / `@release` headers
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-279, v2.0.26, 2026-12-11: user settings: extend display schema; markdown: wiki-links, custom tokens, link targets
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - a plugin places user-facing settings fields inside the core settings panels (e.g. preferences), while storage stays in the plugin's own schema extension namespace, so a user preference is not buried in a separate plugin card
@@ -12913,12 +12905,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - first consumer of all three mechanisms: edit-markdown plugin W-280 (settings field in the preferences panel, wiki-token rendering, toolbar tooltips), then BubbleMap T-214/T-215
   - verified 2026-12-11: `user-basic.test.js` + `jpulse-markdown-math.test.js` 120/120; edit-markdown plugin tests 213/213; plugin css constraint tests 62/62
 
-
-
-
-
-### W-280, v1.0.0, 2026-12-11: edit-markdown plugin: WYSIWYG editor with Markdown storage
-- status: 🚧 IN_PROGRESS
+### W-280, v1.0.0, 2026-12-11: edit-markdown plugin: WYSIWYG editor with Markdown storage, initial commit
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - a site gives its users a visual (WYSIWYG) editor for Markdown text with one framework call, so a user does not need to know Markdown
@@ -12930,6 +12918,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - no core change: the plugin uses only existing framework extension points
 - prerequisits:
   - W-278: `jPulse.markdown.math` (`INLINE_SOURCE`, `BLOCK_SOURCE`, `PREV_SOURCE`, `findSpans`, `load`, `katexOptions`), `jPulse.markdown.createRenderer`, KaTeX `0.19.1` in `webapp/static/common/katex/` (`window.katex`), shared case table `webapp/tests/unit/utils/markdown-math-cases.js`, jsdom test pattern in `webapp/tests/unit/utils/jpulse-markdown-math.test.js`
+  - W-279 (framework v2.0.26): `UserModel.extendDisplaySchema`/`isUserWritableBlock` for the preferences field, `jPulse.markdown.wikiTarget` and the `createRenderer({ tokens })` option for the demo's token rendering, `modifierKeys` translations for the toolbar tooltips
   - Vue `3.5.20` global build in `webapp/static/common/vue/` (`vue.min.js`, `vue.js`; sets `window.Vue`). No page loads it by default
   - plugin static files: `plugins/[name]/webapp/static/[path]` is served at `/[path]` through `PathResolver.resolveModuleWithPlugins` (W-045, `webapp/routes.js`). So `plugins/edit-markdown/webapp/static/assets/edit-markdown/x.js` is `/assets/edit-markdown/x.js`
   - plugin `webapp/view/jpulse-common.js` and `jpulse-common.css` are appended to the framework files (W-098, `ViewController.load`) and the result is expanded by i18n and Handlebars. The plugin JS may use `{{i18n.plugin.editMarkdown.*}}` for strings, and must not contain any other `{{` (write template-tag examples such as `{{...}}` only in docs and tests)
@@ -12978,17 +12967,17 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - **source toggle.** A `</>` button at the end of the toolbar switches between visual and Markdown for this editor instance only; the setting is not changed. Unsaved edits carry over in both directions. Switching from Markdown to visual and back with no edit gives the same text
     - **toolbar.** One small row: heading, bold, italic, inline code, link, bullet list, numbered list, task list, quote, code block, table, and math (with `math`). Tooltips from `{{i18n.plugin.editMarkdown.*}}`. Markdown typing shortcuts work (`## ` heading, `- ` list, three backticks code block, `$x^2$` then space inline math, `$$` then Enter math block). Mod+B, Mod+I, Mod+K (link)
     - **math editing.** Inline math shows typeset and switches to its LaTeX source while the cursor is inside. A math block shows a source box with a live preview below it. Bad LaTeX shows the same error style as View
-    - **keys and links.** Mod+S and Mod+Enter call `onSave`; Escape calls `onCancel`. Mod+click (Cmd on Mac, Ctrl elsewhere) on a link calls `onLinkFollow(href, event)` (default: open the link); on a custom token it calls the token's `onFollow`. A plain click places the cursor. Hover shows the link target
+    - **keys and links.** Mod+S and Mod+Enter call `onSave`; Escape calls `onCancel`. Mod+click (Cmd on Mac, Ctrl elsewhere) on a link calls `onLinkFollow(href, event)` (default: open the link); on a custom token it calls the token's `onFollow` - the direct-follow shortcut. Hover or plain click on a link or token chip opens a small popup above it (same model as crepe's link popup): copy the target, follow it by clicking the target text (anchors in the same tab, everything else in a new tab), edit the raw text (a non-matching edit degrades to plain text), or remove the link keeping its label. The popup clamps to the viewport, and clicking its buttons never moves focus out of the editor, so undo keeps working
     - **read-only.** `readOnly: true` shows the rendered document without toolbar or editing
     - **theme.** Crepe CSS variables map to `--jp-theme-*`, so the editor follows light and dark themes. No hard-coded colors
     - **plugin config.** `defaultMode` (select: `visual` default, `markdown`) and `allowUserChoice` (boolean, default true)
-    - **user setting.** Block `editMarkdown`, field `mode` (string, `inputType: 'select'`, options `''` "Site default", `visual` "Visual", `markdown` "Markdown", default `''`), in a plugin `userCard` added with `UserModel.extendSchema` in `initialize()`
-    - **user card visibility at runtime (no core change).** `userCard.visible` on the live block object follows `allowUserChoice`: set in `initialize()` from `PluginModel.getByName` (default `true` when the config cannot be read yet), updated in `onPluginConfigBeforeSave` from the new `configData`, and re-synced by every settings API call. In a multi-instance deployment another instance may show a stale card until its next settings API call or restart; this never changes which editor a user gets, because the settings API resolves the mode from fresh config
+    - **user setting.** Block `editMarkdown` holds the storage (`mode` string, default `''`) with no card of its own, added with `UserModel.extendSchema` in `initialize()`. The field renders inside the core Preferences card via `UserModel.extendDisplaySchema('preferences', ...)` (W-279): `inputType: 'select'`, options `''` "Site default", `visual` "Visual", `markdown` "Markdown", `dataPath: 'editMarkdown.mode'` keeps storage in the plugin namespace
+    - **field visibility at runtime.** The injected field's `userCard.visible` follows `allowUserChoice`: set in `initialize()` from `PluginModel.getByName` (default `true` when the config cannot be read yet), updated in `onPluginConfigBeforeSave` from the new `configData`, and re-synced by every settings API call. Write access follows automatically through `UserModel.isUserWritableBlock` (W-279). In a multi-instance deployment another instance may show a stale field until its next settings API call or restart; this never changes which editor a user gets, because the settings API resolves the mode from fresh config
     - **out of scope.** Image upload and image editing; real-time co-editing of one text; equation numbering and `mhchem`; syntax highlighting in code blocks; HTML storage
 - deliverables:
   - phase 1:
     - `plugins/edit-markdown/plugin.json`, `package.json`, `jest.config.cjs`, `.gitignore`, `README.md`, `docs/README.md`, `webapp/bump-version.conf`:
-      - manifest with icon, `jpulseVersion >=2.0.25`, `autoEnable: false`, config schema (`defaultMode`, `allowUserChoice`); `package.json` with `@jpulse-net/plugin-edit-markdown`, GitHub registry `publishConfig`, `test` script, no dependencies; `.gitignore` covers `tmp/`
+      - manifest with icon, `jpulseVersion >=2.0.26`, `autoEnable: false`, config schema (`defaultMode`, `allowUserChoice`); `package.json` with `@jpulse-net/plugin-edit-markdown`, GitHub registry `publishConfig`, `test` script, no dependencies; `.gitignore` covers `tmp/`
     - `plugins/edit-markdown/bin/build-assets`, `bin/build-assets.js`, `bin/build-versions.json`:
       - temp install of pinned tools, bundle, Vue/KaTeX shims and checks, CodeMirror check, license collection, `VERSION`, remote URL check, size report, temp folder removed
     - `plugins/edit-markdown/bin/src/`:
@@ -13072,6 +13061,60 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - docs: plugin `docs/README.md` developer guide; short pointers in `docs/genai-instructions.md` and `docs/front-end-development.md` (no work-item numbers)
     - v1 simplifications: link creation asks for the URL with `window.prompt` (the crepe link tooltip edits existing links); the heading button toggles H2
     - remaining for the user: manual check per spec (enable the plugin in Admin, demo page, user settings card shows/hides with `allowUserChoice`, light/dark theme, air-gapped network tab); plugin repo creation and npm publishing
+  - implementation notes 2026-12-08 to 2026-12-11 (SWE-2.1), all verified, plugin tests 213/213:
+    - token masking architecture: `maskTokens()` in `bin/src/markdown-dialect.js` masks token matches with `\uE002<n>\uE003` placeholders before parsing (after `maskMath`), so no markdown rule - including GFM autolinking and reference-link resolution - ever sees token internals; a restore plugin puts chips back in text positions and the verbatim source inside code and HTML. Verified empirically: `[[alias]]` survives a colliding `[alias]: url` reference definition in the same document (the definition line itself is still dropped, the documented reference-link limitation)
+    - the masking fixed silent save corruption of `[[https://twiki.org/][TWiki.org]]` forms: GFM autolink-literals ate trailing brackets and percent-encoded them into a broken href; round-trip is byte for byte
+    - chip UX: chips render as plain links (no pill styling, text cursor); hover or click opens the popup (copy / follow / edit / unwrap), mirroring crepe's link popup interaction model including hover persistence; delete unwraps to the label text instead of deleting the whole token; popup buttons use mousedown preventDefault so undo keeps working; the popup clamps to the viewport
+    - user setting migrated from the spec'd plugin userCard to a field in the core Preferences card, driving the framework's `extendDisplaySchema` work (W-279); the spec bullets above are updated to match
+    - demo page resolves wiki targets through `jPulse.markdown.wikiTarget` (framework v2.0.26): the plugin depends on `jpulseVersion >=2.0.26` accordingly
+    - plugin repo created by the user 2026-12-11: `github.com/jpulse-net/plugin-edit-markdown`, branch main; built bundle committed so a clone is runnable without a build step
+    - bump-version.conf scoped: `bin/build-assets` (extensionless) and `bin/src/*.css` added; tests scoped to unit/setup/integration so `tests/fixtures/` roundtrip data is never rewritten; redundant single-star patterns dropped after the framework `**/` glob fix
+
+
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-281, v2.0.27, 2026-12-11: jPulse.UI dialog: treat contenteditable as an editable field in _trapFocus
+- status: 🚧 IN_PROGRESS
+- type: Bugfix
+- objectives:
+  - a rich-text editor using a contenteditable surface inside a dialog receives normal typing, Enter, and caret/movement keys, so editing Markdown visually in a modal does not close the dialog or lose text
+  - implement the behavior once in the framework keyboard handler, so neither plugins nor sites need per-dialog keydown patches
+  - preserve the existing dialog keyboard contract outside editable fields: first-letter footer shortcuts, Enter on the default button, arrow-key background scroll prevention, Escape dismissal, and the Tab focus trap
+- prerequisits:
+  - W-048: `jPulse.UI` dialog widgets and `_trapFocus`
+  - W-178: modal keyboard early-return handling for `<input>` and `<textarea>`
+  - W-179: separate textarea and input handling for caret movement, in-field scrolling, and background scroll prevention
+  - W-280: edit-markdown plugin, first framework consumer with a ProseMirror/Milkdown contenteditable surface inside dialogs
+- rationale:
+  - `_trapFocus` only treated `INPUT`, `TEXTAREA`, and `SELECT` as editable. A focused contenteditable surface therefore fell through to the generic dialog keyboard handling
+  - the handler is capture-phase on `document`, so it runs before the editor or any bubble-phase listener can see or stop the event. Neither plugin nor site code can work around it
+  - plain letters fired footer button shortcuts: typing `c` clicked Cancel and `s` clicked Save, so the letter never reached the editor. Enter clicked the default button instead of inserting a newline. Arrow keys were canceled with `preventDefault`, so the caret and in-field scrolling did not work
+  - this is silent data-loss severity for rich-text editors in dialogs: a user types normal text and the dialog can close without the keystroke reaching the editor
+- features:
+  - editable detection uses `e.target.isContentEditable`, with a `closest('[contenteditable="true"]')` fallback, so both the editable root and descendants such as ProseMirror child elements are covered
+  - contenteditable is treated like `TEXTAREA` in the early-return guard for every key except Tab: the handler returns before `stopPropagation`, footer shortcuts, default-button Enter handling, and arrow-key `preventDefault`
+  - Escape handling is unchanged and still dismisses the top dialog; Tab remains inside the focus trap rather than being passed through to the editor
+  - existing behavior is unchanged for input, textarea, select, jpSelect/jpCombo, header controls, buttons, and non-editable dialog content
+  - regression coverage uses a nested contenteditable surface inside `confirmDialog`: a shortcut letter does not close the dialog, Enter does not activate the default footer button, and ArrowUp is not prevented
+- deliverables:
+  - `webapp/view/jpulse-common.js`:
+    - `_trapFocus` contenteditable detection and early-return guard
+  - `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`:
+    - contenteditable dialog regression tests for shortcut letters, Enter, and ArrowUp
+  - `docs/jpulse-ui-reference.md`:
+    - dialog keyboard reference updated: Enter, letter shortcuts, and arrow/page keys treat contenteditable surfaces as editable fields
+  - `docs/CHANGELOG.md`, `README.md`, `docs/README.md`:
+    - v2.0.27 release entry and Latest Release Highlights bullet
+- notes:
+  - verified live in BubbleMap 2026-12-11 with a temporary patch, since reverted so BubbleMap `webapp/` stayed pristine: with the framework guard, letters insert as text, Enter inserts newlines, ArrowUp moves the caret, and dirty tracking/footer buttons behave normally; without it, typing a shortcut letter can silently close the dialog
+  - verified in the framework 2026-12-11: `npx jest webapp/tests/unit/utils/jpulse-ui-widgets.test.js --runInBand` passes 99/99
+  - the fix belongs in the framework because the capture-phase document handler runs before plugin or site code can intercept the key
+  - release prep 2026-12-11: `tt-git-diff.txt` reviewed; the implementation, regression tests, UI-reference update, and this work item match. The release-preparation test run was skipped per user because the user had already run the tests
 
 
 
@@ -13108,7 +13151,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-279, v2.0.26, 2026-12-11
+- assume W-281, v2.0.27, 2026-12-11
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -13116,7 +13159,7 @@ release prep:
 - append to ai-log.txt
 
 plugin release prep:
-- assume W-268, v1.0.22, 2026-10-16
+- assume W-280, v1.0.0, 2026-12-11
 - review tt-git-diff.txt for accuracy and completeness of work item
 - review work item and design doc if it matches actual code & fix if needed
 - 3 plugin README.md & docs/README.md: add release to Plugin releases section
@@ -13128,12 +13171,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.26 2026-12-11
+node bin/bump-version.js 2.0.27 2026-12-11
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.26; git push origin main --tags
+git tag v2.0.27; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown

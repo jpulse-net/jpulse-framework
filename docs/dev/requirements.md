@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Requirements Document v2.0.26
+# jPulse Docs / Dev / Requirements Document v2.0.27
 
 Strategic requirements and specifications for the jPulse Framework, targeting enterprise and government organizations with focus on security, scalability, and maintainability.
 

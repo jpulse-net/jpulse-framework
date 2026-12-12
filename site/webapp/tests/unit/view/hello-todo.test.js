@@ -3,7 +3,7 @@
  * @tagline         Starter unit tests for the HelloTodo example views
  * @description     Demonstrates fast structural checks for site-rendered views
  * @file            site/webapp/tests/unit/view/hello-todo.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/site/webapp/tests
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

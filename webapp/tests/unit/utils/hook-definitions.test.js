@@ -5,7 +5,7 @@
  *                  is not marked planned has a matching execute/executeFirst/executeForPlugin
  *                  call site, so the catalog cannot silently lie about hooks that never fire.
  * @file            webapp/tests/unit/utils/hook-definitions.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

@@ -4,7 +4,7 @@
 # @tagline         Count lines of code in the project
 # @description     Count lines of code in the project
 # @file            bin/loc
-# @version         2.0.26
+# @version         2.0.27
 # @release         2026-12-11
 # @dependency      cloc (https://github.com/AlDanial/cloc)
 # @repository      https://github.com/jpulse-net/jpulse-framework

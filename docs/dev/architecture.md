@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Architecture v2.0.26
+# jPulse Docs / Dev / Architecture v2.0.27
 
 Comprehensive overview of the jPulse Framework's system architecture, design decisions, and extensibility patterns.
 

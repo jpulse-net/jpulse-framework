@@ -1,4 +1,4 @@
-# jPulse Framework / Plugins / Hello-World / README v2.0.26
+# jPulse Framework / Plugins / Hello-World / README v2.0.27
 
 A reference implementation plugin for the jPulse Framework that demonstrates the plugin infrastructure.
 

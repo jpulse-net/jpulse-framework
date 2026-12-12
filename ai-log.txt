@@ -587,3 +587,59 @@ Release prep proper: work item features and deliverables updated to cover the fu
 
 
 ============================================================
+2026-12-11 13:13
+
+released:
+
+git commit -F commit-message.txt
+[main ca0f3164f] W-279, v2.0.26, 2026-12-11: user settings: extend display schema; markdown: wiki-links, custom tokens, link targets
+git tag v2.0.26; git push origin main --tags
+c80d5d369..ca0f3164f main -> main, new tag v2.0.26
+
+v2.0.26 is on main at ca0f3164f and the tag is on the remote. The user split ai-log.txt: entries through 2026-11 moved to ai-log-2026-11.txt; ai-log.txt continues from 2026-12. The commit's 405 files are mostly the log split plus the version bump. The release unblocks the edit-markdown plugin v1.0.0 release, whose jpulseVersion >=2.0.26 gate is now satisfiable.
+
+
+============================================================
+2026-12-11 13:51
+
+released and published:
+
+git commit -F commit-message.txt
+[main (root-commit) 4fe214a] W-280, v1.0.0, 2026-12-11: edit-markdown plugin: WYSIWYG editor with Markdown storage
+git tag v1.0.0; git push origin main --tags - new branch main, new tag v1.0.0
+npm publish - @jpulse-net/plugin-edit-markdown@1.0.0 on npm.pkg.github.com, 139 files, 253.7 kB
+
+plugin-edit-markdown v1.0.0 is published - the first rich-text editor in the jPulse ecosystem, and the reference implementation for how a plugin ships a large browser library. What it is and why it exists:
+
+Purpose. Sites need users to edit Markdown without knowing Markdown (first consumer: BubbleMap T-215 bubble details). The plugin gives a visual WYSIWYG editor with one framework call - jPulse.UI.editMarkdown.load() then .create(element, options) - while storage stays Markdown only. Users of the visual editor, users of the plain textarea, and AI agents all read and write the same text, and diffs stay meaningful. It is a plugin, not core: sites without rich editing do not pay for the bundle.
+
+Architecture. Milkdown Crepe (Markdown-native: remark parser/serializer on ProseMirror) is bundled with esbuild into one IIFE script plus one CSS file, committed under webapp/static/assets/edit-markdown/ with 108 license files - no CDN, no runtime dependencies, air-gapped installs work. Vue and KaTeX are NOT bundled: esbuild shims map their imports to the framework's window.Vue and window.katex (build fails otherwise). bin/build-assets temp-installs pinned versions into a throwaway tmp/ on library upgrade only; nothing builds on install. The bundle is committed, so a clone is runnable as-is.
+
+The hard problem: faithful round-trips. Milkdown's serializer reformats untouched text (bullet markers, table padding, escapes), which would make every save a full-document diff. Solution: minimalSave parses the original with remark, matches old and new top-level blocks by longest common subsequence with position-stripped AST equality, and keeps unchanged blocks byte for byte - lists and tables go one level deeper, so editing one item or cell changes only its lines. Round-trip gate: 213 tests over 20 committed fixtures plus a production corpus; a no-edit save is byte-identical. Known limitation, accepted for v1: reference-style links do not survive.
+
+Math. The editor derives its micromark tokenizer regexes at runtime from jPulse.markdown.math (INLINE_SOURCE/BLOCK_SOURCE/PREV_SOURCE), never copies them - editor and framework renderer cannot drift apart. Inline math typesets and switches to source while the cursor is inside; block math has a live preview.
+
+Custom tokens. A site registers inline syntax (wiki-links, mentions) as { name, pattern, render, onFollow }. Tokens are masked with private-use placeholders BEFORE parsing (after maskMath) and restored after it, so no markdown rule - GFM autolinking, reference-link resolution - can corrupt their internals; verified empirically against the colliding-reference-definition edge case. Chips render as plain links; hover or click opens a crepe-style popup (copy target, follow, edit raw, unwrap keeping the label); Mod+click follows directly. The same token shape renders server side through createRenderer({ tokens }) in framework v2.0.26.
+
+Modes and settings. Visual or Markdown mode per plugin default and per user choice, resolved by GET /api/1/edit-markdown/settings; the </> toolbar button switches an instance without touching the setting. The user setting renders inside the core Preferences card - the first consumer of the framework's extendDisplaySchema (W-279), with storage in the plugin namespace. One adapter (getText/setText/isDirty/getMode/setMode/focus/destroy) covers both modes, so a site's save logic has a single code path.
+
+Release facts. Root commit 4fe214a, 151 files. npm tarball @jpulse-net/plugin-edit-markdown@1.0.0 on npm.pkg.github.com: 139 files, 253.7 kB - plugin runtime, docs, translations, tests and fixtures. The jpulseVersion >=2.0.26 gate enforces the framework pairing at install time. This closes the W-279/W-280 release arc: framework and plugin shipped same-day, 2026-12-11.
+
+
+============================================================
+2026-12-11 22:52
+
+release prep:
+- assume W-281, v2.0.27, 2026-12-11
+- review tt-git-diff.txt for accuracy and completness of work item
+- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to ai-log.txt
+
+Reviewed tt-git-diff.txt against W-281. The snapshot is accurate for the item: webapp/view/jpulse-common.js has only the _trapFocus contenteditable guard, jpulse-ui-widgets.test.js adds the three confirmDialog regression tests, jpulse-ui-reference.md documents the editable-field behavior, and the W-281 item matches the implementation. The same snapshot also carries the already completed W-279/W-280 bookkeeping; that is outside W-281. Work item deliverables and notes were completed for the release docs without touching status or section placement.
+
+Release prep proper: added the v2.0.27 highlight to README.md and docs/README.md, added the v2.0.27 BUGFIX RELEASE section to docs/CHANGELOG.md, and rewrote commit-message.txt. The user-facing behavior documentation was already in docs/jpulse-ui-reference.md from the fix. No other docs needed changes: this is a keyboard behavior correction with no new API, CSS, translation, or configuration surface. Tests were not rerun in this pass per user instruction because the user had already run them; the focused jpulse-ui-widgets suite was verified earlier at 99/99. Title-line versions and @version/@release headers were not bumped. Nothing was committed.
+
+
+============================================================

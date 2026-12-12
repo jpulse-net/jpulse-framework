@@ -7,7 +7,7 @@
  *                   limiters, the detached send, and the mechanism-only contract (no status,
  *                   hasLocalPassword or restriction checks anywhere in this layer)
  * @file            webapp/tests/unit/model/user-password-reset.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

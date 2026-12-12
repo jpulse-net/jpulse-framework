@@ -3,7 +3,7 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -9505,10 +9505,17 @@ window.jPulse = {
                         return;
                     }
 
-                    // TEXTAREA: never preventDefault on Arrow/Page — the browser needs those for
-                    // caret line movement and in-field scrolling. (preventDefault here was a W-178
-                    // regression: up/down appeared to "do nothing" in dialog textareas.)
-                    if (e.target.tagName === 'TEXTAREA' && e.key !== 'Tab') {
+                    // TEXTAREA and contenteditable: never preventDefault on Arrow/Page — the
+                    // browser needs those for caret line movement and in-field scrolling.
+                    // (preventDefault here was a W-178 regression: up/down appeared to "do
+                    // nothing" in dialog textareas.) Contenteditable rich-text editors (e.g.
+                    // ProseMirror) are treated the same: without this, plain letters fire the
+                    // footer button shortcuts, Enter clicks the default button, and arrow keys
+                    // cannot move the caret, because this capture-phase handler runs before
+                    // the editor ever sees the key.
+                    const isCE = !!(e.target.isContentEditable
+                        || (typeof e.target.closest === 'function' && e.target.closest('[contenteditable="true"]')));
+                    if ((e.target.tagName === 'TEXTAREA' || isCE) && e.key !== 'Tab') {
                         return;
                     }
 

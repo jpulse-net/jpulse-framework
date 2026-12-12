@@ -1,4 +1,4 @@
-# jPulse Framework v2.0.26 Deployment Guide for %SITE_NAME%
+# jPulse Framework v2.0.27 Deployment Guide for %SITE_NAME%
 
 **Site Generated**: %GENERATION_DATE%
 **Deployment Type**: %DEPLOYMENT_TYPE%

@@ -3,7 +3,7 @@
  * @tagline         Unit tests for markdown controller ignore functionality
  * @description     Tests for .markdown [ignore] section pattern matching and filtering (W-120)
  * @file            webapp/tests/unit/controller/markdown-ignore.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

@@ -3,7 +3,7 @@
  * @tagline         Detects whether optional starter example files are installed
  * @description     Lets starter tests skip cleanly after a site removes an example
  * @file            site/webapp/tests/helpers/example-availability.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/site/webapp/tests
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

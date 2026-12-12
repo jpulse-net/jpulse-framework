@@ -4,7 +4,7 @@
  * @tagline         Initializes one site-owned documentation collection
  * @description     Interactive, additive scaffold for docs under docs/ with optional publishing
  * @file            bin/site-docs-init.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

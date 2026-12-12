@@ -3,7 +3,7 @@
  * @tagline         Helper script to find dynamic i18n key usage
  * @description     Standalone script to search for dynamic i18n key patterns
  * @file            webapp/tests/unit/i18n/find-dynamic-keys.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

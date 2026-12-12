@@ -1,4 +1,4 @@
-# %SITE_NAME% - Site based on jPulse Framework v2.0.26
+# %SITE_NAME% - Site based on jPulse Framework v2.0.27
 
 A production-ready jPulse Framework site created with `npx jpulse configure`.
 

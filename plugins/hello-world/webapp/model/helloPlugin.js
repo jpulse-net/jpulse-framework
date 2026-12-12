@@ -3,7 +3,7 @@
  * @tagline         Hello Plugin Data Model
  * @description     Simple data model demonstrating plugin structure
  * @file            plugins/hello-world/webapp/model/helloPlugin.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

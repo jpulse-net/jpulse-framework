@@ -1,6 +1,37 @@
-# jPulse Docs / Version History v2.0.26
+# jPulse Docs / Version History v2.0.27
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.27, W-281, 2026-12-11
+
+**Commit:** `W-281, v2.0.27, 2026-12-11: jPulse.UI dialog: treat contenteditable as an editable field in _trapFocus`
+
+**BUGFIX RELEASE**: Rich-text editors that use a contenteditable surface now receive normal typing, Enter, and caret/movement keys inside dialogs.
+
+**Objective**: A contenteditable editor inside a dialog fell through to generic dialog keyboard handling. Because `_trapFocus` listens in the capture phase on `document`, plain letters fired footer button shortcuts, Enter activated the default button, and arrow keys were canceled before the editor could see them.
+
+**Key features**:
+- Editable detection uses `e.target.isContentEditable`, with a `closest('[contenteditable="true"]')` fallback, so both the editable root and descendants such as ProseMirror child elements are covered
+- Contenteditable is treated like `<textarea>` for every key except Tab: the handler returns before `stopPropagation`, footer shortcuts, default-button Enter handling, and arrow-key `preventDefault`
+- Letters now reach the editor instead of clicking buttons such as Cancel or Save; Enter inserts a newline instead of activating the default button; arrow/page keys keep native caret movement and in-field scrolling
+- Escape still dismisses the top dialog, Tab remains inside the focus trap, and behavior outside editable fields is unchanged
+- Regression tests cover shortcut letters, Enter, and ArrowUp inside a nested contenteditable surface in `confirmDialog`
+
+**Documentation**: `docs/jpulse-ui-reference.md`
+
+**Files changed**:
+- `webapp/view/jpulse-common.js`: `_trapFocus` contenteditable detection and early-return guard
+- `webapp/tests/unit/utils/jpulse-ui-widgets.test.js`: contenteditable dialog regression tests
+- `docs/jpulse-ui-reference.md`: dialog keyboard behavior for contenteditable surfaces
+- `docs/dev/work-items.md`: W-281 features/deliverables as-built; status left IN_PROGRESS
+- `README.md`, `docs/README.md`: Latest Release Highlights — v2.0.27 / W-281
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-281
+- Version: v2.0.27
+- Release Date: 2026-12-11
 
 ________________________________________________
 ## v2.0.26, W-279, 2026-12-11

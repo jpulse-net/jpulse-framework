@@ -6,7 +6,7 @@
  *                   isLocked() / lockRemainingMs() helpers read lockedUntil against the clock
  *                   (see model/user.js, docs/security-and-auth.md#account-lockout)
  * @file            webapp/tests/unit/user/user-lockout-schema.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

@@ -3,7 +3,7 @@
  * @tagline         Tests additive site documentation initialization
  * @description     Uses isolated temporary site roots; never changes the live site
  * @file            webapp/tests/unit/bin/site-docs-init.test.js
- * @version         2.0.26
+ * @version         2.0.27
  * @release         2026-12-11
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/webapp/tests/unit/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

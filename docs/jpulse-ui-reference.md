@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.26
+# jPulse Docs / jPulse.UI Widget Reference v2.0.27
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -314,11 +314,11 @@ A control the helper cannot express is an element with class `jp-dialog-header-b
 - **Dialog stacking**: Multiple dialogs stack with automatic z-index management; only the topmost dialog responds to keyboard events. Alert, info, success, and confirm share one floor at 5000. A dialog opened on top of another starts 50 higher than the current top overlay. Content inside the dialog uses local z-index 0–48. A menu portaled out of the dialog uses offset 40 of that dialog.
 - **HTML support**: Message content supports simple HTML (site owner controlled)
 - **Keyboard navigation** (all dialog types):
-  - **Enter**: activates the default button (last button, or `defaultButton` option); excluded inside `<textarea>`. Enter or Space on a focused header control activates that control instead
+  - **Enter**: activates the default button (last button, or `defaultButton` option); excluded inside `<textarea>` and contenteditable surfaces. Enter or Space on a focused header control activates that control instead
   - **ESC** and the header ×: close the dialog with `cancelled: true` and `button: 'ESC'`
-  - **Letter keys**: first letter of each button label activates it (e.g. `o` → OK, `c` → Cancel); inactive while focus is in an input/select/textarea
+  - **Letter keys**: first letter of each button label activates it (e.g. `o` → OK, `c` → Cancel); inactive while focus is in an input/select/textarea or contenteditable surface
   - **Left / Right arrows**: move focus between buttons in the button row
-  - **Up / Down / Page Up / Page Down**: With focus in a **`<textarea>`**, keys are left entirely to the browser (line/caret movement and in-field scrolling). With focus in an **`<input>`** (except `type="number"` / `type="range"`), scroll-type keys use `preventDefault` only so the **page behind the modal does not scroll** while other keys still reach the field (e.g. tagInput suggestions). With focus on a **jpSelect** trigger (or its portaled dropdown), **Enter / Space / arrows** reach the widget. With focus on other controls (e.g. dialog buttons), Up/Down are consumed so the background does not scroll.
+  - **Up / Down / Page Up / Page Down**: With focus in a **`<textarea>`** or **contenteditable surface**, keys are left entirely to the browser (line/caret movement and in-field scrolling). With focus in an **`<input>`** (except `type="number"` / `type="range"`), scroll-type keys use `preventDefault` only so the **page behind the modal does not scroll** while other keys still reach the field (e.g. tagInput suggestions). With focus on a **jpSelect** trigger (or its portaled dropdown), **Enter / Space / arrows** reach the widget. With focus on other controls (e.g. dialog buttons), Up/Down are consumed so the background does not scroll.
   - **Tab / Shift+Tab**: cycle through all focusable elements (inputs + buttons); wraps at boundaries
 - **Focus management**: Initial focus goes to first `<input>`/`<select>` in the dialog, or the default button if no inputs are present; focus is restored to the triggering element when the dialog closes
 - **Default button styling**: default button has a visible at-rest ring indicator; all buttons have an enhanced focus ring
@@ -800,7 +800,7 @@ Attach a **string-array suggestion pool** to an **already initialized** tagInput
 
 **Parameters:** `selectorOrElement` (string|Element) — the same value-store `<input>` passed to `init`. `suggestions` (`string[]` | `null`) — pool of tag strings, or clear.
 
-**Optional attributes on the value input:** `data-suggest-min` — minimum **trimmed** length of the typing buffer before the input-filtered list opens (default `2`). ArrowDown still opens the full list (minus tags already on the chip list) regardless of length. While the dropdown is open, the wrapper has `data-suggest-open="1"` (optional hook for site code). **`confirmDialog` / modals:** `_trapFocus` allows keys to reach `<input>` / `<textarea>` so tag suggestions work; **`<textarea>`** does not use `preventDefault` on arrow/page keys (native line/caret behavior). For **`<input>`** (not `number`/`range`), scroll keys use `preventDefault` only so the page behind the overlay does not scroll.
+**Optional attributes on the value input:** `data-suggest-min` — minimum **trimmed** length of the typing buffer before the input-filtered list opens (default `2`). ArrowDown still opens the full list (minus tags already on the chip list) regardless of length. While the dropdown is open, the wrapper has `data-suggest-open="1"` (optional hook for site code). **`confirmDialog` / modals:** `_trapFocus` allows keys to reach `<input>` / `<textarea>` / contenteditable surfaces so tag suggestions and rich-text editors work; **`<textarea>`** and contenteditable surfaces do not use `preventDefault` on arrow/page keys (native line/caret behavior). For **`<input>`** (not `number`/`range`), scroll keys use `preventDefault` only so the page behind the overlay does not scroll.
 
 **Example:**
 ```javascript

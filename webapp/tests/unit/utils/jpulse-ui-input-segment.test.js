@@ -3,13 +3,13 @@
  * @tagline         Unit Tests for jPulse.UI.input.segment
  * @description     Tests for segment init, keyboard, set/value, and form get/set
  * @file            webapp/tests/unit/utils/jpulse-ui-input-segment.test.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.27, Grok 4.7
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
@@ -34,6 +34,7 @@ global.KeyboardEvent = dom.window.KeyboardEvent;
 const jpulseCommonPath = path.join(process.cwd(), 'webapp/view/jpulse-common.js');
 let jpulseCommonContent = fs.readFileSync(jpulseCommonPath, 'utf8');
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.controller\.handlebar\.date\.fromNow\}\}/g, '{}');
+jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.keyNames\}\}/g, '{}'); // W-285: subtree embed, same treatment as fromNow
 
 const context = vm.createContext(window);
 vm.runInContext(jpulseCommonContent, context);

@@ -3,13 +3,13 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
  */
 
 window.jPulse = {
@@ -877,6 +877,17 @@ window.jPulse = {
     // ============================================================
 
     device: {
+        /**
+         * W-285: whether the client platform is macOS/iOS (uses ⌘⌥⇧ shortcut glyphs).
+         * userAgentData.platform with navigator.platform fallback - more reliable than
+         * the UA-string sniffing of detectOs().
+         * @returns {boolean}
+         */
+        isMac: () => {
+            const platform = navigator.userAgentData ? navigator.userAgentData.platform : navigator.platform;
+            return /Mac|iPhone|iPod|iPad/i.test(platform || '');
+        },
+
         isMobile: () => window.innerWidth <= 768,
         isTablet: () => window.innerWidth > 768 && window.innerWidth <= 1024,
         isDesktop: () => window.innerWidth > 1024,
@@ -904,6 +915,86 @@ window.jPulse = {
             if (ua.includes('Android')) return 'android';
             if (ua.includes('iPhone') || ua.includes('iPad')) return 'ios';
             return 'unknown';
+        },
+
+        /**
+         * W-285: localized keyboard key names, embedded once at serve time as a JSON
+         * literal via the i18n subtree-embed syntax (same pattern as `_i18nFromNow`).
+         * Consumed by `jPulse.device.kbdLabel`; English fallbacks are baked into
+         * the label logic, so a missing embed degrades to English rather than breaking.
+         * @private
+         */
+        _keyNames: {{i18n.keyNames}},
+
+        /**
+         * W-285: render a keyboard shortcut for the client platform and UI language,
+         * e.g. 'ctrl+shift+1' → '⌘⇧1' on macOS, 'Ctrl+Shift+1' / 'Strg+Umschalt+1'
+         * elsewhere. Client mirror of the server `%DYNAMIC{kbd}%` generator: same
+         * canonical modifier order (control, ctrl, alt, shift), same glyph and arrow
+         * substitution, same keyNames localization. Use for tooltips and menu labels;
+         * use `%DYNAMIC{kbd}%` in markdown docs.
+         * @param {string} keys - e.g. 'ctrl+b', 'ctrl+shift+alt+1', 'enter'
+         * @returns {string} Plain-text label (no markup)
+         */
+        kbdLabel: (keys) => {
+            if (!keys || typeof keys !== 'string') {
+                return '';
+            }
+            const MODS = {
+                control: { mac: '\u2303', en: 'Ctrl' }, // ⌃ literal Control
+                ctrl:    { mac: '\u2318', en: 'Ctrl' }, // ⌘ the "mod" key
+                alt:     { mac: '\u2325', en: 'Alt' },  // ⌥
+                shift:   { mac: '\u21E7', en: 'Shift' } // ⇧
+            };
+            const ORDER = ['control', 'ctrl', 'alt', 'shift'];
+            const ARROWS = { up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192' };
+            const EN = {
+                enter: 'Enter', esc: 'Esc', tab: 'Tab', space: 'Space', backspace: 'Backspace',
+                delete: 'Delete', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown'
+            };
+            const names = (jPulse.device._keyNames && typeof jPulse.device._keyNames === 'object')
+                ? jPulse.device._keyNames : {};
+
+            const parts = keys.toLowerCase().split('+').map(part => part.trim());
+            if (parts.length > 1 && parts[parts.length - 1] === '') {
+                parts.pop();
+                parts.push('plus');
+            }
+            const mods = [];
+            const plainKeys = [];
+            for (const part of parts) {
+                if (!part) {
+                    continue;
+                }
+                if (MODS[part] && !mods.includes(part)) {
+                    mods.push(part);
+                } else {
+                    plainKeys.push(part);
+                }
+            }
+            mods.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+
+            const renderKey = (key) => {
+                if (ARROWS[key]) {
+                    return ARROWS[key];
+                }
+                if (key === 'plus') {
+                    return '+';
+                }
+                if (EN[key]) {
+                    return names[key] || EN[key];
+                }
+                if (/^[a-z]$/.test(key)) {
+                    return key.toUpperCase();
+                }
+                return key.charAt(0).toUpperCase() + key.slice(1);
+            };
+
+            if (jPulse.device.isMac()) {
+                return mods.map(mod => MODS[mod].mac).join('') + plainKeys.map(renderKey).join('');
+            }
+            const textualMods = mods.map(mod => names[mod === 'control' ? 'ctrl' : mod] || MODS[mod].en);
+            return [...textualMods, ...plainKeys.map(renderKey)].join('+');
         }
     },
 
@@ -15122,6 +15213,15 @@ window.jPulse = {
         }
     }
 };
+
+// W-285: OS class on <html>, set immediately at parse time (script loads in <head>),
+// so .jp-kbd-mac/.jp-kbd-nonmac variants never flash the wrong platform. Pure CSS
+// hides the non-matching variant; the textual variant is the no-JS default.
+try {
+    document.documentElement.classList.add(jPulse.device.isMac() ? 'jp-os-mac' : 'jp-os-other');
+} catch (e) {
+    // documentElement not available yet; textual kbd variant remains visible
+}
 
 // ============================================================
 // Auto-initialize source code components when DOM is ready

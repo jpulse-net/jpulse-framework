@@ -3,13 +3,13 @@
  * @tagline         Common CSS of the jPulse Framework
  * @description     Component-based CSS for the jPulse Framework with framework/site separation
  * @file            webapp/view/jpulse-common.css
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
  */
 
 /* ========================================
@@ -5130,6 +5130,36 @@ body.jp-mobile-menu-open {
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
     -webkit-box-decoration-break: clone; /* make padding/background apply on every wrapped line */
     box-decoration-break: clone;
+}
+
+/* W-285: keyboard shortcut keys (%DYNAMIC{kbd}% in markdown docs).
+   Two variants are emitted server-side; pure CSS hides the one that does not
+   match the client platform (jp-os-mac on <html>, set by jpulse-common.js).
+   The textual variant is the default-visible one, so no-JS degrades gracefully. */
+.jp-kbd {
+    display: inline-block;
+    background: var(--jp-theme-bg-secondary, #f8f9fa);
+    color: var(--jp-theme-text-primary, #333);
+    border-radius: 3px;
+    padding: 0.2rem 0.2rem; /* matches .jp-markdown-content code */
+    font-size: 0.85em;
+    font-family: inherit; /* gray like inline code, but not monospace */
+    line-height: 1.4;
+    white-space: nowrap;
+    -webkit-box-decoration-break: clone; /* make padding/background apply on every wrapped line */
+    box-decoration-break: clone;
+}
+
+.jp-kbd-mac {
+    display: none;
+}
+
+html.jp-os-mac .jp-kbd-mac {
+    display: inline-block;
+}
+
+html.jp-os-mac .jp-kbd-nonmac {
+    display: none;
 }
 
 .jp-markdown-content pre code {

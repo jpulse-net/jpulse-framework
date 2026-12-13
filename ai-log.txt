@@ -643,3 +643,130 @@ Release prep proper: added the v2.0.27 highlight to README.md and docs/README.md
 
 
 ============================================================
+2026-12-11 23:00
+
+released:
+
+git commit -F commit-message.txt
+[main 21f1cdd3a] W-281, v2.0.27, 2026-12-11: jPulse.UI dialog: treat contenteditable as an editable field in _trapFocus
+git tag v2.0.27; git push origin main --tags
+ca0f3164f..21f1cdd3a main -> main, new tag v2.0.27
+
+v2.0.27 is on main at 21f1cdd3a and the tag is on the remote. The commit shows 402 files because the user ran the version bump in the same release pass; the functional change is small and focused. Rich-text editors using contenteditable inside dialogs now receive ordinary typing, Enter, and caret/movement keys instead of losing those keys to footer shortcuts, default-button activation, or arrow-key preventDefault. Escape, Tab trapping, and the existing input/textarea/jpSelect/jpCombo behavior are unchanged. This unblocks reliable BubbleMap/edit-markdown editing in modal dialogs without any plugin- or site-side keydown patch.
+
+
+============================================================
+2026-12-12 00:31
+
+plugin release prep:
+- assume W-282, v1.0.1, 2026-12-12
+- review work item if it matches actual code & fix if needed
+- plugin README.md & docs/README.md: add release to Plugin releases section
+- plugin commit-message.txt: update message
+- update ai-log.txt
+- test the plugin in BubbleMap before publish, then revert the copied files
+
+edit-markdown v1.0.1 is implemented and release-prepared. The root cause was broader than the initially suspected regex anchoring defect: grouping is now correct ((?:source)$, so the end anchor applies to the whole pattern), but Milkdown nodeRule also treats capture group 1 as node content. That convention silently broke both custom tokens without a useful first capture and inline math, whose group 1 is the opening-context prefix. Direct ProseMirror InputRule instances now create token and math atoms from the intended match text. BubbleMap's exact integration-shaped two-alternative pattern is covered for pipe and TWiki-style forms.
+
+Paste and insertion are fixed at their actual architecture points. Plain-text paste is math/token-masked before Markdown parsing so emphasis, autolinking, links, and math cannot corrupt token internals; HTML, file, and code-block paste fall through to Crepe. Programmatic insertion uses an appendTransaction scan limited to inserted ranges, so existing intentionally escaped bracket text is not re-tokenized and inline code/code blocks stay literal. The visual editor now honors placeholder through Crepe's document-mode placeholder decoration. Mod+S/Mod+Enter stop propagation in the editor key handler, and Escape stops propagation when it invokes onCancel. Literal bracket escaping was reviewed and accepted as intentional because it prevents later reinterpretation as links or token syntax.
+
+The framework floor is jpulseVersion >=2.0.27 so modal visual editors get the W-281 contenteditable-safe dialog keyboard behavior. The asset build now sets esbuild legalComments: 'none'; license texts remain collected in webapp/static/assets/edit-markdown/licenses/, while the generated JavaScript no longer embeds source headers or license-comment blocks that create noisy version/date diffs. The committed browser bundle and VERSION metadata were rebuilt.
+
+Verification: npx jest plugins/edit-markdown --runInBand passes 220/220 in 4/4 suites after the final bundle rebuild. The user also sanity-tested /jpulse-plugins/edit-markdown.shtml successfully in the browser. tt-git-diff.txt was reviewed as accurate and scoped: intended source, test, documentation, manifest-floor, build-script, bundle, and VERSION changes only; edit-markdown.css and license files unchanged. W-282 was filled in without changing status or section placement. Plugin README.md and docs/README.md gained the v1.0.1 Plugin releases entry, and commit-message.txt was prepared in the established format. package/plugin version fields and all @version/@release headers remain untouched for the maintainer's bump script. No git commands were run.
+
+For the pre-publish BubbleMap test, the runtime overlay is small: copy plugin.json, webapp/view/jpulse-common.js, webapp/static/assets/edit-markdown/edit-markdown.js, and optionally webapp/static/assets/edit-markdown/VERSION from the framework checkout into BubbleMap's plugins/edit-markdown tree. bin/src, tests, docs, README, and commit-message are not runtime files. Restart BubbleMap and hard-refresh because jpulse-common.js is concatenated/cached and the browser may cache the bundle.
+
+
+============================================================
+2026-12-12 00:51
+
+- downstream tests all pass
+- plugin released and published
+
+git commit -F commit-message.txt
+[main 09e7a55] W-282, v1.0.1, 2026-12-12: edit-markdown plugin: custom token input/paste completion; editor integration fixes
+git tag v1.0.1; git push origin main --tags - 4fe214a..09e7a55 main -> main, new tag v1.0.1
+npm publish - @jpulse-net/plugin-edit-markdown@1.0.1 on npm.pkg.github.com
+
+plugin-edit-markdown v1.0.1 is released and published. Downstream BubbleMap tests all passed before release. The commit is 09e7a55 on main, tagged v1.0.1 and pushed. It shows 28 files changed because the maintainer ran the version bump in the same release pass; the functional change is the W-282 token/input-rule, paste/insertion, placeholder, keyboard-propagation, math-typing, framework-floor, documentation, and rebuilt-bundle set.
+
+npm published @jpulse-net/plugin-edit-markdown@1.0.1 to npm.pkg.github.com with public access. Tarball: 139 files, 255.4 kB compressed, 967.3 kB unpacked, shasum 349eb25bdccb85311668a177507540d8f980c2da. Contents include the plugin runtime, documentation, translations, tests and fixtures, the rebuilt 622.7 kB edit-markdown.js bundle, unchanged 16.9 kB CSS, VERSION metadata, and 100 collected dependency license files. The package version is 1.0.1 and the framework requirement is jpulseVersion >=2.0.27.
+
+
+============================================================
+2026-12-12 17:54
+
+plugin release prep:
+- assume W-283, v1.0.2, 2026-12-13
+- review tt-git-diff.txt for accuracy and completeness of work item
+- review work item and design doc if it matches actual code & fix if needed
+- 3 plugin README.md & docs/README.md: add release to Plugin releases section
+- 3 plugin commit-message.txt: update message
+- append to ai-log.txt
+
+edit-markdown v1.0.2 is release-prepared. tt-git-diff.txt (regenerated by the maintainer) was reviewed as accurate and scoped to W-283: slash-menu and math-hints wiring plus replaceEmptyBlock semantics and the divider command in bin/src/editor.js, keyboard containment and the no-op commit guard in bin/src/nodes.js, new modules bin/src/slash-menu.js and bin/src/math-hints.js, en/de menu/hint strings, menu/grid/hint/table CSS in jpulse-common.css, string wiring and containment fixes in jpulse-common.js, twenty new regression tests, user-facing docs, and the rebuilt bundle with VERSION. Nothing stray. One artifact worth knowing: the rebuild picked up prosemirror-transform 1.13.0 (transitive drift within semver range; license files swapped 1.12.8 to 1.13.0 accordingly) - accurate as bundled, not an intentional dependency change.
+
+The W-283 work item itself was out of date: features and deliverables still read spec/planned. They now document the work actually done, including the capture-phase document-listener containment architecture (chosen because prosemirror keymap plugins registered earlier would consume Enter first and props cannot stop DOM propagation), the explicit click-outside close, the two-character inline-hint threshold, the two-column menu trigger hints, the max-content menu width, the renderer-parity table styling with inverted zebra counting (prosemirror-tables keeps the header row inside the single tbody), the full-opacity divider override, and the two-class-specificity hint margin that crepe's .milkdown * reset otherwise beats. The release highlights in both plugin READMEs carry the same summary, and the docs runCommand row gained mathBlock and divider.
+
+Verification: npx jest plugins/edit-markdown --runInBand passes 240/240 in 4/4 suites after all documentation edits; no source changed since the last rebuild, so the committed bundle is current. commit-message.txt is prepared in the established format. package/plugin version fields and all @version/@release headers remain untouched for the maintainer's bump script. No git commands were run.
+
+
+============================================================
+2026-12-12 18:05
+
+released (git commit cbe1c69, tag v1.0.2, npm publish output pasted)
+
+plugin-edit-markdown v1.0.2 is released and published. The commit is cbe1c69 on main, tagged v1.0.2 and pushed - 31 files changed because the maintainer ran the version bump in the same release pass. npm published @jpulse-net/plugin-edit-markdown@1.0.2 to npm.pkg.github.com: 139 files, 263.0 kB compressed, 1.0 MB unpacked, shasum 01a758f64ee99685c00923dfd12c0d496479861f.
+
+
+============================================================
+2026-12-12 19:44
+
+plugin release prep:
+- assume W-284, v1.0.3, 2026-12-13
+- review tt-git-diff.txt for accuracy and completeness of work item
+- review work item and design doc if it matches actual code & fix if needed
+- plugin README.md & docs/README.md: add release to Plugin releases section
+- plugin commit-message.txt: update message
+- append to ai-log.txt
+
+edit-markdown v1.0.3 is release-prepared. tt-git-diff.txt was reviewed as accurate, current, and scoped to W-284: the strike input rule and command case, paste-link handling, insertTokenAndPin with the jp-emd-token-create coordination event, and the pinned popup state machine in bin/src/editor.js; token menu item construction and the token apply flow in bin/src/slash-menu.js; the strike button definition, toolbar default entry, and tokenPopup string threading in jpulse-common.js; en/de strike and popup strings; slash-menu metadata on the demo page wiki token; twelve new regression tests plus harness expansion and toolbar-count updates in client.test.js; user-facing documentation of token metadata, strikethrough, and paste-link in docs/README.md; and the rebuilt bundle with VERSION (no dependency drift this time - only builtAt changed). Nothing stray; the insertSelection end: 9 fix is included.
+
+The W-284 work item was updated to document the work actually done before this prep: features and deliverables now record the implementation as built, including the synchronous auto-form scan that makes the chip available inside the insertion dispatch, the CustomEvent coordination channel (chosen because ProseMirror does not expose node views), the pinned-mode semantics, the strike_through mark name discovery, the insertSelection indexing correction caught in browser verification ({ start: 2, end: 9 } covers all of #target in [[#target]]; the upstream example's end: 8 covered only #targe), the dev-server view-cache caveat for the demo page metadata, and the GFM autolink interaction that makes paste-link observable only with a selection. Browser verification on the live demo page confirmed the menu item with [[ hint, the pinned editor preselection, Enter commit, Escape removal, and the strike toolbar button; typing conversion of ~~ is unit-test covered because synthetic browser input cannot replicate per-keystroke input rules.
+
+Verification: npx jest plugins/edit-markdown passes 252/252 in 4/4 suites after all edits; no source changed since the last rebuild, so the committed bundle is current. Release entries added to the Plugin releases sections of both plugin READMEs. commit-message.txt is prepared in the established format. package/plugin version fields and all @version/@release headers remain untouched for the maintainer's bump script. No git commands were run.
+
+
+============================================================
+2026-12-12 19:52
+
+released (git commit 5ac26a2, tag v1.0.3, npm publish output pasted)
+
+plugin-edit-markdown v1.0.3 is released and published. The commit is 5ac26a2 on main, tagged v1.0.3 and pushed - 30 files changed because the maintainer ran the version bump in the same release pass. npm published @jpulse-net/plugin-edit-markdown@1.0.3 to npm.pkg.github.com: 139 files, 266.2 kB compressed, 1.0 MB unpacked, shasum c1569464662fbf24e55e7e638b1afe0c65f34c89. Bundle is 635.9 kB.
+
+
+============================================================
+2026-12-13 00:25
+
+framework release prep:
+- assume W-285, v2.0.28, 2026-12-13
+- review tt-git-diff.txt for accuracy and completeness of work item
+- update features & deliverables in work item if needed
+- update README.md, docs/README.md release highlights, docs/CHANGELOG.md
+- update commit-message.txt
+- append to ai-log.txt
+
+jPulse Framework v2.0.28 is release-prepared. What W-285 built: an os-aware keyboard shortcut feature spanning docs and live UI. A docs author writes %DYNAMIC{kbd keys="ctrl+shift+r"}% once in any docs namespace and every reader sees the shortcut rendered for their own platform - macOS glyphs without separator (Cmd+Shift as glyphs), localized modifier names with + elsewhere (Ctrl+Shift+R / Strg+Umschalt+R) in the reader's user-specified UI language. The architecture follows a hard constraint: the reader's OS is only knowable in the browser, the reader's language only on the server. So the server emits both variants fully localized per request (the %DYNAMIC pipeline already expanded per request after cache retrieval; req was threaded through so generators can localize), and jpulse-common.js detects the platform once at parse time and sets jp-os-mac/jp-os-other on the html element, hiding the wrong variant with pure CSS - no hydration logic, no flash, and the textual variant is the understandable no-JS default. ctrl means the mod key (Cmd on macOS, matching editor semantics), modifier order canonicalizes, arrows render as glyphs needing no translation, single keys get the same inline pill styling. For live UI the wave added jPulse.device.isMac() and jPulse.device.kbdLabel() - the client mirror for tooltips and menus - with keyNames translations embedded at serve time as a JSON subtree (the W-185 fromNow pattern) so plugins never implement shortcut rendering again; the edit-markdown plugin's own MODIFIERS/isMacPlatform/shortcutLabel trio was deleted in the same wave under W-286.
+
+Design evolved in review, worth remembering: the kbd pill styling started as a bordered keycap look and was flattened to gray inline-code-like styling on user review - a combination like Ctrl+Alt+Shift+1 in keycap style read as one physical key. The initial jPulse.system namespace was abandoned before ever shipping: jPulse.device already owned platform detection (detectOs, detectBrowser), and keyboard is a device; shortcutLabel was renamed kbdLabel. The translation taxonomy was simplified on user review from modifierKeys+keyNames sibling blocks into one merged keyNames block - modifier-ness is fully encoded in the generator (canonical ordering, glyph substitution), so the split bought nothing. That merge is a deliberate breaking change for the two-day-old modifierKeys block (user decision: only two user-controlled deployments, no compat shim); edit-markdown <= 1.0.3 tooltip labels require edit-markdown >= 1.0.4.
+
+Two ride-along fixes shipped in the same release. Log verbosity: LogController.sanitizeMessage() existed but was never wired in, so multi-thousand-character error dumps (a handlebar error interpolating a whole file) landed in the log untruncated; it is now called in all five logging methods. And a latent framework bug surfaced by the user's report of inverted rendering in the kbd examples table: %DYNAMIC tokens matched correctly by regex but were replaced with a plain string replace, which always hits the first occurrence of the token text - when the same token appeared escaped-first and live-second (exactly what a documentation table does), the expansion landed on the escaped occurrence and the live one stayed literal. Output is now rebuilt from match positions, fixing all %DYNAMIC generators retroactively.
+
+tt-git-diff.txt was reviewed as accurate and scoped to W-285: kbd generator, req threading, and positional %DYNAMIC replacement in controller/markdown.js; merged keyNames in en/de.conf; isMac/kbdLabel/_keyNames embed/jp-os bootstrap in jpulse-common.js; jp-kbd styling in jpulse-common.css; sanitizeMessage wired into all five log methods in controller/log.js; kbd and positional tests in markdown.test.js; kbdLabel tests plus the loader keyNames replacement in jpulse-common.test.js and the same one-line replacement in exactly 18 other raw-eval test files (the work item said 16 - corrected); the kbd spec in markdown-docs.md; the hard-refresh conversion in site-navigation.md; the Device Utilities section in front-end-development.md. Nothing stray; the two reverted string-inspection-only test files correctly absent.
+
+One test issue fixed during prep: markdown-math-published-docs.test.js flagged $-spans in dev/work-items.md (W-284 entry prose). Fixed by adding dev/work-items.md to the test's ignore list - internal dev tracking, same class as the already-ignored dev/roadmap.md and dev/design/; policing dollar-sign prose in dev notes would be permanent noise. Recorded in the W-285 deliverables.
+
+Verification: full unit suite green after the exclusion (was 4445/4446 with only the pre-existing stray-dollar failure). Release highlight added to README.md and docs/README.md; CHANGELOG.md section written in the established format (title advanced to v2.0.28 - the bump script does not touch that file); commit-message.txt prepared in the established format. Version fields and all @version/@release headers remain untouched for the maintainer's bump script. No git commands were run.
+
+
+============================================================

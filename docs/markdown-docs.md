@@ -1,4 +1,4 @@
-# jPulse Docs / Markdown Documentation System v2.0.27
+# jPulse Docs / Markdown Documentation System v2.0.28
 
 **For Site Developers**
 
@@ -323,6 +323,37 @@ Use the `%DYNAMIC{plugins-list-table}%` token to show plugins.
 ```
 
 The backtick-prefixed token will not be processed and displays literally.
+
+### Keyboard Shortcuts: `%DYNAMIC{kbd}%`
+
+The `kbd` generator renders a keyboard shortcut for the reader's platform and UI language. Write the shortcut once:
+
+```markdown
+Press `%DYNAMIC{kbd keys="ctrl+shift+r"}%` to hard-refresh.
+```
+
+A reader on macOS sees glyphs (%DYNAMIC{kbd keys="ctrl+shift+r"}%, rendered live here); readers on other platforms see localized modifier names - `Ctrl+Shift+R` in English, `Strg+Umschalt+R` in German - following the reader's user-specified UI language. The rendering can never be wrong for the reader's platform: the server emits both variants, the browser detects the operating system, and pure CSS hides the variant that does not apply.
+
+#### Keys syntax
+
+`%DYNAMIC{kbd keys="modifier+modifier+key"}%`
+
+- **Modifiers**: `ctrl` is the primary "mod" key — it renders as `⌘` on macOS and as the localized `Ctrl`/`Strg` elsewhere, which is what virtually all web-app shortcuts want. Use `alt` (⌥) and `shift` (⇧) for the others. The rare literal Control key is available as `control` (⌃ on macOS). Modifier order is canonical regardless of the order you write them: `%DYNAMIC{kbd keys="shift+ctrl+1"}%` and `%DYNAMIC{kbd keys="ctrl+shift+1"}%` render identically
+- **Named keys**: `enter`, `esc`, `tab`, `space`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown` — localized via `keyNames` translations (e.g. `Eingabetaste` in German)
+- **Arrows**: `up`, `down`, `left`, `right` render as glyphs `↑↓←→` on all platforms
+- **Letters and digits**: single letters render uppercase (`ctrl+b` → `Ctrl+B`), digits as-is; a trailing `+` means the plus key itself (`ctrl++` → `Ctrl++`)
+- **Anything else** passes through capitalized (`ctrl+f5` → `Ctrl+F5`)
+
+Examples:
+
+| You write | Rendered live (adapts to your platform) | Windows/Linux form in English |
+|-----------|---------------------------------------|-------------------------------|
+| `%DYNAMIC{kbd keys="ctrl+b"}%` | %DYNAMIC{kbd keys="ctrl+b"}% | Ctrl+B |
+| `%DYNAMIC{kbd keys="ctrl+shift+alt+1"}%` | %DYNAMIC{kbd keys="ctrl+shift+alt+1"}% | Ctrl+Alt+Shift+1 |
+| `%DYNAMIC{kbd keys="enter"}%` | %DYNAMIC{kbd keys="enter"}% | Enter |
+| `%DYNAMIC{kbd keys="ctrl+up"}%` | %DYNAMIC{kbd keys="ctrl+up"}% | Ctrl+↑ |
+
+Single keys without modifiers (`%DYNAMIC{kbd keys="esc"}%`) are useful too: they give every key reference in your docs consistent `<kbd>` styling.
 
 ## Configuration File: `.markdown`
 

@@ -1,4 +1,4 @@
-# jPulse Docs / Sidebar Components Guide v2.0.27
+# jPulse Docs / Sidebar Components Guide v2.0.28
 
 Guide to creating custom sidebar components for the jPulse Framework.
 

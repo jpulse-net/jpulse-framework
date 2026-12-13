@@ -3,13 +3,13 @@
  * @tagline         Unit Tests for jPulse Common Client-Side Utilities
  * @description     Tests for client-side JavaScript utilities in jpulse-common.js
  * @file            webapp/tests/unit/utils/jpulse-common.test.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 1.7, Claude Sonnet 4
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
@@ -39,6 +39,12 @@ let jpulseCommonContent = fs.readFileSync(jpulseCommonPath, 'utf8');
 // valid empty-object literal so the JS parses. Tests exercise the English fallback path.
 jpulseCommonContent = jpulseCommonContent.replace(
     /\{\{i18n\.controller\.handlebar\.date\.fromNow\}\}/g,
+    '{}'
+);
+
+// W-285: same treatment for the `keyNames` subtree embed consumed by jPulse.device.kbdLabel
+jpulseCommonContent = jpulseCommonContent.replace(
+    /\{\{i18n\.keyNames\}\}/g,
     '{}'
 );
 
@@ -652,6 +658,67 @@ describe('jPulse Client-Side Utilities', () => {
                 .toBe('alice · 2m ago');
             expect(`bob · ${window.jPulse.date.formatFromNow(bob, { now, format: 'long 1' })}`)
                 .toBe('bob · just now');
+        });
+    });
+
+    describe('jPulse.device.kbdLabel (W-285)', () => {
+        const originalIsMac = window.jPulse.device.isMac;
+        const originalKeyNames = window.jPulse.device._keyNames;
+
+        afterEach(() => {
+            window.jPulse.device.isMac = originalIsMac;
+            window.jPulse.device._keyNames = originalKeyNames;
+        });
+
+        test('renders localized textual modifiers on non-mac (English fallback)', () => {
+            window.jPulse.device.isMac = () => false;
+            expect(window.jPulse.device.kbdLabel('ctrl+shift+1')).toBe('Ctrl+Shift+1');
+            expect(window.jPulse.device.kbdLabel('ctrl+b')).toBe('Ctrl+B');
+            expect(window.jPulse.device.kbdLabel('ctrl+alt+3')).toBe('Ctrl+Alt+3');
+        });
+
+        test('renders glyphs on mac', () => {
+            window.jPulse.device.isMac = () => true;
+            expect(window.jPulse.device.kbdLabel('ctrl+shift+1')).toBe('\u2318\u21E71');
+            expect(window.jPulse.device.kbdLabel('ctrl+alt+3')).toBe('\u2318\u23253');
+            expect(window.jPulse.device.kbdLabel('ctrl+b')).toBe('\u2318B');
+        });
+
+        test('canonicalizes modifier order regardless of input order', () => {
+            window.jPulse.device.isMac = () => false;
+            expect(window.jPulse.device.kbdLabel('shift+ctrl+1')).toBe('Ctrl+Shift+1');
+        });
+
+        test('renders named keys, arrows, letters, plus', () => {
+            window.jPulse.device.isMac = () => false;
+            expect(window.jPulse.device.kbdLabel('enter')).toBe('Enter');
+            expect(window.jPulse.device.kbdLabel('ctrl+up')).toBe('Ctrl+\u2191');
+            expect(window.jPulse.device.kbdLabel('ctrl++')).toBe('Ctrl++');
+            expect(window.jPulse.device.kbdLabel('ctrl+f5')).toBe('Ctrl+F5');
+        });
+
+        test('uses embedded keyNames translations when present', () => {
+            window.jPulse.device.isMac = () => false;
+            window.jPulse.device._keyNames = { ctrl: 'Strg', alt: 'Alt', shift: 'Umschalt', enter: 'Eingabetaste' };
+            expect(window.jPulse.device.kbdLabel('ctrl+shift+enter')).toBe('Strg+Umschalt+Eingabetaste');
+        });
+
+        test('mac variant uses localized key names with glyph modifiers', () => {
+            window.jPulse.device.isMac = () => true;
+            window.jPulse.device._keyNames = { ctrl: 'Strg', shift: 'Umschalt', enter: 'Eingabetaste' };
+            expect(window.jPulse.device.kbdLabel('ctrl+shift+enter')).toBe('\u2318\u21E7Eingabetaste');
+        });
+
+        test('handles empty and invalid input', () => {
+            expect(window.jPulse.device.kbdLabel('')).toBe('');
+            expect(window.jPulse.device.kbdLabel(null)).toBe('');
+            expect(window.jPulse.device.kbdLabel(42)).toBe('');
+        });
+
+        test('sets jp-os class on documentElement at load time', () => {
+            const has = document.documentElement.classList.contains('jp-os-mac')
+                || document.documentElement.classList.contains('jp-os-other');
+            expect(has).toBe(true);
         });
     });
 });

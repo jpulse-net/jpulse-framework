@@ -3,13 +3,13 @@
  * @tagline         Unit Tests for jPulse.UI.input.slider (W-168)
  * @description     Tests for slider init, initAll, setAllValues/getAllValues, _jpSliderSetValue
  * @file            webapp/tests/unit/utils/jpulse-ui-input-slider.test.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 2.5, Claude Sonnet 4.6
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
@@ -34,6 +34,7 @@ const jpulseCommonPath = path.join(process.cwd(), 'webapp/view/jpulse-common.js'
 let jpulseCommonContent = fs.readFileSync(jpulseCommonPath, 'utf8');
 // W-185: strip the unquoted subtree-embed token (would otherwise break JS parse when loaded raw)
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.controller\.handlebar\.date\.fromNow\}\}/g, '{}');
+jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.keyNames\}\}/g, '{}'); // W-285: subtree embed, same treatment as fromNow
 
 const context = vm.createContext(window);
 vm.runInContext(jpulseCommonContent, context);

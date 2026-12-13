@@ -3,13 +3,13 @@
  * @tagline         Markdown controller for the jPulse Framework
  * @description     Markdown document serving with caching support, part of jPulse Framework
  * @file            webapp/controller/markdown.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 2.2, Claude Sonnet 4.5
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import fs from 'fs/promises';
@@ -129,6 +129,12 @@ class MarkdownController {
                 return themeId;
             },
         },
+        // W-285: OS-aware keyboard shortcut keys
+        'kbd': {
+            description: 'OS-aware keyboard shortcut, rendered for the reader\'s platform (macOS glyphs / localized modifier names) and UI language',
+            params: '`keys` (required: e.g. "ctrl+shift+alt+1", "enter")',
+            generator: async (params, req) => MarkdownController._generateKbd(params, req),
+        },
     };
 
     /**
@@ -204,7 +210,7 @@ class MarkdownController {
                 res.json({ success: true, files: listing });
             } else {
                 // W-104: _getMarkdownFile is now async (dynamic content processing)
-                const content = await MarkdownController._getMarkdownFile(namespace, filePath, baseDir);
+                const content = await MarkdownController._getMarkdownFile(namespace, filePath, baseDir, req);
                 const docsConfig = await MarkdownController._initializeDocsConfig(baseDir);
                 const response = { success: true, content, path: filePath };
                 if (docsConfig.options && Object.keys(docsConfig.options).length > 0) {
@@ -304,7 +310,7 @@ class MarkdownController {
      * W-104: Process dynamic content tokens after cache retrieval
      * W-120: Handle subdirectories without README (auto-generate docs list)
      */
-    static async _getMarkdownFile(namespace, filePath, baseDir) {
+    static async _getMarkdownFile(namespace, filePath, baseDir, req = null) {
         // Security: prevent path traversal
         if (filePath.includes('..') || filePath.startsWith('/')) {
             throw new Error('Invalid file path');
@@ -363,7 +369,7 @@ class MarkdownController {
         let transformed = MarkdownController._transformMarkdownLinks(content, namespace, filePath);
 
         // W-104: Process dynamic content tokens (after cache for fresh data)
-        transformed = await MarkdownController._processDynamicContent(transformed);
+        transformed = await MarkdownController._processDynamicContent(transformed, req);
 
         return transformed;
     }
@@ -1041,14 +1047,132 @@ class MarkdownController {
     }
 
     /**
+     * W-285: Translate an i18n key with a hard-coded English fallback
+     * @param {object} req - Express request (may be null)
+     * @param {string} keyPath - i18n dotted key path
+     * @param {string} fallback - English fallback when i18n or the key is unavailable
+     * @returns {string} Translated label
+     * @private
+     */
+    static _kbdI18n(req, keyPath, fallback) {
+        try {
+            if (global.i18n && typeof global.i18n.translate === 'function') {
+                const result = global.i18n.translate(req, keyPath);
+                if (result && typeof result === 'string' && result !== keyPath) {
+                    return result;
+                }
+            }
+        } catch (error) {
+            // Fall through to English fallback
+        }
+        return fallback;
+    }
+
+    /**
+     * W-285: Generate OS-aware keyboard shortcut markup for %DYNAMIC{kbd keys="ctrl+shift+1"}%
+     *
+     * Emits two <kbd> variants - macOS glyphs and localized textual modifier names -
+     * fully rendered in the reader's UI language; pure CSS (jp-os-mac class on <html>,
+     * set by jpulse-common.js) hides the wrong variant in the browser, because the
+     * reader's OS is only knowable client-side. The textual variant is the
+     * default-visible one, so rendering degrades gracefully without JavaScript.
+     *
+     * Modifiers: ctrl (the "mod" key, ⌘ on macOS), alt (⌥), shift (⇧);
+     * reserved: control = literal Control key (⌃ on macOS). Modifier order is
+     * canonical (control, ctrl, alt, shift) regardless of input order. Non-modifier
+     * keys: single letters uppercase, digits as-is, arrows render as glyphs,
+     * named keys (enter, esc, tab, space, backspace, delete, home, end, pageup,
+     * pagedown) localize via keyNames translations, 'plus' renders '+',
+     * anything else passes through capitalized.
+     *
+     * @param {object} params - Token parameters, keys required (string)
+     * @param {object} [req] - Express request for per-user localization
+     * @returns {string} HTML markup (inline, passes through marked unchanged)
+     * @private
+     */
+    static _generateKbd(params = {}, req = null) {
+        const raw = typeof params.keys === 'string' ? params.keys.trim() : '';
+        if (!raw) {
+            // Degrade to invisible empty output, never an error in the rendered page
+            return '';
+        }
+
+        const MODIFIERS = {
+            control: { mac: '\u2303', key: 'ctrl',    en: 'Ctrl'  }, // ⌃ literal Control
+            ctrl:    { mac: '\u2318', key: 'ctrl',    en: 'Ctrl'  }, // ⌘ the "mod" key
+            alt:     { mac: '\u2325', key: 'alt',     en: 'Alt'   }, // ⌥
+            shift:   { mac: '\u21E7', key: 'shift',   en: 'Shift' }  // ⇧
+        };
+        const MODIFIER_ORDER = ['control', 'ctrl', 'alt', 'shift'];
+        const ARROWS = { up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192' };
+        const NAMED_KEYS = ['enter', 'esc', 'tab', 'space', 'backspace', 'delete', 'home', 'end', 'pageup', 'pagedown'];
+        const NAMED_FALLBACK = {
+            enter: 'Enter', esc: 'Esc', tab: 'Tab', space: 'Space', backspace: 'Backspace',
+            delete: 'Delete', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown'
+        };
+
+        // Split into parts; a trailing '+' means the key itself is '+'
+        const parts = raw.toLowerCase().split('+').map(part => part.trim());
+        if (parts.length > 1 && parts[parts.length - 1] === '') {
+            parts.pop();
+            parts.push('plus');
+        }
+
+        const modifiers = [];
+        const keys = [];
+        for (const part of parts) {
+            if (!part) {
+                continue;
+            }
+            if (MODIFIERS[part] && !modifiers.includes(part)) {
+                modifiers.push(part);
+            } else {
+                keys.push(part);
+            }
+        }
+        modifiers.sort((a, b) => MODIFIER_ORDER.indexOf(a) - MODIFIER_ORDER.indexOf(b));
+
+        // Render one non-modifier key label (language-independent, same on all platforms)
+        const renderKey = (key) => {
+            if (ARROWS[key]) {
+                return ARROWS[key];
+            }
+            if (key === 'plus') {
+                return '+';
+            }
+            if (NAMED_KEYS.includes(key)) {
+                return MarkdownController._kbdI18n(req, `keyNames.${key}`, NAMED_FALLBACK[key]);
+            }
+            if (/^[a-z]$/.test(key)) {
+                return key.toUpperCase();
+            }
+            return key.charAt(0).toUpperCase() + key.slice(1);
+        };
+
+        // macOS: glyphs concatenated without separator (ctrl renders as ⌘)
+        const macLabel = modifiers.map(mod => MODIFIERS[mod].mac).join('')
+            + keys.map(renderKey).join('');
+
+        // Non-mac: localized modifier names joined with '+'
+        const textualMods = modifiers.map(mod =>
+            MarkdownController._kbdI18n(req, `keyNames.${MODIFIERS[mod].key}`, MODIFIERS[mod].en));
+        const textualLabel = [...textualMods, ...keys.map(renderKey)].join('+');
+
+        const esc = (str) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<kbd class="jp-kbd jp-kbd-mac">${esc(macLabel)}</kbd>`
+            + `<kbd class="jp-kbd jp-kbd-nonmac">${esc(textualLabel)}</kbd>`;
+    }
+
+    /**
      * W-104: Process dynamic content tokens in markdown
      * Replaces %DYNAMIC{content-name key="value"}% with generated content
      * Tokens preceded by backtick are not processed (for documentation)
      * @param {string} content - Raw markdown content
+     * @param {object} [req] - Express request (W-285: generators may localize per user)
      * @returns {Promise<string>} Processed markdown content
      * @private
      */
-    static async _processDynamicContent(content) {
+    static async _processDynamicContent(content, req = null) {
         // Match %DYNAMIC{...}% but NOT if preceded by a backtick (for escaping in docs)
         // Using negative lookbehind: (?<!`)
         const tokenRegex = /(?<!`)%DYNAMIC\{([^}]+)\}%/g;
@@ -1058,13 +1182,19 @@ class MarkdownController {
             return content; // No dynamic content, return as-is
         }
 
-        let processed = content;
+        // W-285: Resolve each match by position, not by string replace. Matches are
+        // ordered and non-overlapping, so the output is rebuilt from the original
+        // positions - a string replace() would always hit the FIRST occurrence of the
+        // token text, expanding a backtick-escaped occurrence when the same token
+        // text appears both escaped and unescaped (escaped one first).
+        const replacements = [];
 
         // Process each token (in sequence to maintain order)
         for (const match of matches) {
             const fullToken = match[0]; // e.g., "%DYNAMIC{plugins-list limit="10"}%"
             const tokenContent = match[1]; // e.g., "plugins-list limit="10""
 
+            let replacementText;
             try {
                 // Parse token into name and parameters
                 const { name, params } = MarkdownController._parseDynamicToken(tokenContent);
@@ -1074,24 +1204,27 @@ class MarkdownController {
                 if (!generator) {
                     LogController.logError(null, 'markdown._processDynamicContent',
                         `error: Unknown dynamic content: ${name}`);
-                    processed = processed.replace(fullToken,
-                        () => `_Error: Unknown dynamic content: \`${name}\`_`);
-                    continue;
+                    replacementText = `_Error: Unknown dynamic content: \`${name}\`_`;
+                } else {
+                    // Call generator with parameters (async); W-285: req for per-user localization
+                    replacementText = await generator(params, req) || '';
                 }
-
-                // Call generator with parameters (async)
-                const generatedContent = await generator(params);
-
-                // Replace token with generated content (function replacer: '$$' stays literal, W-278)
-                processed = processed.replace(fullToken, () => generatedContent || '');
-
             } catch (error) {
                 LogController.logError(null, 'markdown._processDynamicContent',
                     `error: Failed to process token "${tokenContent}": ${error.message}`);
-                processed = processed.replace(fullToken,
-                    () => `_Error: ${error.message}_`);
+                replacementText = `_Error: ${error.message}_`;
             }
+
+            replacements.push({ index: match.index, length: fullToken.length, text: replacementText });
         }
+
+        let processed = '';
+        let cursor = 0;
+        for (const replacement of replacements) {
+            processed += content.slice(cursor, replacement.index) + replacement.text;
+            cursor = replacement.index + replacement.length;
+        }
+        processed += content.slice(cursor);
 
         return processed;
     }

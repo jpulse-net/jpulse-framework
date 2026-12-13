@@ -7,7 +7,7 @@
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Devin
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect } from '@jest/globals';
@@ -26,7 +26,7 @@ const common = fs.readFileSync(path.join(root, 'webapp/view/jpulse-common.js'), 
 window.eval(common);
 
 const docsDir = path.join(root, 'docs');
-const ignored = ['dev/roadmap.md'];
+const ignored = ['dev/roadmap.md', 'dev/work-items.md'];
 const ignoredDirs = ['dev/design/'];
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

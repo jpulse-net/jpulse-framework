@@ -1,4 +1,4 @@
-# jPulse Docs / Sidebars Guide v2.0.27
+# jPulse Docs / Sidebars Guide v2.0.28
 
 Complete guide to using and configuring sidebars in the jPulse Framework for desktop and mobile.
 

@@ -3,13 +3,13 @@
  * @tagline         Log Controller for jPulse Framework WebApp
  * @description     This is the log controller for the jPulse Framework WebApp
  * @file            webapp/controller/log.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.20, Grok 4.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import LogModel from '../model/log.js';
@@ -291,7 +291,7 @@ class LogController {
         LogController.observeScope(scope);
         // make request logs stand out more by using '====' instead of '-' and 'request'
         const logScope = `===${scope}===`;
-        const logLine = CommonUtils.formatLogMessage(logScope, message, '====', req);
+        const logLine = CommonUtils.formatLogMessage(logScope, LogController.sanitizeMessage(message), '====', req);
         console.log(logLine.replace(/^-/, '===='));
 
         // Track request for health metrics (exclude health endpoints to avoid recursion)
@@ -309,7 +309,7 @@ class LogController {
      */
     static logInfo(req, scope, message) {
         LogController.observeScope(scope);
-        const logLine = CommonUtils.formatLogMessage(scope, message, 'info', req);
+        const logLine = CommonUtils.formatLogMessage(scope, LogController.sanitizeMessage(message), 'info', req);
         console.log(logLine);
     }
 
@@ -327,7 +327,7 @@ class LogController {
             LogController.incrementSuppressed(area);
             return;
         }
-        const logLine = CommonUtils.formatLogMessage(scope, message, 'debug', req);
+        const logLine = CommonUtils.formatLogMessage(scope, LogController.sanitizeMessage(message), 'debug', req);
         console.log(logLine);
     }
 
@@ -340,7 +340,7 @@ class LogController {
      */
     static logWarning(req, scope, error) {
         LogController.observeScope(scope);
-        const logLine = CommonUtils.formatLogMessage(scope, error, 'warning', req);
+        const logLine = CommonUtils.formatLogMessage(scope, LogController.sanitizeMessage(error), 'warning', req);
         console.log(logLine);
     }
 
@@ -353,7 +353,7 @@ class LogController {
      */
     static logError(req, scope, error) {
         LogController.observeScope(scope);
-        const logLine = CommonUtils.formatLogMessage(scope, error, 'ERROR', req);
+        const logLine = CommonUtils.formatLogMessage(scope, LogController.sanitizeMessage(error), 'ERROR', req);
         console.log(logLine);
 
         // Track error for health metrics (exclude health endpoints to avoid recursion)

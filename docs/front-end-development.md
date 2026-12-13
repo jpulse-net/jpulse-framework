@@ -1,4 +1,4 @@
-# jPulse Docs / Front-End Development Guide v2.0.27
+# jPulse Docs / Front-End Development Guide v2.0.28
 
 Complete guide to client-side development with the jPulse JavaScript framework, covering utilities, form handling, UI components, and best practices for building interactive web applications.
 
@@ -1005,6 +1005,23 @@ const minimalHtml = jPulse.string.sanitizeHtml(panelDescription, true);
 ```
 
 > **Security:** `sanitizeHtml()` normalizes element tag-name case before its dangerous-tag/allowlist checks, so foreign-namespace content (e.g. `<svg><script>...</script></svg>`) can't bypass filtering — SVG/MathML elements report `tagName` in authored case, not uppercased like HTML elements.
+
+### Device Utilities
+
+```javascript
+// Platform detection (W-285)
+jPulse.device.isMac(); // true on macOS/iOS - shortcuts render as ⌘⌥⇧ glyphs
+jPulse.device.detectOs(); // 'windows' | 'mac' | 'linux' | 'android' | 'ios' | 'unknown'
+jPulse.device.detectBrowser(); // 'chrome' | 'firefox' | 'safari' | 'edge' | 'unknown'
+jPulse.device.isMobile(); // viewport width <= 768 (also isTablet, isDesktop, isTouchDevice)
+
+// Render a keyboard shortcut for the client platform and UI language,
+// e.g. for tooltips and menu labels. Use %DYNAMIC{kbd}% in markdown docs instead
+jPulse.device.kbdLabel('ctrl+shift+1');
+// macOS: '⌘⇧1' - elsewhere: 'Ctrl+Shift+1', 'Strg+Umschalt+1', ... (user's UI language)
+```
+
+`kbdLabel` canonicalizes modifier order (`ctrl+alt+shift`, input order does not matter), treats `ctrl` as the primary "mod" key (`⌘` on macOS), renders arrows as glyphs (`↑↓←→`), and localizes named keys (`enter`, `esc`, `tab`, ...) via the `keyNames` translations, falling back to English. The reader's platform is detected client-side; the translations are embedded at serve time, so no per-call lookups or plugin-side OS detection are needed.
 
 ### Object Utilities
 

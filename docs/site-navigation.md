@@ -1,4 +1,4 @@
-# jPulse Docs / Site Navigation Guide v2.0.27
+# jPulse Docs / Site Navigation Guide v2.0.28
 
 Complete guide to customizing site navigation in the jPulse Framework using direct mutation and append mode.
 
@@ -502,7 +502,7 @@ Then use in your pages:
 1. Check file location: `site/webapp/view/jpulse-navigation.js`
 2. Verify JavaScript syntax (check browser console for errors)
 3. Restart application: `pm2 restart your-app`
-4. Hard refresh browser: Ctrl+Shift+R (Cmd+Shift+R on Mac)
+4. Hard refresh browser: %DYNAMIC{kbd keys="ctrl+shift+r"}%
 
 ### Icons Not Showing
 

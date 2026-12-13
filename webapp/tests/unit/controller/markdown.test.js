@@ -3,13 +3,13 @@
  * @tagline         Unit tests for Markdown Controller
  * @description     Tests for markdown controller functions
  * @file            webapp/tests/unit/controller/markdown.test.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.32, Grok 4.7
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, it, expect, beforeEach, afterEach, afterAll, jest } from '@jest/globals';
@@ -487,6 +487,28 @@ describe('MarkdownController', () => {
             expect(result).toMatch(/Real: \d+/);
             expect(result).toContain('`%DYNAMIC{plugins-count}%`');
         });
+
+        it('should expand only the unescaped occurrence when the escaped one comes first (W-285)', async () => {
+            // Regression: string replace() used to hit the first occurrence of the token
+            // text regardless of which occurrence the regex matched, inverting the escape
+            const content = 'Escaped: `%DYNAMIC{plugins-count}%` and real: %DYNAMIC{plugins-count}%';
+            const result = await MarkdownController._processDynamicContent(content);
+            expect(result).toContain('`%DYNAMIC{plugins-count}%`');
+            expect(result).toMatch(/real: \d+/);
+        });
+
+        it('should expand duplicate unescaped tokens independently', async () => {
+            const content = '%DYNAMIC{plugins-count}%/%DYNAMIC{plugins-count}%';
+            const result = await MarkdownController._processDynamicContent(content);
+            expect(result).toMatch(/^\d+\/\d+$/);
+        });
+
+        it('should keep tokens inside generated content unprocessed', async () => {
+            // Generator output is inserted as-is; the token regex does not re-scan it
+            const content = '%DYNAMIC{themes-count}%';
+            const result = await MarkdownController._processDynamicContent(content);
+            expect(result).not.toContain('%DYNAMIC{themes-count}%');
+        });
     });
 
     describe('Dynamic Content Registry', () => {
@@ -510,6 +532,110 @@ describe('MarkdownController', () => {
             const registry = MarkdownController.DYNAMIC_CONTENT_REGISTRY;
             expect(registry['plugins-list-table'].description).toBeDefined();
             expect(registry['plugins-list-table'].description.length).toBeGreaterThan(0);
+        });
+
+        it('should have the kbd generator registered (W-285)', () => {
+            const registry = MarkdownController.DYNAMIC_CONTENT_REGISTRY;
+            expect(registry['kbd']).toBeDefined();
+            expect(typeof registry['kbd'].generator).toBe('function');
+            expect(registry['kbd'].description).toBeDefined();
+        });
+    });
+
+    describe('kbd generator (W-285)', () => {
+        const previousI18n = global.i18n;
+
+        afterEach(() => {
+            global.i18n = previousI18n;
+        });
+
+        it('should emit mac and non-mac variants for modifiers and key', async () => {
+            const content = 'Press %DYNAMIC{kbd keys="ctrl+shift+alt+1"}% to continue.';
+            const result = await MarkdownController._processDynamicContent(content);
+            expect(result).toContain('<kbd class="jp-kbd jp-kbd-mac">\u2318\u2325\u21E71</kbd>');
+            expect(result).toContain('<kbd class="jp-kbd jp-kbd-nonmac">Ctrl+Alt+Shift+1</kbd>');
+        });
+
+        it('should canonicalize modifier order regardless of input order', async () => {
+            const a = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="shift+ctrl+1"}%');
+            const b = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+shift+1"}%');
+            expect(a).toBe(b);
+            expect(a).toContain('\u2318\u21E71'); // ⌘⇧1
+            expect(a).toContain('Ctrl+Shift+1');
+        });
+
+        it('should treat control as the literal Control key', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="control+f"}%');
+            expect(result).toContain('\u2303F'); // ⌃F on mac
+            expect(result).toContain('Ctrl+F');  // textual label identical to ctrl
+        });
+
+        it('should render single letters uppercase and digits as-is', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+b"}%');
+            expect(result).toContain('\u2318B');
+            expect(result).toContain('Ctrl+B');
+        });
+
+        it('should localize named keys and modifiers in German', async () => {
+            global.i18n = {
+                translate: (req, keyPath) => ({
+                    'keyNames.ctrl': 'Strg',
+                    'keyNames.alt': 'Alt',
+                    'keyNames.shift': 'Umschalt',
+                    'keyNames.enter': 'Eingabetaste',
+                    'keyNames.space': 'Leertaste'
+                })[keyPath] || keyPath
+            };
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+shift+enter"}%');
+            expect(result).toContain('Strg+Umschalt+Eingabetaste');
+            // mac variant uses glyphs for modifiers but the same localized key name
+            expect(result).toContain('\u2318\u21E7Eingabetaste');
+        });
+
+        it('should fall back to English labels when i18n is unavailable', async () => {
+            global.i18n = undefined;
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+enter"}%');
+            expect(result).toContain('Ctrl+Enter');
+        });
+
+        it('should render arrows as glyphs on both platforms', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+up"}%');
+            expect(result).toContain('\u2318\u2191'); // ⌘↑
+            expect(result).toContain('Ctrl+\u2191');  // Ctrl+↑
+        });
+
+        it('should render a single named key without modifiers', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="enter"}%');
+            expect(result).toContain('<kbd class="jp-kbd jp-kbd-mac">Enter</kbd>');
+            expect(result).toContain('<kbd class="jp-kbd jp-kbd-nonmac">Enter</kbd>');
+        });
+
+        it('should render trailing + as the plus key', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl++"}%');
+            expect(result).toContain('\u2318+');
+            expect(result).toContain('Ctrl++');
+        });
+
+        it('should pass unknown keys through capitalized', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="ctrl+f5"}%');
+            expect(result).toContain('F5');
+        });
+
+        it('should return empty output for missing keys param', async () => {
+            const result = await MarkdownController._processDynamicContent('X %DYNAMIC{kbd}% Y');
+            expect(result).toBe('X  Y');
+        });
+
+        it('should not process backtick-escaped tokens', async () => {
+            const content = '`%DYNAMIC{kbd keys="ctrl+b"}%`';
+            const result = await MarkdownController._processDynamicContent(content);
+            expect(result).toBe(content);
+        });
+
+        it('should escape HTML in passthrough key names', async () => {
+            const result = await MarkdownController._processDynamicContent('%DYNAMIC{kbd keys="<script>"}%');
+            expect(result).not.toContain('<script>');
+            expect(result).toContain('&lt;script&gt;');
         });
     });
 });

@@ -3,13 +3,13 @@
  * @tagline         Unit tests for jPulse.UI.floatPanel
  * @description     Tests for the floating panel widget: persistence, clamp, cascade, drag, resize, stack, mobile, Escape, MPA/SPA contract
  * @file            webapp/tests/unit/utils/jpulse-ui-float-panel.test.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.27, Grok 4.7
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
@@ -67,6 +67,7 @@ jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.floatPane
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.floatPanel\.resizeHandle\}\}/g, 'Resize %DIR%');
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.view\.ui\.floatPanel\.dragHint\}\}/g, 'Drag to move. Arrow keys nudge the panel.');
 jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.controller\.handlebar\.date\.fromNow\}\}/g, '{}');
+jpulseCommonContent = jpulseCommonContent.replace(/\{\{i18n\.keyNames\}\}/g, '{}'); // W-285: subtree embed, same treatment as fromNow
 
 const vm = require('vm');
 const context = vm.createContext(window);

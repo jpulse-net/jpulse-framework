@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.27
+# jPulse Docs / Dev / Work Items v2.0.28
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -13070,16 +13070,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - plugin repo created by the user 2026-12-11: `github.com/jpulse-net/plugin-edit-markdown`, branch main; built bundle committed so a clone is runnable without a build step
     - bump-version.conf scoped: `bin/build-assets` (extensionless) and `bin/src/*.css` added; tests scoped to unit/setup/integration so `tests/fixtures/` roundtrip data is never rewritten; redundant single-star patterns dropped after the framework `**/` glob fix
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-281, v2.0.27, 2026-12-11: jPulse.UI dialog: treat contenteditable as an editable field in _trapFocus
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Bugfix
 - objectives:
   - a rich-text editor using a contenteditable surface inside a dialog receives normal typing, Enter, and caret/movement keys, so editing Markdown visually in a modal does not close the dialog or lose text
@@ -13116,17 +13108,312 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - the fix belongs in the framework because the capture-phase document handler runs before plugin or site code can intercept the key
   - release prep 2026-12-11: `tt-git-diff.txt` reviewed; the implementation, regression tests, UI-reference update, and this work item match. The release-preparation test run was skipped per user because the user had already run the tests
 
+### W-282, v1.0.1, 2026-12-12: edit-markdown plugin: custom token input/paste completion; editor integration fixes
+- status: ✅ DONE
+- type: Bugfix
+- objectives:
+  - typed custom tokens complete into atom nodes for every alternative of a host-supplied token pattern, including BubbleMap's pipe and TWiki-style forms, without serializer escaping or round-trip corruption
+  - pasted Markdown and programmatically inserted text form token chips where appropriate, while token text inside code spans, code blocks, math, and HTML stays literal
+  - the visual editor honors the documented `placeholder` option like the Markdown textarea does
+  - editor-owned save and cancel keys do not leak into host-page handlers
+  - inline math typing completion works through the real ProseMirror input-rule path
+  - the plugin requires the framework release that treats contenteditable surfaces as editable fields in modal dialogs
+- prerequisits:
+  - W-278: runtime math source rules in `jPulse.markdown.math` and the shared framework KaTeX build
+  - W-280: edit-markdown v1.0.0 token masking, math masking, minimal-save, Milkdown/Crepe bundle, and adapter architecture
+  - W-281: framework v2.0.27 `_trapFocus` contenteditable handling for visual editors in modal dialogs
+  - BubbleMap T-215 integration report: live verification against plugin v1.0.0 with the two-alternative token pattern used by `site/webapp/view/jpulse-common.js`
+- rationale:
+  - token completion concatenated the host pattern as `source + '$'`; regex precedence anchored only the last top-level alternative, so multi-alternative token patterns could fail or match at the wrong position
+  - the deeper shared root cause was Milkdown's `nodeRule` capture-group convention: it treats capture group 1 as node content. Token matches may have no useful first capture, and the inline-math regex uses group 1 for its opening-context prefix, so valid token and math input did not create atom nodes
+  - input rules only run through typing. Paste and programmatic `insertText()` paths bypassed them, leaving token source as plain text that the serializer then escaped
+  - plain-text paste is Markdown before it reaches the editor document. It must be math/token-masked before parsing, or Markdown emphasis, links, autolinking, and math parsing can corrupt token internals before token restoration ever runs
+  - `create()` already accepted and forwarded `placeholder`, but the visual editor ignored it; only the textarea path used it
+  - Mod+S, Mod+Enter, and handled Escape are editor-level commands and should not propagate to host-page key handlers
+  - the dialog keyboard defect itself was framework-owned and fixed in W-281; the plugin only needs to require the framework release carrying that fix
+  - lone typed brackets are valid Markdown either escaped or unescaped, but escaping prevents later reinterpretation as links or token syntax; the serializer behavior is accepted as intentional rather than changed
+- features:
+  - token definitions are compiled once with the end anchor applied to the grouped pattern, `(?:source)$`; completion uses direct ProseMirror `InputRule` instances and the full match as the token source instead of `nodeRule` capture-group conventions
+  - both BubbleMap token forms are covered by the exact integration-shaped pattern: pipe form `[[ref|label]]` and TWiki form `[[ref][label]]`
+  - plain-text paste is intercepted only when there is no HTML clipboard payload, no VS Code metadata, and the selection is not inside a code block. The pasted Markdown is math/token-masked before parsing; HTML, file, and code-block paste fall through to Crepe's normal clipboard handling
+  - programmatic insertion is tokenized by an `appendTransaction` scan limited to the ranges inserted by the originating transactions, so existing intentionally escaped bracket text is not re-tokenized; inline-code marks and code blocks are excluded
+  - the visual editor enables Crepe's placeholder feature in document mode when `placeholder` is non-empty, producing the standard `.crepe-placeholder` / `data-placeholder` decoration already supported by the bundled CSS
+  - inline math uses a direct input rule that preserves the opening-context prefix and creates the math atom from capture group 2; typing `$x^2$` followed by a space results in a math atom and round-trips as `$x^2$`
+  - Mod+S/Mod+Enter now stop propagation in the editor key handler, and Escape stops propagation when it invokes `onCancel`
+  - serializer escaping of literal non-token brackets is documented as intentional rather than treated as a defect
+  - `jpulseVersion` is raised to `>=2.0.27` so installed frameworks include the contenteditable-safe dialog keyboard handling required by visual editors in modal dialogs
+  - the asset build sets esbuild `legalComments: 'none'`; package license texts remain collected in `webapp/static/assets/edit-markdown/licenses/`, but generated JavaScript no longer embeds source file headers or bundled license-comment blocks that create noisy version/date diffs
+- deliverables:
+  - `bin/src/editor.js`:
+    - grouped token input-rule compilation, direct input rules for tokens and inline math, visual placeholder wiring, masked plain-text paste handling, inserted-range tokenization, inline-code exclusion, and shared mask/restore state handling for load, paste, and `setText()`
+  - `webapp/view/jpulse-common.js`:
+    - propagation stops for handled editor save/cancel keyboard shortcuts
+  - `webapp/tests/unit/client.test.js`:
+    - per-keystroke input-rule harness plus coverage for both BubbleMap token forms, programmatic insertion, insertion into existing text, masked paste with markup inside token labels and math, pasted inline-code exclusion, placeholder decoration, keyboard propagation, and inline math typing
+  - `docs/README.md`:
+    - token paste/programmatic-insert behavior documented; intentional literal-bracket serializer escaping documented under known limitations; v1.0.1 added to Plugin releases
+  - `README.md`, `plugin.json`:
+    - framework requirement floor updated to jPulse `>=2.0.27`; v1.0.1 added to Plugin releases; plugin/package release versions and file headers intentionally untouched for the maintainer's bump script
+  - `commit-message.txt`:
+    - v1.0.1 release commit message prepared in the established format
+  - `bin/build-assets.js`:
+    - generated bundle omits legal-comment/header blocks while retaining the separate collected license files
+  - `webapp/static/assets/edit-markdown/edit-markdown.js`, `webapp/static/assets/edit-markdown/VERSION`:
+    - rebuilt committed browser bundle and build metadata reflecting the updated `bin/src` sources
+- notes:
+  - verified 2026-12-12 from the framework root after the final bundle rebuild: `npx jest plugins/edit-markdown --runInBand` passes 220/220 in 4/4 suites
+  - browser sanity check by the user on `/jpulse-plugins/edit-markdown.shtml` passed with the rebuilt bundle
+  - release-prep diff review 2026-12-12: `tt-git-diff.txt` is accurate and scoped. It contains the intended source, test, documentation, manifest-floor, build-script, bundle, and VERSION changes; no unintended source files are present. `edit-markdown.css` and the collected license files are unchanged, and the embedded `@release` removals in the generated bundle are the intended result of `legalComments: 'none'`, not manual header edits
+  - release prep 2026-12-12: Plugin releases entries in `plugins/edit-markdown/README.md` and `plugins/edit-markdown/docs/README.md` plus `plugins/edit-markdown/commit-message.txt` are prepared for v1.0.1; package/plugin version fields and `@version` / `@release` headers remain untouched for the maintainer's bump script
+  - live BubbleMap T-215 verification is still prudent because the plugin tests reproduce the exact token pattern and ProseMirror input-rule path in jsdom, but they are not the production BubbleMap page
+
+### W-283, v1.0.2, 2026-12-13: edit-markdown plugin: slash command menu, math typing hints, and keyboard containment fix
+- status: ✅ DONE
+- type: Feature
+- objectives:
+  - fix the keyboard-containment defect where keys handled inside embedded editors (inline math input, token popup editor, link mini-dialog, table grid picker) bubbled to the outer editor and host page, so Escape in the inline math input triggered the host cancel flow and the "unsaved changes" dialog instead of merely closing the math input
+  - add a Notion-style slash command menu: typing `/` on an empty line opens a filterable menu of block types (block math, code block, table, quote, divider, headings, lists), making every block type easier to find and suiting keyboard-first power users
+  - add contextual math typing hints: faint presentation-only ghost text after a lone or unclosed `$` at the start of a line teaches the block-math and inline-math shortcuts at the point where the user needs them
+- prerequisits:
+  - W-280: edit-markdown v1.0.0 Milkdown/Crepe bundle, adapter architecture, custom math atoms, token masking, and minimal-save behavior
+  - W-282: edit-markdown v1.0.1 input-rule, paste, placeholder, and keyboard-propagation groundwork
+- rationale:
+  - the embedded editors used `preventDefault()` without `stopPropagation()`; handled keys (Escape, Enter, arrow exits) therefore bubbled to the outer editor, whose global Escape handler invokes `onCancel`
+  - opening and closing the inline math editor without changes dispatched a document transaction even for unchanged tex, producing false dirty state and a spurious unsaved-changes prompt
+  - Crepe's built-in block-edit feature is not suitable as the slash menu: it installs an unwanted block drag/add handle, its Math item targets Crepe's own LaTeX feature rather than the plugin's custom `math_block` atom, its commands do not know about the plugin's minimal-diff Markdown preservation or math/table focus behavior, and its window-level capture key handler has the same propagation-leak class as the bug fixed here
+  - discoverability of block types and math syntax is poor for new users; the slash menu and inline hints teach Markdown shortcuts in context without requiring documentation reading, following the "don't make me think" paradigm
+  - a table submenu that auto-opens when the Table menu item merely has focus creates an unresolvable keyboard ambiguity (does ArrowDown navigate the menu or resize the grid?) and flickers as the user arrows past the item; an explicit Enter/ArrowRight/click gesture into a single-active-panel grid mode avoids the ambiguity structurally, because whichever panel is showing owns the arrow keys
+  - the math hints must never affect Markdown serialization, dirty state, copy/paste, or `getText()`; ProseMirror widget decorations are presentation-only and provide exactly this. `Decoration`/`DecorationSet` are exported by `prosemirror-view`, which is already bundled through `@milkdown/kit/prose/view`, so no new dependency is needed
+  - inline math conversion on typing `$y=x^2$` already works and renders on the closing `$`; the work here is locking that timing in with a regression test that types no trailing space
+- features:
+  - keyboard containment (implemented):
+    - the inline math input stops propagation for every key it handles (Escape, Enter, arrow exits); unchanged tex commits are no-ops that dispatch no transaction, so open/close without edits keeps the editor clean
+    - the same containment is applied to the token popup editor, the link mini-dialog input, and the table grid picker; the math block source textarea intentionally keeps the documented global behavior that Escape cancels the editor because it defines no own Escape handling
+  - slash command menu (implemented):
+    - typing `/` as the first character of an empty or near-empty textblock opens a floating menu at the caret in visual editable mode; the typed `/query` stays in the document and filters the menu in place, with no separate search input stealing focus
+    - ArrowUp/ArrowDown navigate, Enter applies the active item, hover/click work with the mouse, Escape closes only the menu leaving the typed query as ordinary text; backspacing away the `/`, moving the cursor, or clicking elsewhere closes it
+    - menu contents grouped as Blocks (math block when `math` is enabled, code block, table, quote, divider), Text (headings 1-5), and Lists (bullet, numbered, task), each with aliases for filtering and a faint right-side Markdown trigger hint such as `$$` or `>`
+    - selecting an item removes the `/query` text, reuses the empty block rather than leaving a blank paragraph behind, applies the same command semantics as the toolbar through a shared command implementation, and is ideally one logical undo step
+    - the Table item opens a table-size grid panel replacing the menu contents inside the same popup: Enter, ArrowRight, or click on `Table...` enters grid mode; in grid mode arrows resize the selection up to 10x10 starting from a 3x3 default, Enter or click inserts, Escape returns to the command list with the query and highlight intact; the panel has a small `< Table` header with a live size label so it reads as inside the Table item. Only one keyboard mode is ever active, so arrow-key ownership is structural rather than heuristic
+    - the menu is a jPulse-owned ProseMirror plugin rather than Crepe's block-edit feature; every key it handles uses both `preventDefault()` and `stopPropagation()` so nothing leaks to the outer editor or modal dialog
+    - initial trigger scope is restricted to a collapsed cursor in a paragraph or heading at visual editable state, not inside code blocks, tables, math, inline code, or atom contexts, and not nested inside list items
+  - math typing hints (implemented):
+    - one ProseMirror decoration plugin computes both hint states from the same trigger analysis: collapsed selection at the end of a textblock at the start of a line, math enabled, editor editable, not in code contexts
+    - state 1: the textblock content is exactly `$` - show faint ghost text "type $ again for block math"; typing the second `$` runs the existing block-math input rule and the hint disappears
+    - state 2: the textblock starts with `$` followed by valid unclosed inline math content - show "close with $ for inline math", but only for the first two characters after the opening `$` (visible at `$x` and `$xy`, gone from `$xyz` on) so it teaches without nagging through long expressions or currency text; typing the closing `$` converts to an inline math atom whether or not the hint is still visible, and the hint disappears
+    - the inline hint appears only when closing with `$` immediately would actually convert: no nested `$`, no leading or trailing whitespace in the content, valid opening context
+    - conservative scope: hints appear only at the start of a textblock, not mid-sentence, to avoid noise around currency and literal dollars; inline conversion itself continues to work wherever valid
+    - hints are widget decorations, never document text: no Markdown serialization, no dirty state, no copy/paste contamination, automatic disappearance when document or selection no longer matches
+    - styling uses `--jp-theme-text-muted` with `pointer-events: none`; user-visible strings are localized through translation keys passed into the core editor, with English fallback
+  - table and divider visual parity (implemented, from user feedback polish):
+    - editor tables mirror the markdown renderer: background-colored vertical separators, zebra striping (counting inverted because prosemirror-tables keeps the header row inside the single tbody), header cells in `--jp-theme-bg-tertiary` with a 2px bottom border
+    - the inserted divider renders at full `--jp-theme-border-color` because crepe renders hr at 80% transparency, effectively invisible
+    - menu Markdown triggers sit in a fixed-width left-aligned second column; the menu width is `max-content` capped at `90vw` so longer translations are not clipped
+    - hint ghost text carries a left margin so it does not touch the caret; the rule needs two-class specificity because crepe's `.milkdown *` margin/padding reset has equal single-class specificity and loads later
+- deliverables:
+  - `bin/src/nodes.js` (done):
+    - stopPropagation on handled keys in the inline math input; no-op commit guard for unchanged tex matching the block math behavior
+  - `bin/src/editor.js` (done):
+    - stopPropagation on handled Enter/Escape in the token popup edit input
+    - slash-menu and math-hints plugin wiring; shared command runner extended with `divider` and `mathBlock` entries and `replaceEmptyBlock` semantics (`emptyTextblockRange`) so slash-menu table, math block, and divider insertion reuse the empty query block instead of stranding an empty paragraph; the runner is shared between toolbar and slash menu through a mutable command reference
+  - `bin/src/slash-menu.js` (done, new module):
+    - `/query` detection, menu DOM, filtering across labels and aliases, keyboard/mouse navigation, table grid panel mode, positioning, cleanup. Strict containment is implemented with a capture-phase document keydown listener scoped to events targeting the owning editor rather than a prosemirror `handleKeyDown` prop, because keymap plugins registered earlier would consume Enter first and props cannot stop DOM propagation; clicking outside the editor closes the menu explicitly because prosemirror state does not necessarily change on outside clicks
+  - `bin/src/math-hints.js` (done, new module):
+    - two-state widget-decoration hint plugin with narrow start-of-line detection; the inline hint hides once the expression passes two characters after the opening `$`
+  - `webapp/view/jpulse-common.js` (done):
+    - stopPropagation on handled keys in the link mini-dialog input and the toolbar table grid picker; localized slash-menu group/item strings and both hint strings passed into `createVisualEditor` options through server-side i18n expansion
+  - `webapp/view/jpulse-common.css` (done):
+    - `plg-emd-*` styles for the slash menu, table grid panel, and ghost hints using `--jp-theme-*` variables; renderer-parity table borders/zebra striping; full-opacity divider override; two-class-specificity hint margin
+  - `webapp/translations/en.conf`, `webapp/translations/de.conf` (done):
+    - translation keys for menu group names and item labels and both hint strings (de: "nochmals $ für Blockformel", "mit $ schliessen für Inline-Formel")
+  - `webapp/tests/unit/client.test.js` (done):
+    - regression coverage that inline math Escape closes only the math input, unchanged inline math stays clean, and token popup, link dialog, and table picker Escape do not bubble to the host page
+    - slash-menu coverage (trigger scope, filtering, Enter/click apply, two-stage table flow, Escape layering, no key leaks, no extra empty paragraph, read-only and `math: false` exclusion) and hint coverage (both states, the two-character inline threshold, no Markdown/dirty impact, disappearance on conversion/cursor move/invalid content, no hint in code or read-only, inline math conversion exactly at the closing `$` with no trailing space typed); the i18n expansion harness was fixed to expand per-key strings so menu label assertions are meaningful
+  - `webapp/static/assets/edit-markdown/edit-markdown.js`, `webapp/static/assets/edit-markdown/VERSION` (done):
+    - rebuilt committed browser bundle reflecting the updated `bin/src` sources; the rebuild picked up prosemirror-transform 1.13.0 (transitive dependency drift within semver range, license files swapped accordingly)
+  - `plugins/edit-markdown/README.md`, `plugins/edit-markdown/docs/README.md` (done):
+    - slash menu and math hint user-facing documentation, corrected conversion-timing descriptions, v1.0.2 Plugin releases entries
+- notes:
+  - keyboard-containment fix verified 2026-12-13 from the framework root: focused Escape tests 6/6 pass, full plugin suite 225/225 in 4/4 suites; bundle rebuilt
+  - implemented 2026-12-13: `bin/src/slash-menu.js` and `bin/src/math-hints.js` added, command runner gained `divider` and `replaceEmptyBlock` semantics for table/mathBlock, localized strings wired through `createVisualEditor` options, styles added with `--jp-theme-*` variables only
+  - key architecture decision during implementation: prosemirror `handleKeyDown` props cannot guarantee ordering (milkdown and base keymaps are registered earlier and would eat Enter) nor stop DOM propagation, so the menu uses a capture-phase document keydown listener scoped to events targeting its own editor; handled keys never reach prosemirror, the outer editor, or host dialogs at all
+  - verified 2026-12-13 from the framework root: `npx jest plugins/edit-markdown --runInBand` passes 239/239 in 4/4 suites (14 new slash-menu and hint tests); bundle rebuilt
+  - browser sanity check 2026-12-13 on `/jpulse-plugins/edit-markdown.shtml`: menu opens at the caret on `/`, filters while typing, table grid panel paints and resizes with arrows, Enter inserts the table without a stray paragraph, `$` shows the block hint, `$x^2` switches to the inline hint, closing `$` converts immediately. Menu labels and hint strings render as raw i18n keys only because the long-running dev server caches translations at bootstrap; a server restart picks up the new keys
+  - polish round 2026-12-13 from user feedback: hints gained a margin so they do not touch the caret; the inline hint now hides once the expression passes two characters after the opening `$` (visible for `$x` and `$xy`, gone from `$xyz` on) so it teaches without nagging through long expressions or currency text; menu Markdown triggers sit in a fixed-width left-aligned second column instead of ragged-right; the menu width is `max-content` capped at `90vw` so longer translations are not clipped; the inserted divider is overridden to full `--jp-theme-border-color` because crepe renders hr at 80% transparency, effectively invisible. Verified 240/240 in 4/4 suites; hint column alignment verified in the browser by computed-position measurement (all triggers share one left edge)
+  - polish round 2, 2026-12-13: the hint margin did not render because crepe's `.milkdown * { margin: 0; padding: 0 }` reset has equal single-class specificity and loads later, so `.plg-emd-mathhint` lost the cascade; the rule is now `.plg-emd .plg-emd-mathhint` (specificity is order-independent, verified live: margin computes to 7.2px inside the editor). Editor tables now mirror the markdown renderer: background-colored vertical separators (`border-right: 2px solid --jp-theme-bg-primary`, none on last cell), zebra rows (even/odd inverted vs the renderer because prosemirror-tables puts the header row inside the single tbody, so counting is shifted by one), header cells in `--jp-theme-bg-tertiary` with 600 weight and a 2px bottom border. Verified live on the demo page by computed-style measurement and screenshot; 240/240 in 4/4 suites. Both rounds of CSS ship in the concatenated `jpulse-common.css`, which the dev server caches — a server restart or admin cache refresh is needed to pick it up
+
+### W-284, v1.0.3, 2026-12-13: edit-markdown plugin: custom tokens in the slash menu, strikethrough, paste-link, editor chrome i18n
+- status: ✅ DONE
+- type: Feature
+- objectives:
+  - make custom inline tokens discoverable and insertable through the slash command menu: token metadata opts a token into the menu, applying the item inserts a valid placeholder token and opens the token popup editor pinned with the editable portion preselected, so e.g. `/wiki` → Enter → type `#alias` → Enter produces `[[#alias]]` entirely keyboard-driven
+  - add a strikethrough command and toolbar button: GFM `~~strike~~` is already parsed and serialized through remark-gfm and the bundled milkdown gfm preset, but the command/toolbar set exposes only bold, italic, and code
+  - paste URL over selected text creates a link: selecting `TWiki` and pasting `https://twiki.org` produces `[TWiki](https://twiki.org)` instead of replacing the selection with the raw URL, the standard behavior users expect from modern editors
+  - finish i18n coverage inside the editor chrome: the token popup actions Copy/Follow/Edit/Remove are hard-coded English inside the bundle even though the plugin ships English and German strings
+- prerequisits:
+  - W-283: edit-markdown v1.0.2 slash command menu, math typing hints, keyboard containment
+- rationale:
+  - custom syntax such as wiki links is the most important application-specific syntax in downstream apps (BubbleMap), yet it remains undiscoverable: the editor preserves tokens faithfully but nothing teaches their syntax or helps insert them. The slash menu is the natural discovery surface because users already look there for insertable things
+  - insertion must be a valid placeholder token plus programmatic opening of the existing raw-token popup editor with the editable target portion preselected (`insertSelection`), not target-only editing: the popup editor edits the whole raw token, so a target-only input would silently unwrap the chip into plain text as soon as the user types. This flow was confirmed with downstream feedback; it reuses the pattern-validated `saveEdit` path instead of inventing a parallel editor
+  - the popup is hover-oriented (closes on a 200ms timer when the mouse leaves both chip and popup); a programmatically opened creation flow needs a pinned mode or mouse movement would close the popup while the user is typing
+  - a `description` metadata field has no good home in the compact single-line menu rows: a second label line doubles row height and is inconsistent when only some rows have one, and a tooltip is invisible to keyboard users. It is dropped in favor of `menuHint` shown in the menu's existing right-hand trigger column (`$$`, ```` ``` ````, `#` for built-ins; e.g. `[[` for a wiki token) — same slot, same teaching purpose: the menu teaches the raw syntax at the moment of discovery so the user types it directly next time. `keywords` covers filtering
+  - tokens are inline content but must not get a dedicated menu section; callers place each token into the existing Blocks, Text, or Lists group via a `section` property so application syntax appears exactly where users expect it
+  - paste-link detection must be strict (`^https?://\S+$`, no `www.` guessing) to avoid false positives on ordinary paste, and must run before the existing masked-markdown paste path because the semantics differ; it is visual-mode only because the Markdown mode textarea is a plain control
+  - undo history across Visual ↔ Markdown switches and caret/scroll preservation (wishlist item 5) is explicitly out of scope: the visual surface is recreated on switch and preserving ProseMirror history would require keeping both surfaces alive, a complexity cost not justified by the benefit. The `[[` typing hint (wishlist item 2) is dropped because token insertion through the slash menu addresses the same discoverability problem more directly
+- features:
+  - custom tokens in the slash menu, implemented:
+    - new optional token metadata, backward-compatible: `label` (menu item text, caller-localized; its presence opts the token into the menu), `keywords` (extra filter terms), `menuHint` (syntax trigger shown in the right-hand hint column, e.g. `[[`), `section` (`'blocks'`, `'text'`, or `'lists'`; default `'text'`), `insertText` (valid placeholder token text, e.g. `[[#target]]`), `insertSelection` (`{ start, end }` character range of insertText preselected in the editor input; standard substring indexing, so `{ start: 2, end: 9 }` covers `#target` in `[[#target]]`)
+    - flow: applying the item replaces the `/query` with `insertText`; the auto-form scan runs synchronously inside the insertion dispatch and forms the chip; `insertTokenAndPin` locates the new jp_token node by scanning the insertion range and dispatches a `jp-emd-token-create` CustomEvent on the chip's node view DOM (the coordination channel — ProseMirror does not expose node views to outside callers); the view opens the popup editor in pinned mode with the `insertSelection` range preselected; the user types the target and Enter commits through the existing pattern-validated `saveEdit` path
+    - pinned semantics: no mouse-leave close timer while pinned; Escape removes the inserted placeholder token and returns to the empty paragraph; Enter commits (input failing the token pattern unwraps to plain text, same as manual editing); click outside commits if the input was modified and removes the placeholder if untouched
+    - tokens without `label` never appear in the menu, so callers control exposure per token
+    - browser-verified on the plugin demo page: `/wiki` shows the item with `[[` hint under Text, Enter opens the pinned editor with preselection, typing + Enter commits the chip, Escape removes the placeholder
+  - strikethrough, implemented:
+    - `~~x~~` did not convert while typing (the bundled gfm preset parses and serializes `~~` but ships no typing input rule), so a dedicated input rule converts at the closing `~~`, same shape as the inline math rule; the mark name is `strike_through`
+    - `strike` case in the shared command runner via `toggleMark`, toolbar button between italic and code with an `<s>S</s>` glyph, en/de i18n strings
+    - note: per-keystroke input rules cannot be verified with synthetic browser input (CDP inserts text atomically), so typing conversion is covered by unit tests through the same `handleTextInput` prop chain real typing uses
+  - paste URL over selection, implemented:
+    - in the existing `handlePaste` direct prop, before the masked-markdown path: non-empty selection plus pasted plain text matching `^https?://\S+$` wraps the selection in a link with that href via `addMark` instead of replacing it; inside inline code the mark cannot apply, so the paste falls through as plain text
+  - editor chrome i18n, implemented:
+    - token popup Copy/Edit/Remove strings pass through the `createVisualEditor` options strings pattern (`strings.tokenPopup`) with English fallbacks in the core, threaded through `jpTokenViewWithTokens`; the demo and host-facing wrapper pass the en/de conf strings
+- deliverables:
+  - `bin/src/slash-menu.js`: `tokenMenuItems` construction from metadata, token apply flow delegating to `commands.insertToken` after query removal
+  - `bin/src/editor.js`: `strike` input rule and command case, paste-link in `handlePaste`, `insertTokenAndPin` with node scan and `jp-emd-token-create` dispatch, pinned popup state machine in the token node view (the live view is `jpTokenViewWithTokens` here, not the unused duplicate in `nodes.js`), token popup strings through options
+  - `webapp/view/jpulse-common.js`: strike button def and TOOLBAR_DEFAULT entry, tokenPopup strings passed through
+  - `webapp/translations/en.conf`, `de.conf`: strikethrough tooltip, popup action strings
+  - `webapp/view/jpulse-plugins/edit-markdown.shtml`: demo wiki token carries the new metadata so `/wiki` can be tried live
+  - `webapp/tests/unit/client.test.js`: 12 new regression tests across the four features (252 total, 4/4 suites passing); harness expanded for the popup/strike i18n strings
+  - `webapp/static/assets/edit-markdown/edit-markdown.js`: rebuilt generated bundle (never edited directly)
+  - `docs/README.md` (plugin): document token metadata, strikethrough, paste-link behavior
+- notes:
+  - design discussed and settled 2026-12-13, including downstream (BubbleMap) feedback on the pinned creation flow; wishlist items dropped by user decision: `[[` typing hint (covered by slash-menu insertion) and caret/scroll preservation across mode switches (out of scope)
+  - implementation notes: `insertSelection` uses standard substring indexing, so `{ start: 2, end: 9 }` covers all of `#target` in `[[#target]]` — the upstream example's `end: 8` covers only `#targe`; caught in browser verification. The dev server caches compiled views: the demo page metadata update needs a server restart or admin cache refresh to be served. The GFM autolink extension links bare URLs on plain paste, so the paste-link feature is only observable when text is selected
+  - browser-verified 2026-12-13: slash menu token item with `[[` hint, pinned editor with preselection, Enter commit to chip, Escape placeholder removal, strike toolbar button present; typing conversion of `~~` is unit-test covered (synthetic browser input cannot replicate per-keystroke input rules)
 
 
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-285, v2.0.28, 2026-12-13: docs: `%DYNAMIC{kbd}% generator`, os-aware keyboard shortcut keys
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - a docs author writes a keyboard shortcut once as `%DYNAMIC{kbd keys="ctrl+shift+alt+1"}%` and every reader sees it rendered for their own platform: glyphs on macOS (`⌘⌥⇧1`), localized modifier names elsewhere (`Ctrl+Shift+Alt+1` / `Strg+Alt+Umschalt+1`), so the awkward `Ctrl/Cmd+X` and `(Cmd+Shift+R on Mac)` constructions disappear from docs
+  - modifier key names render in the reader's user-specified UI language, consistent with the shortcut labels the UI itself shows in tooltips
+  - single non-modifier keys (`enter`, `esc`, `tab`, arrows, ...) render with consistent `<kbd>` styling, so all keyboard references across docs look and behave the same
+  - the feature works in every docs namespace (framework docs, plugin docs, site docs) with no per-page setup
+- prerequisits:
+  - W-279/W-280: `modifierKeys` (`ctrl`, `alt`, `shift`) in `webapp/translations/en.conf` and `de.conf`; OS-aware shortcut rendering precedent in the edit-markdown plugin (`isMacPlatform()` via `navigator.userAgentData.platform` / `navigator.platform`, mac glyphs `⌘⌥⇧`, localized names elsewhere, `ctrl` as the "mod" key)
+  - W-104: `%DYNAMIC{name key="value"}%` token pipeline in `MarkdownController._processDynamicContent` - expanded per request after cache retrieval, so per-user rendering costs nothing extra
+  - docs rendering: `/api/1/markdown/*` serves token-expanded markdown as JSON; the client renders it with marked.js, inline HTML passes through unsanitized; every page loads `jpulse-common.js`
+- rationale:
+  - the OS of the reader is only knowable in the browser; the language of the reader is only knowable on the server (i18n of the requesting user). Neither pure server-side expansion nor pure client-side hydration can do both. The resolution: the server emits both variants fully rendered in the reader's UI language, and a one-time client-side OS class on `<html>` hides the wrong variant with pure CSS - no hydration logic, no client-side i18n dependency, no flash of wrong content
+  - `_processDynamicContent` currently receives no `req`, so it cannot translate. Threading `req` through is a small internal change; expansion already happens per request, so nothing is cached cross-user
+  - `ctrl` means the "mod" key (becomes `⌘` on macOS), matching the edit-markdown plugin semantics; virtually all web-app shortcuts want this. A literal Control key is reserved as `control` (`⌃` on mac) for the rare case it is needed
+  - `enter` and friends do not belong in `modifierKeys` (decision 2026-12-12): modifiers are semantically special - they participate in canonical ordering and mac glyph substitution. A sibling `keyNames` translation block covers named non-modifier keys; arrows render as glyphs (`↑↓←→`) on all platforms and need no translation
+  - key labels should match what the reader sees on their physical keyboard (German keyboards say `Strg`, `Umschalt`, `Enter`, `Esc`, `Tab`), which is why non-modifier key names are localized too
+- features:
+  - **`%DYNAMIC{kbd keys="..."}%` generator** in `MarkdownController.DYNAMIC_CONTENT_REGISTRY`
+    - syntax: `%DYNAMIC{kbd keys="ctrl+shift+alt+1"}%`; the existing token param parser already accepts `+` inside quoted values
+    - modifiers: `ctrl` (= mod, `⌘` on mac), `alt` (`⌥`), `shift` (`⇧`); reserved: `control` = literal Control (`⌃` on mac). Canonical order regardless of input order: `ctrl+alt+shift` then key (`keys="shift+ctrl+1"` ≡ `keys="ctrl+shift+1"`); unknown modifier/key names pass through prettified
+    - named keys from `keyNames` translations: `enter`, `esc`, `tab`, `space`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`; arrows `up`/`down`/`left`/`right` render as glyphs `↑↓←→` everywhere; single letters uppercase, digits as-is, anything else passes through capitalized
+    - output: two `<kbd>` elements, e.g. `<kbd class="jp-kbd jp-kbd-mac">⌘⌥⇧1</kbd><kbd class="jp-kbd jp-kbd-nonmac">Strg+Alt+Umschalt+1</kbd>` - mac variant concatenates glyphs without separator, non-mac joins localized names with `+`
+    - escaping: a backtick-prefixed token `` `%DYNAMIC{kbd ...}% `` is not expanded (existing `%DYNAMIC` behavior), so docs can document the syntax itself
+    - invalid input (empty `keys`, unknown structure) degrades to literal passthrough text, never an error in the rendered page
+  - **translations**: single `keyNames` block in `en.conf`/`de.conf` holding all keys - `ctrl`/`alt`/`shift` merged in (breaking change, user decision 2026-12-13: no backward-compat concern, only deployed in 2 user-controlled sites; modifier semantics live in the generator, not the translation taxonomy). en: Ctrl, Alt, Shift, Enter, Esc, Tab, Space, Backspace, Delete, Home, End, PageUp, PageDown; de: Strg, Alt, Umschalt, Eingabetaste, Esc, Tab, Leertaste, Rücktaste, Entf, Pos1, Ende, Bild↑, Bild↓
+  - **client OS detection**: `jPulse.device.isMac()` in `jpulse-common.js`, run once at load; sets `jp-os-mac` / `jp-os-other` class on `<html>`
+  - **client shortcut API**: `jPulse.device.kbdLabel('ctrl+shift+1')` - client mirror of the `%DYNAMIC{kbd}%` generator for live UI labels (tooltips, menu items): same canonical order, glyphs, arrows, localization. Translations reach the client as a `_keyNames` JSON subtree embed (`{{i18n.keyNames}}`, the `_i18nFromNow` pattern), English fallbacks baked in. edit-markdown migrates onto it in the same wave (user decision 2026-12-13): the plugin's own `MODIFIERS`/`isMacPlatform`/`shortcutLabel` trio is deleted, with a graceful fallback to the raw shortcut string on framework < 2.0.28. Placement decision 2026-12-13: device namespace, not a new `jPulse.system` - `jPulse.device` already owns platform detection (`detectOs`, `detectBrowser`, `isTouchDevice`), and keyboard is a device; `shortcutLabel` renamed `kbdLabel` (it renders a label; `kbd` mirrors `%DYNAMIC{kbd}%`)
+  - **CSS**: `.jp-kbd` styling in `jpulse-common.css` using `--jp-theme-*` variables (no hard-coded colors); variant visibility pure CSS: `.jp-kbd-mac` hidden unless `html.jp-os-mac`, `.jp-kbd-nonmac` hidden when `html.jp-os-mac` - non-mac is the no-JS default, so a mac user without JS sees `Ctrl+Shift+1`, still fully understandable
+  - **internal plumbing**: `req` threaded from `MarkdownController.api` through `_getMarkdownFile` into `_processDynamicContent`, so generators can localize; the `kbd` generator uses `i18n.translate(req, 'keyNames.*')` and falls back to English names when i18n is unavailable
+  - **docs conversions**: `docs/site-navigation.md` hard-refresh shortcut; `plugins/edit-markdown/docs/README.md` `Ctrl/Cmd+B/I/K`, `Ctrl/Cmd+click`, `Mod+B` constructions
+  - **docs**: `docs/markdown-docs.md` `%DYNAMIC{kbd}%` spec in the dynamic content section (syntax, mod semantics, canonical order, mac/non-mac rendering, escaping)
+  - **ride-along fix** (user decision 2026-12-12, too small for its own release): wire `LogController.sanitizeMessage()` into `logRequest`/`logInfo`/`logDebug`/`logWarning`/`logError` - the truncation to `controller.log.maxMsgLength` (256) existed but was dead code, so multi-thousand-character error dumps (e.g. a handlebar error interpolating a whole file) landed in the log untruncated
+  - **ride-along fix: positional %DYNAMIC replacement** (found during implementation review 2026-12-13): `_processDynamicContent` matched tokens correctly by regex but expanded them with a plain string `replace()`, which always hits the first occurrence of the token text. When the same token appeared both backtick-escaped and unescaped with the escaped one first (exactly what a documentation table does), the expansion landed on the escaped occurrence and the live one stayed literal - inverted rendering. Output is now rebuilt from the original match positions, so each expansion lands exactly where the regex matched; affects all `%DYNAMIC` generators retroactively. The W-278 `$$` function-replacer workaround is obsolete (no replace() pattern semantics involved)
+- deliverables:
+  - `webapp/controller/markdown.js`: `kbd` generator in `DYNAMIC_CONTENT_REGISTRY`, `_generateKbd` helper, `req` threaded through `_getMarkdownFile`/`_processDynamicContent`
+  - `webapp/translations/en.conf`, `de.conf`: merged `keyNames` block (replaces `modifierKeys`)
+  - `webapp/view/jpulse-common.js`: `jPulse.device.isMac()`, `jPulse.device.kbdLabel()`, `_keyNames` i18n subtree embed, `jp-os-mac`/`jp-os-other` class on `<html>`
+  - `webapp/view/jpulse-common.css`: `.jp-kbd` styling, `.jp-kbd-mac`/`.jp-kbd-nonmac` visibility rules
+  - `webapp/controller/log.js`: `sanitizeMessage()` wired into all five log methods (ride-along fix, already implemented 2026-12-12)
+  - `webapp/tests/unit/controller/markdown.test.js`: kbd token parsing, canonical ordering, en/de rendering, single keys, escaping, invalid input; positional replacement regressions (escaped-first inversion, duplicates)
+  - `docs/markdown-docs.md`: `%DYNAMIC{kbd}%` documentation
+  - `docs/site-navigation.md`: hard-refresh shortcut converted
+  - `plugins/edit-markdown/docs/README.md`: shortcut mentions converted
+  - `plugins/edit-markdown/webapp/view/jpulse-common.js`: `MODIFIERS`/`isMacPlatform`/`shortcutLabel` deleted, tooltips and heading menu labels render via `jPulse.device.kbdLabel()`
+  - `webapp/tests/unit/utils/jpulse-common.test.js`: kbdLabel tests (8); keyNames subtree embed replacement in the raw-eval loader, same in 18 other raw-eval test files
+  - `docs/front-end-development.md`: Device Utilities section (`isMac`, `kbdLabel`)
+  - `webapp/tests/unit/utils/markdown-math-published-docs.test.js`: `dev/work-items.md` added to the ignore list at release prep - internal dev tracking, same class as the already-ignored `dev/roadmap.md` and `dev/design/`; the test protects user-facing published docs, and dollar-sign prose in dev notes (regexes, shell variables, code snippets) would be permanent policing noise. Triggered by `$`-spans in the W-284 entry text
+  - `docs/genai-instructions.md`: mention in the docs/markdown section if it lists `%DYNAMIC` generators
+- notes:
+  - decided 2026-12-12: mac/non-mac split only (no Windows/Linux differentiation); `ctrl` == mod; language is the user-specified UI language, not the doc language
+  - `keyNames` single block for all keys (decision revised 2026-12-13): initially split into `modifierKeys` + `keyNames` for semantic purity; merged on user review because modifier-ness is fully encoded in the generator (canonical ordering, mac glyph substitution), so the translation taxonomy buys nothing. Breaking change for edit-markdown <= 1.0.3 tooltips - accepted, only deployed in user-controlled sites; plugin migrated in the same wave
+  - no-JS / pre-hydration degradation is deliberate: non-mac textual variant is the default-visible one
+  - follow-up outside this item: consider `%DYNAMIC{kbd}%` for bubblemap and future plugin docs as shortcuts proliferate
+  - `%DYNAMIC{kbd}%` self-documents via the existing `dynamic-generator-list` generator
+  - the pending-list bullet "docs: os-aware shortcut keys: %DYNAMIC{kbd...}%" (below) is superseded by this item
+
+
+
+
+
+
+### W-286, v1.0.4, 2026-12-13: edit-markdown plugin: framework kbd API migration, multi-entry token insertion recipes
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - delete the plugin's own keyboard-shortcut rendering machinery (`MODIFIERS` glyph map, `isMacPlatform()` OS detection, translation embeds) and render toolbar tooltips and heading-menu shortcut labels through the framework's `jPulse.device.kbdLabel()` API, so shortcut rendering has a single home and every future plugin gets it for free
+  - ride the framework v2.0.28 `modifierKeys` → `keyNames` breaking change in the same wave, so no plugin release ever ships against the short-lived `modifierKeys` translation block
+  - support multiple slash-menu insertion entries for forms of one token family (e.g. `Wiki link` inserting `[[#target]]` and `Wiki link with label` inserting `[[#target][Label]]`): flat sibling token entries, each with its own disjoint pattern and insertion metadata, sharing render/onFollow by reference - no nested menuItems structure, no new concepts
+  - make the insertion/editing pipeline robust against the misconfiguration modes this enables: pinned creation must not depend on which token the scan claims, cross-form editing must validate against all token patterns, and invalid insertTexts must warn at setup instead of failing silently in the browser
+- prerequisits:
+  - W-285: jPulse framework v2.0.28 - `jPulse.device.kbdLabel(keys)` client API (canonical modifier order, mac glyphs `⌘⌥⇧`, localized modifier/key names via the `keyNames` translations embedded at serve time), `jPulse.device.isMac()`, merged `keyNames` translation block replacing `modifierKeys` (breaking change)
+  - W-280: the plugin's original shortcut rendering - `{{i18n.modifierKeys.ctrl/alt/shift}}` embeds baked into the concatenated JS server-side, client-side `isMacPlatform()` detection and glyph substitution
+- rationale:
+  - the plugin's shortcut trio was written in W-280 because no framework infrastructure existed; it was the first consumer and had no choice. Once W-285 gave the framework the same pieces (better ones: translations embedded by the framework itself, `userAgentData.platform` detection, canonical ordering shared with `%DYNAMIC{kbd}%`), the plugin copy became duplicated logic in search of a single home
+  - graceful fallback instead of hard requirement: `shortcutLabel()` delegates to `jPulse.device.kbdLabel()` when present and falls back to the raw shortcut string (`ctrl+K`) on framework < 2.0.28, so a mixed deployment degrades cosmetically instead of breaking - acceptable because v1.0.4 ships right after framework v2.0.28 in user-controlled sites only
+  - no translation embeds left in the plugin at all: the framework embeds `keyNames` in its own `jpulse-common.js` (W-185 `_i18nFromNow` pattern), so the plugin neither looks up nor ships key names - correct layering, since localization of keyboard keys is not plugin business
+- features:
+  - **migration to the framework API**, implemented:
+    - `shortcutLabel(shortcut)` reduced to a thin wrapper: `jPulse.device.kbdLabel(shortcut)` when available, raw shortcut string otherwise; tooltips (`%SHORTCUT%` replacement) and heading-menu shortcut labels unchanged in appearance
+    - deleted: the `MODIFIERS` glyph/order map, `isMacPlatform()`, the canonicalization and glyph-substitution logic, and the `{{i18n.modifierKeys.*}}`/`{{i18n.keyNames.*}}` server-side embeds - the plugin file carries no keyboard rendering knowledge anymore
+    - rendered output identical to before on framework >= 2.0.28: `⌘K` on macOS, `Ctrl+K` / `Strg+K` elsewhere, following the user's UI language
+  - **docs conversion** (implemented in the W-285 wave, ships with this release): plugin `docs/README.md` shortcut mentions converted from `Ctrl/Cmd+X` / `Mod+X` constructions to `%DYNAMIC{kbd keys="ctrl+x"}%`, so the plugin docs themselves render per-reader platform and language
+  - **multi-entry token insertion recipes**, implemented (design settled 2026-12-13 after review of three alternatives - nested `menuItems` array, flat entries with a shared union pattern, flat entries with disjoint patterns; see notes):
+    - model: multiple insertion entries for one token family are flat sibling entries in the `tokens` array - each entry carries its own disjoint `pattern` plus the W-284 menu metadata (`label`, `keywords`, `menuHint`, `section`, `insertText`, `insertSelection`), and shares `render`/`onFollow` with its siblings by function reference. No new structure: the menu already iterates all labeled tokens, so the feature is making the pipeline correct for this use, plus documenting the recipe
+    - disjointness is the author's responsibility and is achievable with character-class exclusion, e.g. bare form `\[\[[^\]\|]+\]\]` vs labeled form `\[\[[^\]\|]+(\]\[|\|)[^\]]+\]\]` (excluding `|` from the bare class pushes pipe-form labeled links into the labeled entry) - verified mechanically: genuinely disjoint, both labeled forms land in the labeled entry, mixed text scans correctly
+    - **pin-by-value fix**: `insertTokenAndPin` located the freshly inserted chip by `tokenName === def.name`, but the auto-form scan assigns the name of whichever pattern claims the text - when they differ (e.g. an insertText matching a sibling's pattern), the pinned creation popup silently never opened. The scan now matches `value === insertText` near the insertion point regardless of claiming token
+    - **cross-form edit validation fix**: `saveEdit` validated against the chip's own token pattern only, so editing `[[#a]]` into `[[#a][b]]` failed validation and unwrapped the chip to plain text (it happened to re-form through the auto-form scan, an accident of implementation). Validation now tests all token patterns and re-forms the chip with the name of the pattern that actually matches, so morphing between forms is correct by construction; text matching no pattern still unwraps to plain text
+    - **setup-time validation warnings**: at editor creation, each menu item's `insertText` is tested against the compiled token patterns; `console.warn` when it matches zero patterns (chip never forms - the worst silent-failure mode of this API) or multiple patterns (ambiguous identity), instead of discovering it in the browser
+    - **pinned creation editor overlays the chip** (UX review 2026-12-13): the creation-time editor used to open above the chip like the edit-time popup, visually detaching it from the insertion point (worst near the document top, where it overlapped the heading). The two modes now position differently by design: creation is a bare input field and overlays the chip itself - the insertion point is where the user is looking, same as the math textarea appearing in place at the slash position - while the edit-time popup carries copy/follow/edit/remove controls and stays above the chip, the natural separation of the two contexts
+    - **menu hint column sizing fix** (found in browser verification 2026-12-13): the hint column had a fixed `width: 3.2em` sized for single-character hints (`#`, ```` ``` ````), so multi-character hints like `[[·][·]]` wrapped onto two lines. Width dropped in favor of `white-space: nowrap` - the menu is already `width: max-content`, so the column sizes dynamically to the widest hint while staying column-aligned
+    - per-item `onFollow` is coherent in this model because disjoint forms make chip identity a pure function of the text; behavior keyed on creation path is impossible in any model since chips round-trip through markdown
+- deliverables:
+  - `webapp/view/jpulse-common.js`: `shortcutLabel()` wrapper delegating to `jPulse.device.kbdLabel()` with fallback; `MODIFIERS`/`isMacPlatform`/shortcut-rendering logic and i18n key embeds deleted
+  - `webapp/tests/unit/client.test.js`: keyNames/shortcut assertions exercise the framework API path (252/252 tests pass, 4/4 suites)
+  - `docs/README.md` (plugin): `%DYNAMIC{kbd}%` conversions (work done under W-285, listed there too)
+  - `bin/src/editor.js`: pin-by-value in `insertTokenAndPin`, cross-form validation in `saveEdit`, setup-time insertText warnings
+  - `webapp/view/jpulse-plugins/edit-markdown.shtml`: demo carries the two-entry wiki recipe (`wiki` bare + `wikiLabel` labeled, disjoint patterns) as live verification
+  - `docs/README.md` (plugin): multi-entry insertion recipe documented
+  - `webapp/view/jpulse-common.css`: slash-menu hint column dynamic width (ride-along fix)
+  - `webapp/tests/unit/client.test.js`: multi-entry menu, pin-by-value, cross-form morphing, setup warnings
+  - `webapp/static/assets/edit-markdown/edit-markdown.js`: rebuilt generated bundle (never edited directly)
+  - `plugin.json`: consider `jpulseVersion` `>=2.0.28` at release prep - the fallback means it is not strictly required, but anything older renders raw `ctrl+K` strings in tooltips
+- notes:
+  - user-verified 2026-12-13: toolbar tooltips render correctly in production
+  - release ordering matters: framework v2.0.28 first, plugin v1.0.4 shortly after (user decision); both deployments are user-controlled, so the brief mixed-version window is a non-issue
+  - precedent for future plugins: never implement shortcut rendering locally - `jPulse.device.kbdLabel()` covers tooltips/menus, `%DYNAMIC{kbd}%` covers docs
+  - multi-entry design discussion 2026-12-13: the bubblemap chat draft nested `menuItems` inside the token with shared name/pattern/render/onFollow. User review challenged the nesting direction three times and proposed flat sibling entries with per-entry patterns - mechanically verified as correct when patterns are disjoint: pinning works because each insertText matches exactly one pattern, both identities stay live, per-entry onFollow is coherent. The nested model's advantages (no duplication, no disjointness burden) were weighed against structural simplicity; user decision: flat entries, plus the three robustness fixes so misconfiguration warns at setup instead of failing silently. Key architectural facts surfaced in the discussion: chips have no memory of their creation path (text round-trips through markdown, identity derives from text alone); `tokenMatchesInText` claims text first-match-wins in token array order; a render function always re-parses raw text, so "dissection" is inherent to every model
+  - follow-up outside this item: multi-field sequential editing for insertion templates with two fill-ins (type target, Tab, type label); v1.0.4 selects the first fill-in only and the literal placeholder of the second stays behind for manual editing
 
 
 
 
 ### Pending
 
-- editor: typing / on an empty line opens a menu: block math, code block, table, quote, and so on. Notion made this pattern popular; it makes every block type easier to find, and it suits power users
-- editor: a hint while typing `$` at the start of line, show faint text after it: "type `$` again for block math"; this teaches the shortcut at the point where the user needs it
-- docs: os-aware shortcut keys: %DYNAMIC{kbd keys="ctrl+shift+alt+1"}%, use language specific modifiers, in de.conf: modifierKeys: { ctrl: 'Strg', alt: 'Alt', shift: 'Umschalt' }
+- lucide icons: as plugin or in core; needs custom set for jpulse, and site
 - user model: exclude secrets like TOTP secret, mfa backup codes, etc from log
 
 ai pending:
@@ -13151,7 +13438,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-281, v2.0.27, 2026-12-11
+- assume W-285, v2.0.28, 2026-12-13
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -13159,11 +13446,12 @@ release prep:
 - append to ai-log.txt
 
 plugin release prep:
-- assume W-280, v1.0.0, 2026-12-11
+- assume W-286, v1.0.4, 2026-12-13
 - review tt-git-diff.txt for accuracy and completeness of work item
 - review work item and design doc if it matches actual code & fix if needed
 - 3 plugin README.md & docs/README.md: add release to Plugin releases section
 - 3 plugin commit-message.txt: update message
+- append to ai-log.txt
 
 ### Misc
 
@@ -13171,23 +13459,23 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.27 2026-12-11
+node bin/bump-version.js 2.0.28 2026-12-13
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.27; git push origin main --tags
+git tag v2.0.28; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown
 git diff
 git status
-node ../../bin/bump-version.js 1.0.0 2026-12-11
+node ../../bin/bump-version.js 1.0.4 2026-12-13
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v1.0.0; git push origin main --tags
+git tag v1.0.4; git push origin main --tags
 npm publish
 (or this in jpulse prj root: npx jpulse plugin publish auth-mfa --registry=https://npm.pkg.github.com )
 

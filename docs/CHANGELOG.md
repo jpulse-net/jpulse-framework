@@ -1,6 +1,49 @@
-# jPulse Docs / Version History v2.0.27
+# jPulse Docs / Version History v2.0.28
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.28, W-285, 2026-12-13
+
+**Commit:** `W-285, v2.0.28, 2026-12-13: docs: %DYNAMIC{kbd}% generator, os-aware keyboard shortcut keys`
+
+**FEATURE RELEASE**: A docs author writes a keyboard shortcut once and every reader sees it rendered for their own platform and UI language. Includes a breaking translation change and two ride-along fixes.
+
+**Objective**: Keyboard shortcuts in docs were written as awkward `Ctrl/Cmd+X` constructions that fit no reader exactly. Meanwhile shortcut rendering logic lived in the edit-markdown plugin because the framework had none. Two latent bugs surface in the same wave: log message truncation was dead code, and `%DYNAMIC` replacement was non-positional.
+
+**Key features**:
+- `%DYNAMIC{kbd keys="ctrl+shift+r"}%` in any docs namespace expands per request to two `<kbd>` variants fully rendered in the reader's user-specified UI language: macOS glyphs without separator (`⌘⇧R`) and localized modifier names with `+` elsewhere (`Ctrl+Shift+R` / `Strg+Umschalt+R`)
+- Pure-CSS client resolution: `jpulse-common.js` detects the platform once at parse time (`navigator.userAgentData.platform` with `navigator.platform` fallback) and sets `jp-os-mac`/`jp-os-other` on `<html>`; the textual variant is the no-JS default, so degradation is still understandable
+- `ctrl` means the mod key (`⌘` on macOS) matching editor semantics; `control` is reserved for literal Control (`⌃`); modifier order canonicalizes to `ctrl+alt+shift` regardless of input order; arrows render as glyphs (`↑↓←→`) needing no translation; unknown keys pass through prettified; trailing `+` means the plus key
+- `.jp-kbd` inline pill styling in the theme variables, visually matching inline code but in the prose font, so combinations read as text rather than one physical keycap
+- `jPulse.device.isMac()` and `jPulse.device.kbdLabel('ctrl+b')` client API for live UI labels (tooltips, menu items) - the client mirror of the docs generator, with translations embedded at serve time (`{{i18n.keyNames}}` JSON subtree, the `_i18nFromNow` pattern) and English fallbacks baked in; plugins never implement shortcut rendering again
+- `req` threaded through the markdown controller's dynamic-content pipeline, so generators localize per requesting user; expansion was already per-request after cache retrieval, so nothing is cached cross-user
+- **Breaking change**: the `modifierKeys` translation block (v2.0.26, two days old) is merged into a single `keyNames` block covering modifiers and named keys alike - modifier semantics live in the generator, not the translation taxonomy. edit-markdown <= 1.0.3 tooltip labels require edit-markdown >= 1.0.4, released in the same wave
+- Ride-along fix: `LogController.sanitizeMessage()` wired into all five logging methods - the truncation to `controller.log.maxMsgLength` (256) existed but was never called, so multi-thousand-character error dumps landed in the log untruncated
+- Ride-along fix: `%DYNAMIC` expansion is positional, rebuilt from regex match indexes - a plain string replace used to hit the first occurrence of a repeated token text, inverting escaped and live occurrences (escaped-first documentation tables rendered backwards). Affects all `%DYNAMIC` generators retroactively
+- Docs conversions: `site-navigation.md` hard-refresh shortcut, edit-markdown plugin README shortcut mentions; the `%DYNAMIC{kbd}%` examples table in `markdown-docs.md` live-renders per reader
+
+**Documentation**: `docs/markdown-docs.md`, `docs/front-end-development.md`, `docs/site-navigation.md`
+
+**Files changed**:
+- `webapp/controller/markdown.js`: `kbd` generator in `DYNAMIC_CONTENT_REGISTRY`, `_generateKbd` helper, `req` threading, positional `%DYNAMIC` replacement
+- `webapp/translations/en.conf`, `de.conf`: merged `keyNames` block (replaces `modifierKeys`)
+- `webapp/view/jpulse-common.js`: `jPulse.device.isMac()`, `jPulse.device.kbdLabel()`, `_keyNames` embed, `jp-os-mac`/`jp-os-other` bootstrap
+- `webapp/view/jpulse-common.css`: `.jp-kbd` styling and variant visibility
+- `webapp/controller/log.js`: `sanitizeMessage()` wired into all five log methods
+- `webapp/tests/unit/controller/markdown.test.js`: kbd token and positional replacement tests
+- `webapp/tests/unit/utils/jpulse-common.test.js`: kbdLabel tests; keyNames embed replacement here and in 18 other raw-eval test files
+- `webapp/tests/unit/utils/markdown-math-published-docs.test.js`: `dev/work-items.md` added to the ignore list (internal dev tracking, same class as `dev/roadmap.md`)
+- `docs/markdown-docs.md`: `%DYNAMIC{kbd}%` specification with live-rendering examples
+- `docs/site-navigation.md`: hard-refresh shortcut converted
+- `docs/front-end-development.md`: Device Utilities section
+- `README.md`, `docs/README.md`: Latest Release Highlights - v2.0.28 / W-285
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-285
+- Version: v2.0.28
+- Release Date: 2026-12-13
 
 ________________________________________________
 ## v2.0.27, W-281, 2026-12-11

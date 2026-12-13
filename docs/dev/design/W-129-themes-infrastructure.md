@@ -352,8 +352,8 @@ Uses `PathResolver` for directory discovery (following `ViewController` pattern)
  * @tagline         Theme Manager for jPulse Framework
  * @description     Discovers and manages themes from framework, plugins, and site with caching
  * @file            webapp/utils/theme-manager.js
- * @version         2.0.27
- * @release         2026-12-11
+ * @version         2.0.28
+ * @release         2026-12-13
  */
 
 import PathResolver from './path-resolver.js';

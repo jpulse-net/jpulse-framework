@@ -3,12 +3,12 @@
  * @tagline         Tests copy-once site test initialization and safe reset
  * @description     Uses isolated temporary site roots; never changes the live site
  * @file            webapp/tests/unit/bin/site-test-init.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/webapp/tests/unit/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Cursor 3.32, GPT-Sol 5.6
  */
 

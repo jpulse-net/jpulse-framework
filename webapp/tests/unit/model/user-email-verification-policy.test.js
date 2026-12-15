@@ -4,12 +4,12 @@
  * @description     Tests the live SMTP-aware degrade from 'required' to 'nag', so a site can never
  *                   configure itself into a signup lockout when SMTP isn't actually set up
  * @file            webapp/tests/unit/model/user-email-verification-policy.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Cursor 3.14, Claude Sonnet 5
  */
 

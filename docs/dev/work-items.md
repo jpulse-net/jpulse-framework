@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.28
+# jPulse Docs / Dev / Work Items v2.0.29
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -4297,7 +4297,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-141, v1.5.0, 2026-01-25: search: boolean operators (AND/OR/NOT) with exact match (breaking change)
 - status: ✅ DONE
-- type: Feature + Breaking Change
+- type: Feature, Breaking Change
 - objectives: powerful search with boolean logic, exact match default, collation optimization
 - breaking changes:
   - exact match by default (was: fuzzy contains)
@@ -4369,7 +4369,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-143, v1.6.0, 2026-01-27: framework: redis based cache infrastructure for application data
 - status: ✅ DONE
-- type: Feature (Infrastructure Enhancement)
+- type: Feature
 - objectives: add Redis cache wrapper to RedisManager with enforced naming conventions, common cache patterns, and client-side API
 - features:
   - colon-separated cache paths (consistent with pub/sub: `controller:namespace:category`)
@@ -4431,7 +4431,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-144, v1.6.1, 2026-01-28: framework: redis based cache infrastructure follow-up
 - status: ✅ DONE
-- type: Enhancement
+- type: Feature
 - objective: fine-tune Redis cache infrastructure post-W-143 implementation
 - benefits:
   - consistency: global variable naming matches framework convention (PascalCase for singletons)
@@ -5073,7 +5073,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-163, v1.6.20, 2026-02-20: auth: add status endpoint; WS: add session-expiry signal; jPulse.UI: confirmDialog onClose fix
 - status: ✅ DONE
-- type: Feature + Bugfix
+- type: Feature, Bugfix
 - discovered while: T-009 site app feedback — diagnosing keyboard shortcut regression and
   implementing WS connection-status indicator
 - objectives:
@@ -6474,7 +6474,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-196, v1.7.2, 2026-07-27: infrastructure: Node.js 24 upgrade; fix startup secret leakage & Redis session race condition
 - status: ✅ DONE
-- type: Infrastructure + Bugfix
+- type: Infrastructure, Bugfix
 - objectives:
   - eliminate GitHub Actions' "Node.js 20 is deprecated" warning by moving CI to Node 24
   - upgrade the framework's supported Node.js runtime to v24 (Active LTS), including the Jest 30 upgrade this requires
@@ -6873,7 +6873,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-198, v1.7.6, 2026-07-31: users: email/username uniqueness is not DB-enforced (email also case-sensitive and unverified) - enables duplicate accounts and an OAuth pre-linking account-takeover
 - status: ✅ DONE
-- type: Bugfix (security)
+- type: Bugfix, Security
 - objectives:
   - close two related gaps in `UserModel`'s uniqueness/email handling - (a) neither `email` nor
     `username` uniqueness is enforced at the database level (only a non-atomic app-level
@@ -8064,7 +8064,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 ### W-212, v1.7.15, 2026-08-15: jPulse.UI: toast and keep confirmDialog open on button-callback throw; fix tooltip arrow position
 - status: ✅ DONE
-- type: Bug
+- type: Bugfix
 - objectives:
   - when a confirmDialog object-style button callback throws, show an error toast and leave the dialog open
   - do not fail silently (console-only) and do not close as if the action succeeded
@@ -13289,16 +13289,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - implementation notes: `insertSelection` uses standard substring indexing, so `{ start: 2, end: 9 }` covers all of `#target` in `[[#target]]` — the upstream example's `end: 8` covers only `#targe`; caught in browser verification. The dev server caches compiled views: the demo page metadata update needs a server restart or admin cache refresh to be served. The GFM autolink extension links bare URLs on plain paste, so the paste-link feature is only observable when text is selected
   - browser-verified 2026-12-13: slash menu token item with `[[` hint, pinned editor with preselection, Enter commit to chip, Escape placeholder removal, strike toolbar button present; typing conversion of `~~` is unit-test covered (synthetic browser input cannot replicate per-keystroke input rules)
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
-### W-285, v2.0.28, 2026-12-13: docs: `%DYNAMIC{kbd}% generator`, os-aware keyboard shortcut keys
-- status: 🚧 IN_PROGRESS
+### W-285, v2.0.28, 2026-12-13: docs: `%DYNAMIC{kbd}%` generator, os-aware keyboard shortcut keys
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - a docs author writes a keyboard shortcut once as `%DYNAMIC{kbd keys="ctrl+shift+alt+1"}%` and every reader sees it rendered for their own platform: glyphs on macOS (`⌘⌥⇧1`), localized modifier names elsewhere (`Ctrl+Shift+Alt+1` / `Strg+Alt+Umschalt+1`), so the awkward `Ctrl/Cmd+X` and `(Cmd+Shift+R on Mac)` constructions disappear from docs
@@ -13355,13 +13347,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - `%DYNAMIC{kbd}%` self-documents via the existing `dynamic-generator-list` generator
   - the pending-list bullet "docs: os-aware shortcut keys: %DYNAMIC{kbd...}%" (below) is superseded by this item
 
-
-
-
-
-
 ### W-286, v1.0.4, 2026-12-13: edit-markdown plugin: framework kbd API migration, multi-entry token insertion recipes
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - delete the plugin's own keyboard-shortcut rendering machinery (`MODIFIERS` glyph map, `isMacPlatform()` OS detection, translation embeds) and render toolbar tooltips and heading-menu shortcut labels through the framework's `jPulse.device.kbdLabel()` API, so shortcut rendering has a single home and every future plugin gets it for free
@@ -13392,21 +13379,260 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - per-item `onFollow` is coherent in this model because disjoint forms make chip identity a pure function of the text; behavior keyed on creation path is impossible in any model since chips round-trip through markdown
 - deliverables:
   - `webapp/view/jpulse-common.js`: `shortcutLabel()` wrapper delegating to `jPulse.device.kbdLabel()` with fallback; `MODIFIERS`/`isMacPlatform`/shortcut-rendering logic and i18n key embeds deleted
-  - `webapp/tests/unit/client.test.js`: keyNames/shortcut assertions exercise the framework API path (252/252 tests pass, 4/4 suites)
-  - `docs/README.md` (plugin): `%DYNAMIC{kbd}%` conversions (work done under W-285, listed there too)
-  - `bin/src/editor.js`: pin-by-value in `insertTokenAndPin`, cross-form validation in `saveEdit`, setup-time insertText warnings
+  - `webapp/tests/unit/client.test.js`: keyNames/shortcut assertions exercise the framework API path; stale `{{i18n.modifierKeys.*}}` test-harness expansions deleted with the plugin embeds (260/260 tests pass, 4/4 suites)
+  - `docs/README.md` (plugin): `%DYNAMIC{kbd}%` conversions (work done under W-285, listed there too); stale `</>` button mentions corrected to the `Visual | Markdown` toggle the code actually ships (i18n segmented control, predates this release - the docs had lagged)
+  - `bin/src/editor.js`: pin-by-value in `insertTokenAndPin`, cross-form validation in `saveEdit`, setup-time insertText warnings, `positionPopup()` extraction with pinned-creation overlay positioning
   - `webapp/view/jpulse-plugins/edit-markdown.shtml`: demo carries the two-entry wiki recipe (`wiki` bare + `wikiLabel` labeled, disjoint patterns) as live verification
   - `docs/README.md` (plugin): multi-entry insertion recipe documented
   - `webapp/view/jpulse-common.css`: slash-menu hint column dynamic width (ride-along fix)
   - `webapp/tests/unit/client.test.js`: multi-entry menu, pin-by-value, cross-form morphing, setup warnings
   - `webapp/static/assets/edit-markdown/edit-markdown.js`: rebuilt generated bundle (never edited directly)
-  - `plugin.json`: consider `jpulseVersion` `>=2.0.28` at release prep - the fallback means it is not strictly required, but anything older renders raw `ctrl+K` strings in tooltips
+  - `plugin.json`: `jpulseVersion` `>=2.0.28` (decided at release prep 2026-12-13): the framework API is the plugin's only shortcut renderer - the raw-string fallback is a safety net, not a supported configuration - and both deployments upgrade in lockstep anyway
 - notes:
   - user-verified 2026-12-13: toolbar tooltips render correctly in production
   - release ordering matters: framework v2.0.28 first, plugin v1.0.4 shortly after (user decision); both deployments are user-controlled, so the brief mixed-version window is a non-issue
   - precedent for future plugins: never implement shortcut rendering locally - `jPulse.device.kbdLabel()` covers tooltips/menus, `%DYNAMIC{kbd}%` covers docs
   - multi-entry design discussion 2026-12-13: the bubblemap chat draft nested `menuItems` inside the token with shared name/pattern/render/onFollow. User review challenged the nesting direction three times and proposed flat sibling entries with per-entry patterns - mechanically verified as correct when patterns are disjoint: pinning works because each insertText matches exactly one pattern, both identities stay live, per-entry onFollow is coherent. The nested model's advantages (no duplication, no disjointness burden) were weighed against structural simplicity; user decision: flat entries, plus the three robustness fixes so misconfiguration warns at setup instead of failing silently. Key architectural facts surfaced in the discussion: chips have no memory of their creation path (text round-trips through markdown, identity derives from text alone); `tokenMatchesInText` claims text first-match-wins in token array order; a render function always re-parses raw text, so "dissection" is inherent to every model
   - follow-up outside this item: multi-field sequential editing for insertion templates with two fill-ins (type target, Tab, type label); v1.0.4 selects the first fill-in only and the literal placeholder of the second stays behind for manual editing
+
+### W-287, v1.0.5, 2026-12-13: edit-markdown plugin: slash-menu hint column left-aligned regression fix
+- status: ✅ DONE
+- type: Bugfix
+- objectives:
+  - restore the left-aligned slash-menu hint column: hints must line up vertically like a table column AND size dynamically to multi-character hints like `[[·][·]]` - the W-286 nowrap fix kept the second goal but regressed the first
+- prerequisits:
+  - W-284: original fixed-width (`3.2em`) hint column - left-aligned per design, but sized for single-character hints only
+  - W-286: hint column fix dropped the fixed width in favor of `white-space: nowrap`, fixing the wrapping but introducing this regression
+- rationale:
+  - root cause: removing the fixed width left `.plg-emd-slashmenu-label` with `flex: 1 1 auto` absorbing all free space per row, so each hint is pushed flush right - since row content widths differ, the hint column's left edge varies per row, reading as a ragged/right-justified column (found by user in browser verification 2026-12-13, screenshot)
+  - fix mechanism: hints are monospace, so `ch` is an exact width unit - at each render the menu measures the widest visible hint by character count and sets `--plg-emd-hint-width` on the menu element; the hint spans take `min-width` from it. Left-aligned text inside a uniform-width column = table-column alignment, no fixed width anywhere, no measurement/layout-forcing JS. Recomputed per render, so filtering the menu re-sizes the column to the visible set
+  - `min-width` is a floor, not a clip: even if a glyph (e.g. the `·` middle dot in a fallback font) renders wider than `1ch`, the span grows rather than truncating - worst case is a minor alignment wobble on that row, never wrapping
+- features:
+  - slash-menu hint column left-aligned again, sized exactly to the widest visible hint: single-character hints (`#`, `>`) no longer sit in an over-wide column, multi-character hints (`[[·][·]]`) no longer wrap or misalign
+- deliverables:
+  - `bin/src/slash-menu.js`: per-render computation of the widest visible hint, `--plg-emd-hint-width` custom property set on the menu element in `renderList`
+  - `webapp/view/jpulse-common.css`: `.plg-emd-slashmenu-hint` takes `min-width: var(--plg-emd-hint-width, 0)`; comment updated to describe the dynamic mechanism
+  - `webapp/static/assets/edit-markdown/edit-markdown.js`: rebuilt generated bundle (never edited directly)
+- notes:
+  - regression class worth remembering: removing a sizing constraint fixes the overflow symptom but loses the alignment the constraint was silently providing - when relaxing a fixed width, check what alignment depended on it
+  - plugin tests 260/260 after the fix
+  - user-verified 2026-12-13: hint column left-aligned and correctly sized in light and dark themes, en and de
+
+
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-288, v2.0.29, 2026-12-14: plugins: fix overload issue; license: canonical BUSL 1.1
+- status: 🚧 IN_PROGRESS
+- type: Feature, Bugfix
+- objectives:
+  - fix the inverted override precedence among plugins in `PathResolver` so that the later plugin in load order wins a file or directory conflict, making dependents able to override files of the plugins they depend on
+  - add a `loadPriority` integer to `plugin.json` so ordering among independent plugins is controllable where dependencies do not already fix it
+- prerequisits:
+  - W-045: plugin infrastructure, `PathResolver.resolveModuleWithPlugins()`, topological load order
+- rationale:
+  - the design bug: `resolveModuleWithPlugins()` and `resolveDirectory()` iterate active plugins in load order and `break` on the first hit, so the earliest-loaded plugin wins a conflict. Since dependencies load before their dependents, a dependent plugin can never override any file of its own dependency - the opposite of the dependent-refines-dependency model every plugin system uses, and the opposite of what integrators expect
+  - internal inconsistency evidence: i18n translations already merge framework → plugins in load order → site with later overwriting earlier (`webapp/utils/i18n.js`), and concatenated `jpulse-common.js/css` naturally resolve later-in-file-wins - file resolution is the lone subsystem with inverted precedence
+  - the fix makes file resolution consistent with translation merging; it does not introduce a new semantic
+  - safety case: a scan of all framework and bubblemap plugins shows no two plugins share any override-resolved path. The only cross-plugin duplicate paths are append-mode files (`view/jpulse-common.js`, `jpulse-common.css`, `jpulse-navigation.js`, `translations/*.conf`) that are concatenated or merged via `collectAllFiles()` and never go through override resolution. Ship-time behavior is therefore identical for every existing deployment; the fix only defines semantics for territory nobody occupies
+  - timing: fix before third-party plugins start relying on the inverted behavior
+  - `loadPriority` motivation: dependency order says nothing about independent plugins. W-300's preinstalled `icons-jpulse` plugin must sort first in load order so it becomes the lowest plugin layer (the overridable floor above the framework) - only an explicit priority can guarantee that
+- features:
+  - among plugins, the later one in load order wins a file conflict in `resolveModuleWithPlugins()` and a directory conflict in `resolveDirectory()`; site still beats all plugins, framework stays below all - only the order among plugins flips
+  - dependency semantics fall out correctly for free: dependencies load first, so dependents (e.g. `ai-anthropic` over `ai-core`, `widget-line` over `widget-chart-core`) can now override dependency files. No current plugin pair collides, so this is a new capability, not a behavior change
+  - `plugin.json` `loadPriority` integer, default 100: smaller numbers load earlier and sit lower (base layers meant to be overridden), bigger numbers load later and sit on top (win conflicts); negatives allowed but never needed. Topological sort respects dependencies first and uses `loadPriority` to order nodes the dependency graph leaves free; equal priority ties sort alphabetically by plugin name (matches today's discovery order in practice, now contractual)
+  - no config migration needed anywhere: load order itself is unchanged, `dependencies.plugins` semantics are unchanged, append-mode concatenation is unchanged, translation merging is unchanged
+  - licensing rewrite (combined into this release, 2026-12-14):
+    - `LICENSE` replaced with the verbatim canonical MariaDB Business Source License 1.1 text (parameter block + Notice + Terms + Covenants of Licensor), fixing the previous custom text: the broken "Larger Work" conversion clause that arguably gave no rights at all after conversion, dangling references to a nonexistent NOTICE file and governing-law notice, and a license scanners could not identify
+    - parameters scope the Licensed Work to versions 1.0.0 through 2.0.x with Change Date 2030-01-01 and Change License AGPL v3.0; the canonical per-version four-year backstop now applies, so versions first released before 2026-01-01 convert before 2030-01-01
+    - usage reporting moves to a clearly separated "Additional Terms: Usage Reporting" addendum that applies to every production deployment (under a commercial license or other authorization) and ends per version on conversion, no longer tied to the hard-coded 2030 date
+    - SPDX license identifier corrected from the invalid `BSL-1.1` (`BSL-1.0` is the Boost license) to `BUSL-1.1` in package.json, package-lock.json, the plugin package template, and plugin metadata
+    - every plugin ships its own canonical LICENSE file with a per-plugin Licensed Work parameter
+    - vendored third-party MIT license files added for marked, prism, vue, and vue-router in `webapp/static/common/`
+- deliverables:
+  - `webapp/utils/path-resolver.js`:
+    - reverse plugin iteration in `resolveModuleWithPlugins()` and `resolveDirectory()` (probe highest priority first, keep the early-exit `break`); update the precedence comments
+  - `webapp/utils/plugin-manager.js`:
+    - parse `loadPriority` in `validatePluginJson()` (optional integer, default 100, warn on non-integer)
+    - tie-break `resolveLoadOrder()` by `loadPriority` when seeding and draining the Kahn queue; dependencies always dominate priority
+  - `webapp/tests/unit/utils/path-resolver.test.js`, `webapp/tests/unit/controller/view-static-assets.test.js`, related suites:
+    - audit and update expectations that encode first-in-load-order-wins
+    - new tests: two plugins same file → later in load order wins; dependency pair → dependent wins; site still beats all plugins; framework still below all; directory resolution mirrors file resolution
+  - `webapp/tests/unit/utils/plugin-manager.test.js`:
+    - `loadPriority` ordering among independent plugins; dependency dominates priority; invalid `loadPriority` validation warning
+  - `docs/plugins/plugin-architecture.md`, `docs/plugins/creating-plugins.md`:
+    - the cascade rule written explicitly: site → plugins, later load order wins → framework; to refine another plugin's files declare the dependency; `loadPriority` for ordering independent plugins
+  - `docs/CHANGELOG.md`:
+    - behavior-fix entry calling out the theoretical breaking change for any third-party plugin pair relying on first-wins
+  - licensing deliverables (combined into this release):
+    - `LICENSE`: canonical BSL 1.1 rewrite with jPulse parameters and the separated usage-reporting addendum
+    - `plugins/*/LICENSE`: new per-plugin canonical LICENSE files (hello-world tracked in this repo; the other plugins are gitignored here and carry theirs in their own repos)
+    - `package.json`, `package-lock.json`, `webapp/utils/plugin-package.js`, `docs/plugins/publishing-plugins.md`, plugin `package.json`/`plugin.json` files: `BSL-1.1` to `BUSL-1.1`
+    - `docs/license.md`, `README.md`: per-version conversion documented, FAQ aligned with the canonical grant, contribution FAQ notes terms are being finalized
+    - `webapp/static/common/marked/LICENSE.md`, `prism/LICENSE`, `vue/LICENSE.vue`, `vue/LICENSE.vue-router`: vendored; `webapp/static/common/README.md` rewritten with per-package summaries
+    - ~510 `@license` source headers updated `BSL 1.1` to `BUSL-1.1` across bin, webapp, site, plugins, templates
+    - jpulse.net `site/webapp/view/legal/license.tmpl` synced in its own repo
+- notes:
+  - prerequisite of W-300 icon library: `icons-jpulse` pins `loadPriority: 1` to sort first, the lowest plugin layer; W-300 also needs `preventDisable` in plugin.json, which stays in W-300 scope
+  - DX decision (user, 2026-12-14): default 100 rather than 0 so both directions are reachable with small positive numbers - with default 0 the primary use case (base-layer plugins) would require negative priorities; the number means the same thing in both directions: smaller = earlier = lower layer, bigger = later = wins conflicts
+  - the code change itself is two loops; the real work is test audit and documentation
+  - regression class worth remembering: when a resolution order is undocumented and unused, verify the mental model against the implementation before building on it - the first-hit-wins loop went unnoticed because no plugin pair ever collided
+  - implemented 2026-12-14: both loops reversed in `webapp/utils/path-resolver.js` (reverse iteration, early exit preserved), `_getLoadPriority()` + Kahn tie-breaking in `webapp/utils/plugin-manager.js`; deviation from the work item text: a non-integer `loadPriority` warns at load-order resolution rather than in `validatePluginJson()`, because validation errors there are fatal (plugin skipped entirely) and the item specifies warn-only for an optional ordering hint
+  - verified 2026-12-14: unit 4458/4458 (193 suites), integration 114/114, CLI suites pass; smoke test confirmed `icons-jpulse`(1) first, defaults alphabetical, priority 200 last
+
+
+
+
+
+
+### W-289, v1.0.23, 2026-12-14: ai-core plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-core` bundle package (members: `ai-core`, `ai-mock`, `hello-ai`)
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; each bundle member carries its own canonical LICENSE (per-plugin Licensed Work parameter), and bundle staging copies each member's whole directory, so the LICENSE files ship inside the package automatically
+- features:
+  - per-member LICENSE files (`ai-core`, `ai-mock`, `hello-ai`), `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/ai-core/`, `plugins/ai-mock/`, `plugins/hello-ai/`: LICENSE files, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/ai-core/README.md`, `docs/README.md`: Plugin releases section entry
+  - bundle build + npm publish of `@jpulse-net/plugin-ai-core` v1.0.23
+- notes:
+  - providers `ai-anthropic`, `ai-google`, `ai-openai` are separate packages with their own work items (W-290, W-291, W-292)
+  - one package, one version: the bundle bumps as a unit; companions have no bump-version.conf
+
+### W-290, v1.0.4, 2026-12-14: ai-anthropic plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-anthropic` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/ai-anthropic/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/ai-anthropic/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-ai-anthropic` v1.0.4
+- notes:
+  - depends on `@jpulse-net/plugin-ai-core` (W-289); providers install the bundle as a dependency
+
+### W-291, v1.0.1, 2026-12-14: ai-google plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-google` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/ai-google/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/ai-google/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-ai-google` v1.0.1
+- notes:
+  - depends on `@jpulse-net/plugin-ai-core` (W-289)
+
+### W-292, v1.0.1, 2026-12-14: ai-openai plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-openai` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/ai-openai/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/ai-openai/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-ai-openai` v1.0.1
+- notes:
+  - depends on `@jpulse-net/plugin-ai-core` (W-289)
+
+### W-293, v1.0.1, 2026-12-14: auth-ldap plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-ldap` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/auth-ldap/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/auth-ldap/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-auth-ldap` v1.0.1
+- notes:
+  - standalone auth provider package, no plugin dependencies
+
+### W-294, v1.0.10, 2026-12-14: auth-mfa plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-mfa` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/auth-mfa/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/auth-mfa/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-auth-mfa` v1.0.10
+- notes:
+  - standalone auth provider package, no plugin dependencies
+
+### W-295, v1.0.6, 2026-12-14: auth-oauth plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-oauth` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/auth-oauth/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/auth-oauth/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-auth-oauth` v1.0.6
+- notes:
+  - standalone auth provider package, no plugin dependencies
+
+### W-296, v1.0.6, 2026-12-14: edit-markdown plugin: license: canonical BUSL 1.1
+- status: 🕑 PENDING
+- type: Deployment
+- objectives:
+  - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-edit-markdown` package
+- prerequisits:
+  - W-288: framework LICENSE rewrite as canonical BSL 1.1, SPDX `BUSL-1.1`
+- rationale:
+  - the W-288 licensing rewrite applies to all plugins; the plugin carries its own canonical LICENSE (per-plugin Licensed Work parameter)
+- features:
+  - plugin LICENSE file, `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
+- deliverables:
+  - `plugins/edit-markdown/`: LICENSE file, header updates (done in the W-288 wave; this item is the release)
+  - `plugins/edit-markdown/README.md`, `docs/README.md`: Plugin releases section entry
+  - npm publish of `@jpulse-net/plugin-edit-markdown` v1.0.6
+- notes:
+  - plugin tests (`npm test` in `plugins/edit-markdown`) before publish; rebuild the bundle with `bash bin/build-assets` if sources changed
 
 
 
@@ -13438,7 +13664,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-285, v2.0.28, 2026-12-13
+- assume W-288, v2.0.29, 2026-12-14
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -13446,7 +13672,7 @@ release prep:
 - append to ai-log.txt
 
 plugin release prep:
-- assume W-286, v1.0.4, 2026-12-13
+- assume W-287, v1.0.5, 2026-12-14
 - review tt-git-diff.txt for accuracy and completeness of work item
 - review work item and design doc if it matches actual code & fix if needed
 - 3 plugin README.md & docs/README.md: add release to Plugin releases section
@@ -13459,23 +13685,23 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.28 2026-12-13
+node bin/bump-version.js 2.0.29 2026-12-14
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.28; git push origin main --tags
+git tag v2.0.29; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown
 git diff
 git status
-node ../../bin/bump-version.js 1.0.4 2026-12-13
+node ../../bin/bump-version.js 1.0.5 2026-12-13
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v1.0.4; git push origin main --tags
+git tag v1.0.5; git push origin main --tags
 npm publish
 (or this in jpulse prj root: npx jpulse plugin publish auth-mfa --registry=https://npm.pkg.github.com )
 
@@ -13526,9 +13752,21 @@ npx jest webapp/tests/unit/controller/handlebar-logical-helpers.test.js
 ## 🕑 PENDING Work Items
 
 template:
-### W-1, v1.7., 2026-08-:
+### W-, v2.0., 2026-12-:
 - status: 🕑 PENDING
 - type: Feature     // Idea, Feature, Bugfix, Refactoring, Testing, Infrastructure, Documentation, Deployment
+- objectives:
+- prerequisits:
+- rationale:
+- features:
+- deliverables:
+  - FIXME `path/file`:
+    - FIXME summary
+- notes:
+
+### W-300, v2.0., 2026-12-14: icons: Lucide icon library in core, with plugin, and site icon layers
+- status: 🕑 PENDING
+- type: Feature
 - objectives:
 - prerequisits:
 - rationale:

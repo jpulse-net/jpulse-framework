@@ -1,12 +1,12 @@
 ---
-description: Enforce cursor_log.txt append-only protocol at EOF
-globs: **/cursor_log.txt
+description: Enforce ai-log.txt append-only protocol at EOF
+globs: **/ai-log.txt
 alwaysApply: false
 ---
 
-# cursor_log.txt Append-Only Protocol (MUST)
+# ai-log.txt Append-Only Protocol (MUST)
 
-## When updating `cursor_log.txt`
+## When updating `ai-log.txt`
 
 - Only **append** at the **true end of file (EOF)**. Never insert near the top or in the middle.
 - Before editing, read the **last ~100 lines** to confirm the current ending.

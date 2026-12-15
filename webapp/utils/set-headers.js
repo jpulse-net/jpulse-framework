@@ -4,12 +4,12 @@
  * @description     Resolves availableHeaders as a plain value (key is the header name)
  *                  or { header, value } so an alias can select a variant of an existing header.
  * @file            webapp/utils/set-headers.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           70%, Cursor 3.19, Grok 4.6
  */
 

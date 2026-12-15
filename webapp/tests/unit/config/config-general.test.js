@@ -4,12 +4,12 @@
  * @description     Tests for getEffectiveAdminRoles, getEffectiveRoles, setEffectiveGeneralCache,
  *                  ensureGeneralDefaults, findById sort-on-read, updateById sort-on-write
  * @file            webapp/tests/unit/config/config-general.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Cursor 2.4, Claude Sonnet 4.5
  */
 

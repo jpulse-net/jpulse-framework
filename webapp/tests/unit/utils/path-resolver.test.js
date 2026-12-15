@@ -3,13 +3,13 @@
  * @tagline         Unit tests for W-014 PathResolver utility
  * @description     Tests path resolution for site overrides functionality
  * @file            webapp/tests/unit/utils/path-resolver.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 1.7, Claude Sonnet 4
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
@@ -243,6 +243,136 @@ describe('PathResolver (W-014)', () => {
             const result = PathResolver.resolveModule(assetPath);
 
             expect(result).toBe(frameworkAssetPath);
+        });
+    });
+
+    describe('Plugin Override Precedence (W-288)', () => {
+        let activePlugins;
+        let originalPluginManager;
+
+        const pluginEntry = (name) => ({
+            name,
+            path: path.join(mockProjectRoot, 'plugins', name)
+        });
+
+        const pluginFile = (name, modulePath) =>
+            path.join(mockProjectRoot, 'plugins', name, 'webapp', modulePath);
+
+        beforeEach(() => {
+            originalPluginManager = global.PluginManager;
+            activePlugins = [];
+            // One stable mock object: PathResolver caches the pluginManagerRef
+            // lazily, so per-test variation goes through this closure array
+            global.PluginManager = {
+                initialized: true,
+                getActivePlugins: () => activePlugins
+            };
+            PathResolver.clearCache();
+        });
+
+        afterEach(() => {
+            global.PluginManager = originalPluginManager;
+            activePlugins = [];
+            PathResolver.clearCache();
+        });
+
+        test('later plugin in load order wins a file conflict', () => {
+            const modulePath = 'static/assets/jpulse-icons/svg/file-type-pdf.svg';
+            activePlugins = [pluginEntry('alpha'), pluginEntry('beta')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === pluginFile('alpha', modulePath)
+                    || filePath === pluginFile('beta', modulePath);
+            });
+
+            const result = PathResolver.resolveModuleWithPlugins(modulePath);
+            expect(result).toBe(pluginFile('beta', modulePath));
+        });
+
+        test('reverse probing stops at the first hit from the end (early exit)', () => {
+            const modulePath = 'static/x.svg';
+            activePlugins = [pluginEntry('alpha'), pluginEntry('beta'), pluginEntry('gamma')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === pluginFile('beta', modulePath)
+                    || filePath === pluginFile('gamma', modulePath);
+            });
+
+            const result = PathResolver.resolveModuleWithPlugins(modulePath);
+            expect(result).toBe(pluginFile('gamma', modulePath));
+            // gamma wins immediately; beta and alpha are never probed
+            expect(fs.existsSync).not.toHaveBeenCalledWith(pluginFile('beta', modulePath));
+            expect(fs.existsSync).not.toHaveBeenCalledWith(pluginFile('alpha', modulePath));
+        });
+
+        test('dependent plugin overrides a file of its dependency (load order position)', () => {
+            // Dependencies load first: [ai-core, ai-anthropic]. The dependent
+            // must win a shared path - the regression this work item fixes.
+            const modulePath = 'view/shared-card.tmpl';
+            activePlugins = [pluginEntry('ai-core'), pluginEntry('ai-anthropic')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === pluginFile('ai-core', modulePath)
+                    || filePath === pluginFile('ai-anthropic', modulePath);
+            });
+
+            const result = PathResolver.resolveModuleWithPlugins(modulePath);
+            expect(result).toBe(pluginFile('ai-anthropic', modulePath));
+        });
+
+        test('site override beats even the latest plugin in load order', () => {
+            const modulePath = 'view/admin/index.shtml';
+            const sitePath = path.join(mockProjectRoot, 'site/webapp', modulePath);
+            activePlugins = [pluginEntry('alpha'), pluginEntry('beta')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === sitePath
+                    || filePath === pluginFile('alpha', modulePath)
+                    || filePath === pluginFile('beta', modulePath);
+            });
+
+            const result = PathResolver.resolveModuleWithPlugins(modulePath);
+            expect(result).toBe(sitePath);
+        });
+
+        test('any plugin beats the framework default', () => {
+            const modulePath = 'view/hello/index.shtml';
+            const frameworkPath = path.join(mockProjectRoot, 'webapp', modulePath);
+            activePlugins = [pluginEntry('alpha')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === pluginFile('alpha', modulePath)
+                    || filePath === frameworkPath;
+            });
+
+            const result = PathResolver.resolveModuleWithPlugins(modulePath);
+            expect(result).toBe(pluginFile('alpha', modulePath));
+        });
+
+        test('resolveDirectory mirrors file precedence: later plugin wins', () => {
+            const modulePath = 'static/assets/jpulse-icons';
+            activePlugins = [pluginEntry('alpha'), pluginEntry('beta')];
+
+            fs.existsSync.mockImplementation((filePath) => {
+                return filePath === pluginFile('alpha', modulePath)
+                    || filePath === pluginFile('beta', modulePath);
+            });
+            fs.statSync.mockImplementation(() => ({ isDirectory: () => true }));
+
+            const result = PathResolver.resolveDirectory(modulePath);
+            expect(result).toBe(pluginFile('beta', modulePath));
+        });
+
+        test('resolveDirectory falls back to framework when no plugin matches', () => {
+            const modulePath = 'static/assets';
+            const frameworkPath = path.join(mockProjectRoot, 'webapp', modulePath);
+            activePlugins = [pluginEntry('alpha')];
+
+            fs.existsSync.mockImplementation((filePath) => filePath === frameworkPath);
+            fs.statSync.mockImplementation(() => ({ isDirectory: () => true }));
+
+            const result = PathResolver.resolveDirectory(modulePath);
+            expect(result).toBe(frameworkPath);
         });
     });
 });

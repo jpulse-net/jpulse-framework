@@ -6,13 +6,13 @@
  *                   prevents one PM2 instance's stale in-memory registry from clobbering a peer
  *                   instance's more recent change
  * @file            webapp/tests/unit/utils/plugin-manager.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.20, Grok 4.6
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
@@ -355,6 +355,72 @@ describe('PluginManager (W-199 concurrency & persistence safety)', () => {
             expect(Array.isArray(row.errors)).toBe(true);
             expect(row.errors.some((msg) => msg.includes('Missing dependency: ai-core'))).toBe(true);
             expect(row.status).toBe('error');
+        });
+    });
+
+    describe('resolveLoadOrder loadPriority (W-288)', () => {
+        test('equal default priorities sort alphabetically by plugin name', async () => {
+            writePluginJson(pluginsDir, 'zebra', { autoEnable: true });
+            writePluginJson(pluginsDir, 'alpha', { autoEnable: true });
+            writePluginJson(pluginsDir, 'mike', { autoEnable: true });
+
+            await PluginManager.initialize();
+            expect(PluginManager.registry.loadOrder).toEqual(['alpha', 'mike', 'zebra']);
+        });
+
+        test('lower loadPriority loads earlier, higher loads later', async () => {
+            writePluginJson(pluginsDir, 'base-floor', { autoEnable: true, loadPriority: 1 });
+            writePluginJson(pluginsDir, 'normal-one', { autoEnable: true });
+            writePluginJson(pluginsDir, 'on-top', { autoEnable: true, loadPriority: 200 });
+
+            await PluginManager.initialize();
+            expect(PluginManager.registry.loadOrder).toEqual(['base-floor', 'normal-one', 'on-top']);
+        });
+
+        test('dependency dominates loadPriority: dependent loads after dependency regardless', async () => {
+            writePluginJson(pluginsDir, 'ai-core', { autoEnable: true, loadPriority: 200 });
+            writePluginJson(pluginsDir, 'ai-anthropic', {
+                autoEnable: true,
+                loadPriority: 1,
+                dependencies: {
+                    plugins: {
+                        'ai-core': { version: '>=1.0.0', npmPackage: '@jpulse-net/plugin-ai-core' }
+                    }
+                }
+            });
+
+            await PluginManager.initialize();
+            expect(PluginManager.registry.loadOrder).toEqual(['ai-core', 'ai-anthropic']);
+        });
+
+        test('invalid loadPriority warns and falls back to the default', async () => {
+            writePluginJson(pluginsDir, 'bad-priority', { autoEnable: true, loadPriority: 'high' });
+            writePluginJson(pluginsDir, 'aaa-normal', { autoEnable: true });
+
+            await PluginManager.initialize();
+            expect(PluginManager.registry.loadOrder).toEqual(['aaa-normal', 'bad-priority']);
+            expect(global.LogController.logWarning).toHaveBeenCalledWith(
+                null,
+                'plugin-manager.loadPriority',
+                expect.stringContaining('bad-priority')
+            );
+        });
+
+        test('priority breaks ties only among graph-free nodes in a mixed graph', async () => {
+            writePluginJson(pluginsDir, 'shared-core', { autoEnable: true });
+            writePluginJson(pluginsDir, 'early-base', { autoEnable: true, loadPriority: 1 });
+            writePluginJson(pluginsDir, 'widget-line', {
+                autoEnable: true,
+                dependencies: {
+                    plugins: {
+                        'shared-core': { version: '>=1.0.0', npmPackage: '@jpulse-net/plugin-shared-core' }
+                    }
+                }
+            });
+
+            await PluginManager.initialize();
+            // shared-core must precede its dependent; early-base is first by priority
+            expect(PluginManager.registry.loadOrder).toEqual(['early-base', 'shared-core', 'widget-line']);
         });
     });
 });

@@ -3,13 +3,13 @@
  * @tagline         Site Override and Plugin Path Resolution Utility
  * @description     Provides path resolution for site overrides (W-014) and plugins (W-045)
  * @file            webapp/utils/path-resolver.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           70%, Cursor 2.0, Claude Sonnet 4.5
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           70%, Devin, SWE-2.1
  */
 
 import fs from 'fs';
@@ -22,6 +22,9 @@ import path from 'path';
  * Implements the file resolution priority:
  * 1. site/webapp/[type]/[file] (Site override - highest priority)
  * 2. plugins/[name]/webapp/[type]/[file] (Plugin override - W-045)
+ *    Among plugins, the one later in load order wins (W-288), so a dependent
+ *    plugin can override files of the plugins it depends on. Plugins with a
+ *    lower loadPriority load earlier and sit lower in the cascade.
  * 3. webapp/[type]/[file] (Framework default - fallback)
  * 4. Error if none found
  */
@@ -136,7 +139,9 @@ class PathResolver {
 
     /**
      * Resolve a module path with plugin support (W-045)
-     * Resolution priority: site → plugins (in load order) → framework
+     * Resolution priority: site → plugins → framework.
+     * Among plugins, the one later in load order wins (W-288): iteration probes
+     * in reverse load order and stops at the first hit.
      * Cached for performance (static files hit this path heavily)
      *
      * @param {string} modulePath - Relative path from webapp/ (e.g., 'controller/user.js')
@@ -159,11 +164,12 @@ class PathResolver {
             resolvedPath = sitePath;
         }
 
-        // 2. Check plugins (in load order)
+        // 2. Check plugins: later in load order wins (W-288), so probe in reverse
+        // load order and stop at the first hit
         if (!resolvedPath) {
             const activePlugins = this.getActivePlugins();
-            for (const plugin of activePlugins) {
-                const pluginPath = path.join(plugin.path, 'webapp', modulePath);
+            for (let i = activePlugins.length - 1; i >= 0; i--) {
+                const pluginPath = path.join(activePlugins[i].path, 'webapp', modulePath);
                 if (fs.existsSync(pluginPath)) {
                     resolvedPath = pluginPath;
                     break;
@@ -402,7 +408,9 @@ class PathResolver {
     /**
      * Resolve a directory path with plugin support (W-045)
      * Similar to resolveModuleWithPlugins, but for directories instead of files
-     * Resolution priority: site → plugins (in load order) → framework
+     * Resolution priority: site → plugins → framework.
+     * Among plugins, the one later in load order wins (W-288): iteration probes
+     * in reverse load order and stops at the first hit.
      * Cached for performance
      *
      * @param {string} modulePath - Relative path from webapp/ (e.g., 'static/assets/jpulse-docs')
@@ -425,11 +433,12 @@ class PathResolver {
             resolvedPath = sitePath;
         }
 
-        // 2. Check plugins (in load order)
+        // 2. Check plugins: later in load order wins (W-288), so probe in reverse
+        // load order and stop at the first hit
         if (!resolvedPath) {
             const activePlugins = this.getActivePlugins();
-            for (const plugin of activePlugins) {
-                const pluginPath = path.join(plugin.path, 'webapp', modulePath);
+            for (let i = activePlugins.length - 1; i >= 0; i--) {
+                const pluginPath = path.join(activePlugins[i].path, 'webapp', modulePath);
                 if (fs.existsSync(pluginPath) && statSync(pluginPath).isDirectory()) {
                     resolvedPath = pluginPath;
                     break;

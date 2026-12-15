@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Publishing Plugins v2.0.28
+# jPulse Docs / Plugins / Publishing Plugins v2.0.29
 
 Guide to packaging and publishing jPulse plugins for distribution.
 
@@ -173,7 +173,7 @@ Companions have no `package.json` of their own in the published package. During 
     "main": "webapp/controller/yourPlugin.js",
     "keywords": ["jpulse", "jpulse-plugin", "your-keywords"],
     "author": "Your Name <you@example.com>",
-    "license": "BSL-1.1",
+    "license": "BUSL-1.1",
     "repository": {
         "type": "git",
         "url": "https://github.com/jpulse-net/plugin-your-plugin.git"

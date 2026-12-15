@@ -4,12 +4,12 @@
  * @description     Renders configured vs not-configured, omits untouched secrets from
  *                  getFormData, and confirms a programmatic reveal does not mark dirty
  * @file            webapp/tests/unit/utils/jpulse-ui-input-sensitive.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Devin, SWE-2.1
  */
 

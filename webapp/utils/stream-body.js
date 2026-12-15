@@ -5,12 +5,12 @@
  *                  the route's bodyLimit. Over-cap destroys req and dest and sends the
  *                  same 413 PAYLOAD_TOO_LARGE envelope as the JSON/urlencoded parsers.
  * @file            webapp/utils/stream-body.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           70%, Cursor 3.19, Grok 4.6
  */
 

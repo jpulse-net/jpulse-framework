@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Plugins v2.0.28
+# jPulse Docs / Plugins / Creating Plugins v2.0.29
 
 A step-by-step guide to creating your first jPulse plugin.
 
@@ -71,6 +71,7 @@ This is the only required file for a minimal plugin.
 - `description` - Rich HTML description (displayed on detail pages)
 - `author` - Author name and email
 - `autoEnable` - Enable plugin on first discovery (default: `true`)
+- `loadPriority` - Load order hint as an integer (default: `100`). Smaller numbers load earlier and sit lower in the override cascade (base layers meant to be overridden); bigger numbers load later and win file conflicts against independent plugins. Plugins with equal priority sort alphabetically by name. To refine files of another plugin, declare it in `dependencies.plugins` instead - dependencies always dominate priority. See [Plugin Architecture](plugin-architecture.md#override-precedence-and-load-order)
 - `dependencies.npm` - npm packages required (auto-installed)
 - `dependencies.plugins` - Other plugins required. A version string (`"other-plugin": ">=1.0.0"`) is enough for load order and enable checks. Use `{ "version": ">=1.0.0", "npmPackage": "@scope/pkg" }` when install should fetch the package that provides that plugin (needed when the plugin lives inside a bundle)
 - `bundle.members` - On a **primary** plugin only: companion plugin names shipped in the same npm package. Publishing the primary publishes every member. The bump-version file list lives only on the primary

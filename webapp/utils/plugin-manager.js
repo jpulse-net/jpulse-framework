@@ -3,13 +3,13 @@
  * @tagline         Plugin Discovery and Lifecycle Management
  * @description     Manages plugin discovery, validation, dependencies, and lifecycle
  * @file            webapp/utils/plugin-manager.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.20, Grok 4.6
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import fs from 'fs';
@@ -373,6 +373,34 @@ class PluginManager {
     }
 
     /**
+     * Get a plugin's load priority (W-288)
+     * `loadPriority` in plugin.json is an optional integer, default 100.
+     * Smaller numbers load earlier and sit lower in the override cascade;
+     * bigger numbers load later and win file conflicts. A non-integer value
+     * is ignored with a warning instead of failing validation, so a typo
+     * in an optional ordering hint can never disable the plugin.
+     * @param {string} pluginName - Plugin name
+     * @returns {number} Effective load priority
+     */
+    static _getLoadPriority(pluginName) {
+        const metadata = this.discovered.get(pluginName)?.metadata || {};
+        const raw = metadata.loadPriority;
+        if (raw === undefined || raw === null) {
+            return 100;
+        }
+        if (typeof raw === 'number' && Number.isInteger(raw)) {
+            return raw;
+        }
+        const message = `Plugin ${pluginName}: invalid loadPriority ${JSON.stringify(raw)} - must be an integer, using default 100`;
+        if (global.LogController) {
+            global.LogController.logWarning(null, 'plugin-manager.loadPriority', message);
+        } else {
+            console.warn(message);
+        }
+        return 100;
+    }
+
+    /**
      * Resolve plugin dependencies and determine load order
      * Uses topological sort to handle plugin dependencies
      * @returns {array} Ordered array of plugin names
@@ -410,7 +438,19 @@ class PluginManager {
             }
         }
 
-        // Topological sort (Kahn's algorithm)
+        // Topological sort (Kahn's algorithm). Dependencies always dominate
+        // ordering; among the nodes the graph leaves free, lower loadPriority
+        // loads first and equal priorities sort alphabetically by name (W-288),
+        // so the resulting order is deterministic from plugin.json data alone.
+        const compareReady = (a, b) => {
+            const pa = this._getLoadPriority(a);
+            const pb = this._getLoadPriority(b);
+            if (pa !== pb) {
+                return pa - pb;
+            }
+            return a.localeCompare(b, 'en');
+        };
+
         const queue = [];
         const result = [];
 
@@ -420,17 +460,23 @@ class PluginManager {
                 queue.push(name);
             }
         }
+        queue.sort(compareReady);
 
         while (queue.length > 0) {
             const current = queue.shift();
             result.push(current);
 
             const neighbors = graph.get(current) || [];
+            let added = false;
             for (const neighbor of neighbors) {
                 inDegree.set(neighbor, inDegree.get(neighbor) - 1);
                 if (inDegree.get(neighbor) === 0) {
                     queue.push(neighbor);
+                    added = true;
                 }
+            }
+            if (added) {
+                queue.sort(compareReady);
             }
         }
 

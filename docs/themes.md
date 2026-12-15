@@ -1,4 +1,4 @@
-# jPulse Docs / Themes v2.0.28
+# jPulse Docs / Themes v2.0.29
 
 jPulse supports **theme switching** using CSS variables.
 

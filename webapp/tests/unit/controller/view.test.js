@@ -3,12 +3,12 @@
  * @tagline         Unit tests for view controller handlebars functionality
  * @description     Tests for viewController handlebars template processing
  * @file            webapp/tests/unit/controller/view.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Cursor 3.20, Grok 4.6
  */
 
@@ -514,7 +514,7 @@ describe('View Controller Unit Tests', () => {
                 ' * @repository      https://github.com/jpulse-net/jpulse-framework',
                 ' * @author          Peter Thoeny, https://twiki.org',
                 ' * @copyright       2025 Peter Thoeny',
-                ' * @license         BSL 1.1',
+                ' * @license         BUSL-1.1',
                 ' * @genai           60%, Cursor 3.20, Grok 4.6',
                 close
             ].join('\n');

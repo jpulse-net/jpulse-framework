@@ -1,6 +1,47 @@
-# jPulse Docs / Version History v2.0.28
+# jPulse Docs / Version History v2.0.29
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.29, W-288, 2026-12-14
+
+**Commit:** `W-288, v2.0.29, 2026-12-14: plugins: fix overload issue; license: canonical BUSL 1.1`
+
+**BUGFIX RELEASE**: File and directory resolution among plugins no longer inverts the cascade - the plugin later in load order now wins a conflict, so a dependent plugin can override files of the plugins it depends on. Adds `loadPriority` to `plugin.json` for ordering independent plugins. Combined with a licensing rewrite: the LICENSE is now the verbatim canonical Business Source License 1.1, the usage-reporting terms are a separated addendum, and every plugin ships its own license file.
+
+**Objective**: `PathResolver` probed plugins in load order and stopped at the first hit, so the earliest-loaded plugin won every file conflict. Since dependencies load before their dependents, a dependent plugin could never override any file of its own dependency - the opposite of the dependent-refines-dependency model, and inconsistent with translation merging, which already overwrites later-in-load-order. No existing plugin pair shares an override-resolved path, so ship-time behavior is identical for all known deployments; the fix defines the semantics before third-party plugins build on the inverted ones.
+
+**Key features**:
+- Among plugins, the later one in load order now wins file conflicts in `resolveModuleWithPlugins()` and directory conflicts in `resolveDirectory()`; iteration probes in reverse load order and keeps the early exit. Site still beats all plugins, framework stays below all - only the order among plugins flips
+- Dependency semantics fall out correctly for free: dependencies load first, so dependents (e.g. `ai-anthropic` over `ai-core`, `widget-line` over `widget-chart-core`) can now override dependency files. No current plugin pair collides, so this is a new capability rather than a behavior change
+- New `plugin.json` field `loadPriority`: optional integer, default `100`. Smaller numbers load earlier and sit lower (base layers meant to be overridden); bigger numbers load later and win conflicts against independent plugins. Dependencies always dominate priority; equal priorities sort alphabetically by plugin name; a non-integer value is ignored with a startup warning and never disables the plugin
+- **Theoretical breaking change**: a third-party pair of plugins shipping the same file path would see the winner flip. No such pair is known in any jPulse deployment; concatenated files (`jpulse-common.js`/`css`/`jpulse-navigation.js`) and translation merging are unaffected because they never used override resolution
+- **License rewrite (licensing corrections, combined into this release)**: `LICENSE` is now the verbatim canonical MariaDB Business Source License 1.1 text with a jPulse parameter block - Licensed Work versions 1.0.0 through 2.0.x, Change Date 2030-01-01, Change License AGPL v3.0. The previous custom text was not the real BSL: its conversion clause granted rights only "as incorporated into a Larger Work" (a term never defined), referenced a nonexistent NOTICE file and a nonexistent governing-law notice, and could not be identified by license scanners
+- **Per-version conversion with four-year backstop**: each version converts on its Change Date or the fourth anniversary of its first public release, whichever comes first - versions released before 2026-01-01 convert before 2030-01-01
+- **Usage reporting addendum**: the reporting requirement is now a clearly separated "Additional Terms: Usage Reporting" section applying to every production deployment (under a commercial license or other authorization); it ends per version on conversion and no longer contradicts the production-use restriction
+- **SPDX identifier corrected**: `BSL-1.1` was invalid (`BSL-1.0` is the Boost license) - now `BUSL-1.1` in `package.json`, `package-lock.json`, the plugin packaging template, publishing docs, and plugin metadata
+- **Per-plugin licensing**: every plugin ships its own canonical LICENSE file with a per-plugin Licensed Work parameter; vendored third-party MIT license files added for marked, prism, vue, and vue-router in `webapp/static/common/`
+
+**Documentation**: `docs/plugins/plugin-architecture.md` (new Override Precedence and Load Order section), `docs/plugins/creating-plugins.md` (`loadPriority` field), `docs/license.md` (per-version conversion, aligned FAQ), `README.md` (license section)
+
+**Files changed**:
+- `webapp/utils/path-resolver.js`: reverse plugin iteration in `resolveModuleWithPlugins()` and `resolveDirectory()`, precedence documentation
+- `webapp/utils/plugin-manager.js`: `_getLoadPriority()` with warn-and-default normalization, `resolveLoadOrder()` tie-breaking by `(loadPriority, name)` among graph-free nodes
+- `webapp/tests/unit/utils/path-resolver.test.js`: W-288 plugin precedence tests (later-wins, dependent-over-dependency, site/framework boundaries, directory mirror)
+- `webapp/tests/unit/utils/plugin-manager.test.js`: `loadPriority` ordering tests (alphabetical ties, ordering, dependency dominance, invalid value warning, mixed graph)
+- `docs/plugins/plugin-architecture.md`, `docs/plugins/creating-plugins.md`: cascade rule and `loadPriority` documentation
+- `LICENSE`: canonical BSL 1.1 rewrite with parameters and the separated usage-reporting addendum
+- `plugins/hello-world/LICENSE` (plus per-plugin LICENSE files in the separately-tracked plugin repos)
+- `package.json`, `package-lock.json`, `webapp/utils/plugin-package.js`, `docs/plugins/publishing-plugins.md`: SPDX `BUSL-1.1`
+- `docs/license.md`, `README.md`: per-version conversion, aligned FAQ
+- `webapp/static/common/`: vendored marked/prism/vue licenses, README rewrite
+- ~510 `@license` source headers updated across bin, webapp, site, templates
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-288
+- Version: v2.0.29
+- Release Date: 2026-12-14
 
 ________________________________________________
 ## v2.0.28, W-285, 2026-12-13

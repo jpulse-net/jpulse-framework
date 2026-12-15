@@ -770,3 +770,232 @@ Verification: full unit suite green after the exclusion (was 4445/4446 with only
 
 
 ============================================================
+2026-12-13 00:30
+
+released (git commit 15c6d2954, tag v2.0.28)
+
+jpulse-framework v2.0.28 is released. The commit is 15c6d2954 on main, tagged v2.0.28 and pushed - 404 files changed because the maintainer ran the version bump in the same release pass. Also in the release: the Grand Total timestamp line in bin/test-all.js (tiny ride-along requested during prep).
+
+
+============================================================
+2026-12-13 00:40
+
+W-286 release prep (plugin-edit-markdown v1.0.4)
+
+Plugin release prep per the maintainer checklist. Release entries added to the Plugin releases sections of plugins/edit-markdown/README.md and docs/README.md covering: the migration of shortcut rendering to the framework jPulse.device.kbdLabel() API (plugin-local OS detection, glyph maps and translation embeds deleted), the multi-entry token insertion recipe (flat sibling entries, disjoint patterns, shared render/onFollow by reference), the three robustness fixes (pin-by-value, cross-form edit validation and re-forming, setup-time insertText warnings), and the UX polish (creation-time editor overlays the chip, edit-time popup stays above it, slash-menu hint column dynamic width). commit-message.txt rewritten for v1.0.4 in the established format.
+
+jpulseVersion decision taken: plugins/edit-markdown/plugin.json constraint raised from >=2.0.27 to >=2.0.28. Strictly the graceful fallback means 2.0.27 would function, but the fallback renders raw ctrl+K strings in tooltips - it is a safety net, not a supported configuration - and the framework API is the plugin's only shortcut renderer. Both controlled deployments upgrade in lockstep, so there is no user cost to the stricter constraint. Decision recorded in the W-286 deliverables.
+
+tt-git-diff.txt review pending: the plugin repo diff does not exist yet and the agent does not run git commands; the maintainer generates it before release.
+
+
+============================================================
+2026-12-13 01:00
+
+W-286 work summary for later scans (plugin-edit-markdown v1.0.4)
+
+Two scopes. (1) Shortcut rendering migration: the plugin's W-280-era keyboard machinery (MODIFIERS glyph map, isMacPlatform() OS detection, {{i18n.modifierKeys.*}} server-side embeds) is deleted entirely; shortcutLabel() is now a thin wrapper delegating to the framework jPulse.device.kbdLabel() with a raw-string fallback for frameworks < 2.0.28. Rendered output is identical on 2.0.28 - macOS glyphs on mac, localized modifier names elsewhere - but shortcut rendering now has a single home in the framework and the plugin carries zero keyboard knowledge. Plugin docs converted to %DYNAMIC{kbd}% in the same wave. jpulseVersion raised to >=2.0.28 at release prep: the framework API is the only supported renderer, the fallback is a safety net.
+
+(2) Multiple slash-menu insertion entries for one token family. Design settled after the maintainer challenged three alternatives: the winning model is flat sibling token entries with disjoint patterns and per-entry insertion metadata, sharing render/onFollow by function reference - no nested menuItems structure, no new concepts. Disjointness is achieved by character-class exclusion (excluding | from the bare wiki pattern pushes pipe-form labeled links into the labeled entry). Key architectural facts surfaced: chips have no memory of their creation path (text round-trips through markdown, identity derives from text alone); tokenMatchesInText claims text first-match-wins in token array order; render always re-parses raw text so dissection is inherent to every model. Three robustness fixes make the pipeline correct-by-construction: pin-by-value in insertTokenAndPin (insertion text claimed by a sibling pattern still opens the pinned editor), cross-form edit validation in saveEdit (editing [[#a]] into [[#a][b]] re-forms the chip as the matching entry instead of unwrapping), setup-time console warnings when an insertText matches zero or multiple token patterns.
+
+Ride-alongs: pinned creation editor overlays the chip itself (creation is a bare input at the insertion point, like the math textarea; edit-time popup with copy/follow/edit/remove controls stays above the chip) via a positionPopup() extraction; slash-menu hint column dropped its fixed 3.2em width for nowrap so multi-character hints like [[·][·]] size dynamically; stale </> button mentions in plugin docs corrected to the Visual | Markdown toggle. Tests 260/260 (8 new: multi-entry menu, pin-by-value, cross-form morphing, setup warnings). No framework changes; W-285 untouched.
+
+
+============================================================
+2026-12-13 01:10
+
+released (git commit 67c15a7, tag v1.0.4, npm publish output pasted)
+
+plugin-edit-markdown v1.0.4 is released and published. The commit is 67c15a7 on main of github.com/jpulse-net/plugin-edit-markdown, tagged v1.0.4 and pushed; @jpulse-net/plugin-edit-markdown@1.0.4 is live on the registry (30 files changed including the maintainer's version-bump pass). This completes the W-285/W-286 wave: framework v2.0.28 ships the os-aware %DYNAMIC{kbd}% generator and the jPulse.device.kbdLabel() API, and the plugin is its first consumer - shortcut rendering now has a single home, and the multi-entry token insertion recipe is available for bubblemap's wiki token integration.
+
+
+============================================================
+2026-12-13 12:20
+
+W-287 regression fix (plugin-edit-markdown, unreleased)
+
+Slash-menu hint column alignment regression found by the maintainer in browser verification of v1.0.4: the W-286 nowrap fix removed the fixed 3.2em width, but that width had been silently providing the column alignment - with it gone, the label flex pushed each hint flush right with a per-row-varying left edge. Fix exploits the monospace hint font: ch is an exact unit, so renderList measures the widest visible hint by character count and sets --plg-emd-hint-width on the menu element; hint spans take min-width from the variable. Left-aligned column restored, sized exactly to the widest visible hint, recomputed per render (filtering re-sizes), no measurement JS. min-width is a floor not a clip, so odd glyph fallback can wobble but never wrap. Tests 260/260; user-verified in light/dark themes, en/de. Regression class worth remembering: removing a sizing constraint fixes the overflow symptom but loses whatever alignment the constraint was silently providing.
+
+
+============================================================
+2026-12-13 12:40
+
+plugin release prep:
+- assume W-287, v1.0.5, 2026-12-13
+- review tt-git-diff.txt for accuracy and completeness of work item
+- review work item and design doc if it matches actual code & fix if needed
+- plugin README.md & docs/README.md: add release to Plugin releases section
+- plugin commit-message.txt: update message
+- append to ai-log.txt
+
+Plugin release prep per the maintainer checklist. tt-git-diff.txt reviewed: exactly the W-287 fix, nothing unrelated - bin/src/slash-menu.js (+10/-0, per-render hint-width computation), webapp/view/jpulse-common.css (+5/-2, min-width from the CSS variable, updated comment), rebuilt bundle and VERSION timestamp artifact. Work item verified against the code, no corrections needed. Release entries added to both Plugin releases sections, commit-message.txt rewritten in the established format. Ready for the maintainer's bump/commit/tag/publish pass.
+
+
+============================================================
+2026-12-13 12:45
+
+released (git commit 1e60323, tag v1.0.5, npm publish output pasted)
+
+plugin-edit-markdown v1.0.5 is released and published. The commit is 1e60323 on main of github.com/jpulse-net/plugin-edit-markdown, tagged v1.0.5 and pushed; @jpulse-net/plugin-edit-markdown@1.0.5 is live on the registry. A same-day regression fix release: v1.0.4 shipped the multi-entry insertion feature in the morning, the hint-column alignment regression was found in browser verification within hours, and the fix shipped the same day - the W-286/W-287 pair is a clean example of why the visual verification pass after release prep matters.
+
+
+============================================================
+2026-12-13 20:05
+
+W-291 icons: review proposed spec (Lucide icon migration from BubbleMap into the framework, discussed over several turns) and write design doc docs/dev/design/W-291-icon-support.md following existing design doc structure; add a Technical Debt section.
+
+Wrote docs/dev/design/W-291-icon-support.md (design only, no code): objective, scope, related work items, decisions table D1-D14 (core bundling, /jpulse-icons/ + /assets/jpulse-icons/ namespace, same path per layer, file-by-file SVG precedence, in-memory merge at start with .jpulse artifact, icon controller serving both manifest URLs, pinned lucide-static, name arrays instead of per-icon source, count.overridden semantics, iconSelect over jpSelect with existing onOptionPreview), spec review notes, technical design (layout, naming/authoring, jPulse set, manifest formats, build script, IconManager, controller/routes, jPulse.icons + iconSelect + CSS, browser page, licensing, security, performance, BubbleMap migration notes), i18n, testing, implementation plan, deliverables, TD-01..TD-14, open questions Q1-Q5. Review findings checked against code: real SVG payload is 1.16 MB (9.4 MB on disk is block overhead; 111 KB gzipped), manifest 488 KB / 71 KB gzipped; lucide-static 1.73.0 no longer has brand icons; .jp-icon class already exists (use jp-icon-glyph); static fallback would otherwise serve input manifests; plugin precedence is dependency-first via PathResolver load order; precompute JSON + ETag; browser page needs lazy rendering; tests must not write live .jpulse. Proposed (open): unmanifested SVGs count as icons, curated source outside webapp/static (assets-src/), jPulse.icons namespace, lucideVersion key.
+
+
+============================================================
+2026-12-14 14:41
+
+W-291 icon library design discussion (several turns): build script fetch wrapper, unmanifested SVG rule, icons-jpulse preinstalled plugin idea, unique per-layer manifest names, handlebars icon helper syntax; then "it looks like the first-hit-wins & stop is a design bug that should be fixed first. how would you fix that?" and "write work item W-288, line 13429 ff - I'll review, you implement after that".
+
+Extended design discussion for W-291 (doc since renamed by user to docs/dev/design/W-291-icon-library.md; not yet updated): agreed decisions - bin/build-icon-assets bash wrapper installs latest lucide-static then builds only if needed; unmanifested SVGs count as icons with empty tags plus log warning; curated jPulse set becomes preinstalled icons-jpulse plugin (build degenerates to dumb Lucide copy, single merge implementation at runtime, dogfoods plugin static layer); icons-jpulse reported as distinct jpulse source via special case; preventDisable flag needed in plugin.json; per-layer input manifests renamed unique (lucide-manifest.json, <plugin>-manifest.json, site-manifest.json) so static resolution can never confuse input with merged output, merged output stays controller-served at /assets/jpulse-icons/icons-manifest.json; client helpers namespace jPulse.icons; server-side {{icon ...}} handlebars helper in scope for W-291 (inline SVG, variadic + comma-split + wildcard expansion, size/class/title named args, slug-validated against path traversal, per-process SVG cache); sprite-with-use dropped unless real need; browser page 24px tile previews + 256x256 selected preview. Key research findings: installed lucide-static is 71MB (font 32MB, dist 28MB) so runtime-dependency alternative rejected; framework is internally inconsistent - i18n translations already merge later-in-load-order-wins while PathResolver file resolution is first-hit-wins; scan of all framework+bubblemap plugins shows zero override-resolved cross-plugin file collisions (only append-mode files shared), so reversing precedence is behavior-neutral. Wrote work item W-288 in docs/dev/work-items.md (user-created skeleton, their title and status preserved): fix inverted inter-plugin file override precedence in PathResolver (reverse iteration in resolveModuleWithPlugins and resolveDirectory) plus loadPriority integer in plugin.json for tie-breaking independent plugins in the topological sort; deliverables cover the two loops, validatePluginJson parsing, test audit (path-resolver.test.js, view-static-assets.test.js, plugin-manager.test.js), plugin-architecture/creating-plugins docs, changelog; notes record W-291 dependency (icons-jpulse pins loadPriority -100) and preventDisable staying in W-291 scope. Awaiting user review before implementation.
+
+
+============================================================
+2026-12-14 15:14
+
+loadPriority DX "don't make me think": lower means higher prio? missing default 0 or 100? if 0 we would allow negative prio? / looks good - for default is 100 big enough, or better 1000? if 100, let's make icons-jpulse 1 (then implement W-288)
+
+Implemented W-288 (plugins: fix overload issue) after answering the DX questions: default 100 (not 0, not 1000) because upward is unbounded either way and the scale only matters below the default, where a handful of base-layer tiers is all that will ever exist; icons-jpulse pins loadPriority 1 as the absolute floor; negatives allowed but never needed nor documented; key DX insight documented: "higher number = higher layer = wins conflicts" avoids the scheduler-model inversion where high priority loading first would mean weakest override. Changes: webapp/utils/path-resolver.js - both resolveModuleWithPlugins() and resolveDirectory() now probe plugins in reverse load order with early exit (later-in-load-order wins), precedence docs updated; webapp/utils/plugin-manager.js - new _getLoadPriority() (integer-or-default-100, non-integer warns and never disables since validatePluginJson errors are fatal) and resolveLoadOrder() tie-breaking by (loadPriority, name) among graph-free nodes with dependencies always dominating. Tests: 7 new path-resolver precedence tests (later-wins, early exit, dependent-over-dependency, site/framework boundaries, directory mirror), 5 new plugin-manager loadOrder tests (alphabetical ties, priority ordering, dependency dominance, invalid warning, mixed graph); audit found no existing test encoding first-wins. Docs: new Override Precedence and Load Order section in docs/plugins/plugin-architecture.md, loadPriority in docs/plugins/creating-plugins.md optional fields, full v2.0.29/W-288 entry in docs/CHANGELOG.md. Verified: unit 4458/4458 across 193 suites, integration 114/114, CLI suites pass; node smoke test produced exactly the designed order ["icons-jpulse","aaa-first","widget-clock","z-overrider"]. Work item notes updated with implementation + verification record; status left untouched per rules.
+
+
+============================================================
+2026-12-14 15:58
+
+please describe all common packages in webapp/static/common/README.md
+
+Wrote webapp/static/common/README.md documenting all five vendored 3rd party packages in the user's established format (summary/notes/version/license, one line per paragraph): katex 0.19.1 MIT (lazy-loaded by jPulse.UI docs rendering when markdown contains math), marked 15.0.12 MIT (used by jPulse.UI.docs), prism (syntax highlighting, core + clike/markup/css/javascript/json loaded on every page by jpulse-header.tmpl, theme CSS switched per colorScheme), vue 3.5.20 MIT and vue-router 4.2.5 MIT (home dashboard, hello-vue/hello-websocket demos). Prism version investigated rather than guessed: byte-compared local files against cdnjs releases 1.15.0-1.30.0; prism-autoloader.js is byte-identical to upstream v1.29.0/v1.30.0, but core prism.js (7.4KB) matches no upstream release - it is a trimmed/patched custom build - and prism-clike.js is unminified while other components are minified, so the version is documented as "not cleanly identifiable" with a caution to replace wholesale when upgrading. Verified versions from file contents (katex version string, marked v15.0.12 banner, vue 3.5.20, vue-router v4.2.5 header). Noted in each entry that LICENSE files are not yet vendored except for katex.
+
+
+============================================================
+2026-12-14 16:12
+
+user provided verified prism provenance: vendored build is 1.29.0 - prism.js is byte-for-byte cdnjs components/prism-core.min.js 1.29.0 (7,422 bytes); prism-clike.js is unminified 1.29.0 source with new/null left out of keyword list (hand-added because the javascript component needs it); prism-dark.css is a local theme from January 2026, not a stock theme
+
+Corrected the prism section in webapp/static/common/README.md: version now pinned at 1.29.0 instead of "not cleanly identifiable". Root cause of my earlier misidentification: I had compared the local 7.4KB core against upstream's full prism.min.js bundle (core plus markup/css/clike/javascript inlined, 12-19KB across versions) instead of the core-only components/prism-core.min.js - the notes now warn about exactly that confusion. Notes updated: autoloader/markup/css/javascript/json components and prism-light.css are unmodified upstream 1.29.0 files; prism-clike.js documented as unminified upstream source with new and null removed from the keyword list, hand-added because the javascript component depends on clike (consistent with the November console-error history in ai-log-2025-11.txt); prism-dark.css documented as a local theme derived from Okaidia rather than upstream stock.
+
+
+============================================================
+2026-12-14 16:15
+
+please download LICENSE where missing for all packages for matching release from cdn
+
+Vendored missing license files for all four packages in webapp/static/common/, pinned to the exact matching release via jsdelivr's npm file serving: marked/LICENSE.md (marked@15.0.12), prism/LICENSE (prismjs@1.29.0, MIT copyright 2012 Lea Verou), vue/LICENSE.vue (vue@3.5.20, MIT copyright 2018-present Yuxi Evan You) and vue/LICENSE.vue-router (vue-router@4.2.5, MIT copyright 2019-present Eduardo San Martin Morote) - the LICENSE.vue / LICENSE.vue-router naming is needed because the two packages share the vue/ directory and upstream filenames are both plain LICENSE. Verified each download is a genuine license file before writing. Updated webapp/static/common/README.md notes for all four packages: removed the "no LICENSE file vendored yet" caveats, now record which license file is vendored and why the vue naming differs. katex already had its LICENSE vendored.
+
+
+============================================================
+2026-12-14 16:50
+
+opus: please fix license text. preferred: actual bsl 1.1 with restrictions; next year's version will be shifted by one year; the README.md line "2030-01-01: v1.0.0 to v2.0.x -- [LICENSE file](LICENSE)" is in prep for that (fix if needed). (Pasted a prior review listing these LICENSE problems: broken "Larger Work" conversion clause, custom text mislabeled as BSL, invalid SPDX id, missing governing-law notice and NOTICE file, no version scoping or 4-year backstop, Section 11 vs Section 2 tension.) User picked "Separate addendum" for where the usage reporting goes.
+
+Rewrote LICENSE as the canonical MariaDB BSL 1.1 (text checked against spdx.org/licenses/BUSL-1.1, since mariadb.com/bsl11 returned 500). Parameter block: Licensor Peter Thoeny; Licensed Work jPulse Framework versions 1.0.0 through 2.0.x, (c) 2025-2026 Peter Thoeny; Additional Use Grant None; Change Date 2030-01-01; Change License AGPL v3.0. Notice section, then the verbatim Terms and Covenants of Licensor. This drops the custom sections 1-10, which removes the broken Larger Work clause, the dangling NOTICE and governing-law references, and the contributions clause. Usage reporting is now a separate "ADDITIONAL TERMS: USAGE REPORTING" addendum after the BSL text: renumbered 1-5, scoped to every production deployment (under a commercial license or other Licensor authorization), and tied to per-version conversion instead of the hard-coded 2030 date, so next year's shift needs no edit. docs/license.md: Future bullet and License Conversion section now explain per-version Change Dates and the 4-year backstop (e.g. a version released 2025-11-01 converts 2029-11-01); LICENSE link fixed to ../LICENSE; "Section 2" reference removed; reporting tied to the Additional Terms; modify/redistribute FAQ aligned with the canonical grant. README.md: Future bullet notes the per-version rule and the 4-year backstop; the 2030 line was kept. SPDX id BSL-1.1 changed to BUSL-1.1 in package.json, package-lock.json, webapp/utils/plugin-package.js (generated plugin package.json), and docs/plugins/publishing-plugins.md. Verified plugin-package tests pass and there are no trailing spaces. Open items flagged to user: the addendum arguably conflicts with BSL covenant 4; v1.0.0 to ~v1.3.x convert before 2030-01-01 because of the backstop; the contributions FAQ no longer has a basis in LICENSE (needs CONTRIBUTING/CLA); jpulse.net/legal/license still shows the old text; legal review recommended.
+
+
+============================================================
+2026-12-14 17:15
+
+swe-2.1: please check all plugins and update as needed; please update ../jpulse.net/site/webapp/view/legal/index.shtml and license.tmpl as well (then redirected to tmp-jpulse.net symlink paths, same files)
+
+Plugins: all 11 plugins had no license identity (no LICENSE file, no license in plugin.json; 8 of 10 package.json files had the invalid SPDX id BSL-1.1). Wrote a per-plugin LICENSE in each plugin dir, generated from the framework's new canonical BSL 1.1 text with only the Licensed Work parameter adapted per plugin (e.g. "jPulse edit-markdown plugin (WYSIWYG Markdown editor) (https://jpulse.net)", (c) 2025-2026 Peter Thoeny) and no version range, since plugins are individually versioned. Fixed "license": "BSL-1.1" to "BUSL-1.1" in the 8 plugin package.json files that had it (ai-mock, hello-ai, hello-world have none - they're not separately published). Added "license": "BUSL-1.1" field to all 11 plugin.json files (before "version"); verified validatePluginJson tolerates extra fields and all 11 files parse. jpulse.net: license.tmpl <pre> block replaced with the new canonical text verbatim, conversion bullet rewritten for per-version Change Date + 4-year backstop, sync comment fixed; index.shtml needed no change. Verified: 58/58 plugin-manager+plugin-package+path-resolver tests pass, edit-markdown suite 260/260 pass, all plugin.json valid, no trailing spaces. Open item: plugins inherit the same per-version 4-year backstop; their Change Date line still says 2030-01-01 which is fine for current versions.
+
+
+============================================================
+2026-12-14 17:35
+
+review "license Work" change I did in plugins/ai-anthropic/LICENSE - do the same in all other plugins if correct
+
+User had hand-edited the Licensed Work parameter in plugins/ai-anthropic/LICENSE to read "jPulse ai-anthropic plugin (Anthropic Claude provider),\n a jPulse Framework plugin (https://jpulse.net).\n The Licensed Work is (c) 2025-2026 Peter Thoeny." - making the plugin's relationship to the framework explicit. Reviewed: correct and an improvement (no dangling "(https://jpulse.net)" that read as if it belonged to the parenthetical). Applied the same 3-line shape to the other 10 plugin LICENSE files. auth-ldap and auth-oauth first lines came out over width (85/81 chars vs the file's ~78-col wrap), so their parentheticals move to the continuation line ("jPulse auth-ldap plugin\n (LDAP/Active Directory authentication),\n ..."). Verified width: only the intentional 79-char --- separator rows exceed 78 in every file, same as the framework LICENSE; all 11 plugin LICENSEs now contain the "a jPulse Framework plugin" phrasing.
+
+
+============================================================
+2026-12-14 17:50
+
+please run a script to change all headers in core and plugins containing "@license BSL 1.1 ..." to "@license BUSL-1.1 ..."
+
+Bulk-updated @license headers repo-wide (excluding node_modules, tmp-jpulse.net symlink, ai-log transcripts, docs/dev history): 500 files in the first pass (17 bin, 185 plugins, 49 site, 249 webapp) matching the "* @license BSL 1.1" comment style, then 8 stragglers in other comment styles (shell scripts bin/mongodb-setup.sh, jpulse-validate.sh, jpulse-setup.sh, loc, webapp/tests/manual/redis/*.sh, plugins/edit-markdown/bin/build-assets, plus webapp/tests/unit/controller/view.test.js). Sed replaced only the license token on @license lines; @version/@release headers untouched per project rules. MIT headers in vendored files untouched. Verified zero remaining "@license BSL 1.1" in bin/webapp/site/plugins; path-resolver test suite passes (21/21). Left alone on purpose: tt-cursor-chats/ transcripts and docs/dev historical documents.
+
+
+============================================================
+2026-12-14 18:05
+
+missed: [user paste of grep output showing 11 files still containing @license BSL 1.1: templates/deploy/*, templates/webapp/*.tmpl, templates/README.md, babel.config.cjs]
+
+My first sweep was scoped to bin/webapp/site/plugins/docs and missed the templates/ tree and repo-root files. Ran a second pass repo-wide (same exclusions: node_modules, tmp-jpulse.net, tt-*, .save, ai-log, docs/dev, docs/CHANGELOG): fixed all 11 files - templates/deploy/ecosystem.prod.config.cjs, ecosystem.dev.config.cjs, nginx.prod.conf, env.tmpl, README.md, templates/webapp/bump-version.conf.tmpl, app-secret.conf.prod.tmpl, app-secret.conf.dev.tmpl, app.conf.tmpl, templates/README.md, babel.config.cjs. Verified zero remaining "@license BSL 1.1" matches repo-wide under those exclusions. Also confirmed configure.js copies the framework root LICENSE verbatim (no template processing), so new sites receive the rewritten canonical BSL 1.1 automatically; no LICENSE template exists in templates/.
+
+
+============================================================
+2026-12-14 18:25
+
+maybe defer contributing text? I intend to require copyright assignment to jpulse for any contributions with some kind of tbd compensation
+
+Deferred the CONTRIBUTING/CLA work per user decision; recorded the intent: copyright assignment to jPulse for all contributions, compensation model TBD. Consequence handled: the docs/license.md FAQ answer "By contributing, you grant the licensor the right to use your contributions under BSL 1.1 and future licenses" had nothing backing it after the canonical-BSL rewrite (the old license's Section 5 contributions clause is gone), so it was replaced with "Contributor terms are being finalized and will be published before external contributions are accepted - contact team@jpulse.net in the meantime." Follow-up when this gets implemented: copyright assignment is stronger than a license grant, so the FAQ and docs/license.md "Contributing improvements" bullets will need rewriting to describe assignment + compensation; also note the tension to resolve then - assigned contributions would let jPulse relicense, but the AGPL conversion promise covers the Licensed Work as distributed.
+
+
+============================================================
+2026-12-14 18:40
+
+fix the minor stale items [in the docs/license.md FAQ]
+
+Two FAQ fixes: (1) "What if I'm building an open source application?" - "After the Change Date (2030)" became "After a version's Change Date ... of that version", consistent with per-version conversion. (2) "What happens on the Change Date (2030-01-01)?" - question title dropped the hard-coded date since the answer covers per-version dates; the date moved into the answer as "(2030-01-01 for v1.0.0 to v2.0.x)". Re-audited all remaining "2030" mentions in license.md: the rest are correctly scoped (lines 12/144 carry the version range, lines 150/155/277/281 describe the BSL era as a period, 220/237 carry the range inline) - no further edits needed.
+
+
+============================================================
+2026-12-14 19:20
+
+release prep: assume W-288, v2.0.29, 2026-12-14 - review tt-git-diff.txt for accuracy and completeness of work item; if needed update features & deliverables in work item; update README.md/docs/README.md latest release highlights, docs/CHANGELOG.md, other docs as needed; update commit-message.txt (don't commit); append ai-log.txt [user pasted the release-prep template; W-288 implementation summary came from another chat]
+
+Release prep for v2.0.29 (W-288 plugin overload fix combined with the licensing rewrite) complete. Diff review: tt-git-diff.txt initially contained only stale edit-markdown plugin changes - user regenerated it; the correct diff covers W-288 (path-resolver.js reverse iteration + comments, plugin-manager.js _getLoadPriority + Kahn tie-breaking, 12+ new tests in path-resolver/plugin-manager/view-static-assets suites, plugin-architecture/creating-plugins docs) plus the licensing wave (LICENSE canonical rewrite, SPDX BUSL-1.1 in package.json/lock/plugin-package/publishing-plugins, ~510 @license headers, hello-world LICENSE+plugin.json, vendored marked/prism/vue licenses, docs/license.md, README) plus ride-alongs (.cursor rule rename to ai-log.txt, AGENTS.md, W-291 design doc, webapp/static/common/README.md rewrite). Plugins other than hello-world correctly absent - gitignored, they carry their LICENSE changes in their own repos. Found pre-existing: CHANGELOG already had the W-288 entry from the implementing chat, README/docs/README highlights stopped at v2.0.28. Work done: (1) work-items.md W-288 - appended licensing bullets to features and deliverables (status/placement untouched); (2) README.md + docs/README.md - new v2.0.29 bullet covering both the precedence fix and the license rewrite; (3) docs/CHANGELOG.md v2.0.29 - commit title extended "; license: canonical BUSL 1.1", five licensing key-feature bullets, licensing files list, Documentation line; (4) commit-message.txt rewritten in the established format covering both halves, ending with "@version / @release headers were not bumped". Verification: full npm test (bin/test-all.js) green - grand total 4606 passed, 0 failed, 1 skipped (unit 4458/4458 in 193 suites, integration 114/114, CLI/enhanced/MongoDB suites pass); first run's exit code was misleading because of a `| tail` pipe, so it was rerun un-piped. No version numbers bumped; user runs bump-version, commit, tag, push themselves. Note: configure.js still prints "Business Source License 1.1 with Additional Terms" at install - accurate since the reporting addendum survives.
+
+
+============================================================
+2026-12-14 19:45
+
+I intend to do a work item for each plugin/plugin bundle release [W-289 ai-*, hello-ai; W-290 auth-ldap; W-291 auth-mfa; W-292 auth-oauth; W-293 edit-markdown] ... verify if ai* are a single package ... keep 2 work item numbers free before icon library
+
+Verified packaging facts: hello-world confirmed part of core (no package.json, ships inside framework npm package, versioned with framework). ai family is NOT a single package: plugin-ai-core bundles exactly ai-core+ai-mock+hello-ai (bundle.members in plugin.json; mock/hello-ai have guard package.json preventing standalone publish), while ai-anthropic/ai-google/ai-openai are independent npm packages with their own versions (1.0.3/1.0.0/1.0.0) and cross-package dependencies on @jpulse-net/plugin-ai-core; ai-core's own description states "A commercial provider is a separate package". User chose per-package ai items, final numbering: W-289 ai-core bundle, W-290 ai-anthropic, W-291 ai-google, W-292 ai-openai, W-293 auth-ldap, W-294 auth-mfa, W-295 auth-oauth, W-296 edit-markdown, W-297/298 free for smaller items, icon library W-299. Did the rename sweep: design doc moved docs/dev/design/W-291-icon-library.md to W-299-icon-library.md (4 internal refs updated), work item header in work-items.md now "### W-299, v2.0., 2026-12-14: icons: Lucide icon library...", W-288 rationale/notes references updated, and the v2.0.29 release references in README.md, docs/README.md, commit-message.txt now point to W-299 (important because the release commit is imminent and permanent). Zero remaining W-291 references; no trailing spaces introduced. ai-core bundle licensing note: bundle staging copies each member's whole directory, so the per-member LICENSE files ship inside the bundle package automatically.
+
+
+============================================================
+2026-12-14 19:55
+
+looks good, let's shift one more up for 3 gap, so it becomes W-300 icon library
+
+Shifted the icon library rename target from W-299 to W-300, leaving W-297/298/299 free for smaller work items. Redid the sweep: design doc now docs/dev/design/W-300-icon-library.md (4 internal refs), work item header "### W-300, v2.0., 2026-12-14: icons: Lucide icon library..." in work-items.md, W-288 rationale/notes references, and the v2.0.29 references in README.md, docs/README.md, commit-message.txt. Zero remaining W-299 references. Final plugin-release numbering: W-289 ai-core bundle, W-290 ai-anthropic, W-291 ai-google, W-292 ai-openai, W-293 auth-ldap, W-294 auth-mfa, W-295 auth-oauth, W-296 edit-markdown, W-297/298/299 free, W-300 icon library.
+
+
+============================================================
+2026-12-14 20:00
+
+write a W-289 work item for ai-core bundle with next release number - make it short - I'll review
+
+Wrote W-289 in docs/dev/work-items.md, inserted in the PENDING section right before W-300 (numeric order, nothing moved): "### W-289, v1.0.23, 2026-12-14: ai-core plugin bundle: license: canonical BUSL 1.1" - status PENDING, type Infrastructure. Version 1.0.23 is the bump from the bundle's current 1.0.22. Content kept short: objective is shipping the canonical BUSL 1.1 licensing wave in @jpulse-net/plugin-ai-core (members ai-core, ai-mock, hello-ai); deliverables note the LICENSE/plugin.json/header work already done in the W-288 wave plus the remaining release mechanics (Plugin releases section in ai-core README + docs/README, bundle build, npm publish); notes record that the providers are separate packages under W-290/291/292 and that the bundle bumps as a unit since companions have no bump-version.conf. Judgment calls for user review: status PENDING (they move items themselves), type Infrastructure, placement in the PENDING section.
+
+
+============================================================
+2026-12-14 20:10
+
+looks good with small tweak; I moved it up - please write the remaining plugin work items
+
+User tweaked W-289 (title "ai-core plugin:" without "bundle", type Deployment) and moved it out of the PENDING section up next to a self-created W-290 skeleton. Wrote the remaining seven plugin-release work items in that same spot, matching the tweaked format exactly: W-290 ai-anthropic v1.0.4, W-291 ai-google v1.0.1, W-292 ai-openai v1.0.1, W-293 auth-ldap v1.0.1, W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6 - all "license: canonical BUSL 1.1" release items, status PENDING, type Deployment, versions bumped one patch from current. Notes cross-reference W-289 for the ai providers' dependency on @jpulse-net/plugin-ai-core and flag the edit-markdown test/build-assets release steps. Deliverables distinguish the already-done W-288 licensing wave (LICENSE, plugin.json field, headers) from remaining release mechanics (Plugin releases README sections, npm publish). No trailing spaces; statuses and placement of existing items untouched.
+
+
+============================================================
+2026-12-14 20:25
+
+please remove [the license field] from all plugins' plugin.json, it's machine readable in package.json
+
+User decision: drop the speculative plugin.json license field since package.json already carries the machine-readable SPDX id. Removed the "license": "BUSL-1.1" line from all 11 plugins/*/plugin.json (including hello-world), all re-validated as parseable JSON, zero remaining license fields. Then fixed every document that claimed the field exists, since the v2.0.29 release commit is imminent: docs/CHANGELOG.md (dropped "plugin.json gained a license field" from the Per-plugin licensing bullet and the files list), commit-message.txt (SPDX bullet now says "plugin package.json files", files list dropped plugins/hello-world/plugin.json), docs/dev/work-items.md (W-288 licensing deliverables bullet, W-289 features/deliverables, W-290..W-296 features/deliverables now mention package.json only). No trailing spaces. The LICENSE files per plugin and the package.json license fields remain - those are the canonical homes.
+
+
+============================================================
+2026-12-14 20:35
+
+Re-review of regenerated tt-git-diff.txt after the licensing-wave changes since release prep
+
+Verified the regenerated diff accurate and complete: untracked files correct (AGENTS.md, W-300-icon-library.md design doc, plugins/hello-world/LICENSE, 4 vendored licenses in webapp/static/common). All 20 files with substantive (non-comment) changes accounted for by the documented release content: W-288 implementation (path-resolver.js reverse iteration, plugin-manager.js _getLoadPriority + Kahn tie-breaking, ~154 new test lines), plugin docs, licensing wave (LICENSE rewrite, SPDX BUSL-1.1 in package.json/lock/plugin-package/publishing doc, license.md, README family), vendored licenses + static/common README rewrite, .cursor rule rename, ai-log entries. Key absence confirmed: plugins/hello-world/plugin.json no longer appears in the diff at all - after the license-field removal it is byte-identical to HEAD, exactly as expected. The 11 W-291/W-299 hits in added lines are all legitimate ai-log.txt history entries recording the rename chain (history is never rewritten). The 3 "license": "BUSL-1.1" additions are the correct canonical homes (package.json, package-lock.json, publishing-plugins.md example). One accuracy fix applied: commit-message.txt work-items.md line updated to reflect that the file now also carries the new plugin-release items W-289..W-296 and the icon library renumbering to W-300, not just the W-288 features/deliverables. User's own bookkeeping edits in work-items.md (type normalization, status flips on other items) ride along unchanged per their call. Release is ready for bump-version + commit.
+
+============================================================

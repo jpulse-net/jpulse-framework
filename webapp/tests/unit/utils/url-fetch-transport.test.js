@@ -3,12 +3,12 @@
  * @tagline         Unit tests for UrlFetch http(s) transport with injected deps
  * @description     Redirects, size caps, gzip bombs, timeouts, content-type, json, non-2xx
  * @file            webapp/tests/unit/utils/url-fetch-transport.test.js
- * @version         2.0.28
- * @release         2026-12-13
+ * @version         2.0.29
+ * @release         2026-12-14
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
- * @license         BSL 1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
  * @genai           80%, Cursor 3.15, Grok 4.6
  */
 

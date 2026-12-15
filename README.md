@@ -1,4 +1,4 @@
-# jPulse Framework v2.0.28
+# jPulse Framework v2.0.29
 
 jPulse Framework is a web application framework, designed to build scalable and secure applications for enterprise and government organizations. Developers can focus on the business logic, while jPulse handles foundational infrastructure, such as user management, authentication, logging, real-time communication, and scaling. Built on MVC architecture, jPulse uniquely supports both MPA and SPA patterns, giving developers flexibility to choose the right architecture for each part of their application. Our guiding philosophy is "don't make me think," creating intuitive development experiences that accelerate productivity, enhanced further by AI-assisted development (vibe coding).
 
@@ -82,7 +82,7 @@ npm start
 - **Enterprise Security**: Built-in authentication, session management, security headers, and HTML sanitization
 - **Hardened URL Fetch**: `UrlFetch.fetch()` for a URL a user or a config field chose — SSRF guard, size caps, redirect re-validation (not raw Node `fetch()`)
 - **Internationalization**: Complete i18n support with dynamic translation loading
-- **Testing Framework**: 4500+ tests with automated cleanup and isolation
+- **Testing Framework**: 4600+ tests with automated cleanup and isolation
 - **Production Ready**: nginx integration, PM2 clustering, MongoDB replica sets
 
 ## Deployment Requirements
@@ -199,14 +199,9 @@ npx jpulse update @jpulse-net/jpulse-framework@1.0.0-rc.1
 - **Financial Services** - Secure internal applications and customer portals
 - **Professional Services** - Client portals and internal management systems
 
-## License
-Business Source License 1.1 with Additional Terms
-- [License Overview](https://jpulse.net/legal/license)
-- [LICENSE file](LICENSE), [Official License](https://jpulse.net/legal/license)
-- [Privacy Policy](https://jpulse.net/legal/privacy)
-
 ## Latest Release Highlights
 
+- **v2.0.29, W-288, 2026-12-14: plugins: file override precedence fix + `loadPriority`; license rewritten as canonical BUSL 1.1**: Two fixes in one wave. **Plugin overload fix:** overrides among plugins were inverted - the resolver walked plugins in load order and stopped at the first hit, so the earliest-loaded plugin won any file conflict and a plugin could never override a file of its own dependency. `PathResolver` now probes in reverse load order, so the later plugin wins, consistent with how translation merging and concatenated `jpulse-common.js/css` already resolve later-wins; site-above-plugins-above-framework is unchanged. New `plugin.json` field `loadPriority` (integer, default 100, smaller = earlier/lower layer, ties alphabetical, dependencies always dominate) makes ordering among independent plugins controllable - designed so W-300's preinstalled `icons-jpulse` base layer can pin `loadPriority: 1`. A scan of all known plugins shows no pair shares an override-resolved path, so ship-time behavior is identical everywhere. **License rewrite:** LICENSE is now the verbatim canonical MariaDB Business Source License 1.1 (SPDX `BUSL-1.1`, fixing the invalid `BSL-1.1` identifier) with jPulse parameters - versions 1.0.0 to 2.0.x, Change Date 2030-01-01, Change License AGPL v3.0 - replacing the custom text whose conversion clause was broken. Conversion is per version with the canonical four-year backstop. Usage reporting is a clearly separated Additional Terms addendum applying to all production deployments. Every plugin ships its own LICENSE; `webapp/static/common/` now vendors the marked/prism/vue licenses. Docs: `license.md`, `plugin-architecture.md`, `creating-plugins.md`.
 - **v2.0.28, W-285, 2026-12-13: docs: os-aware keyboard shortcut keys, `%DYNAMIC{kbd}%` generator**: A docs author writes a keyboard shortcut once as `%DYNAMIC{kbd keys="ctrl+shift+r"}%` and every reader sees it for their own platform: glyphs on macOS (`⌘⇧R`), localized modifier names elsewhere (`Ctrl+Shift+R` / `Strg+Umschalt+R`) in the reader's UI language - the `Ctrl/Cmd+X` constructions are gone from docs. The server emits both variants fully localized per request, and a one-time `jp-os-mac`/`jp-os-other` class on `<html>` hides the wrong one with pure CSS; without JavaScript the textual variant shows, still understandable. `ctrl` means the mod key (`⌘` on macOS), modifier order canonicalizes, arrows render as glyphs, and single keys get the same subtle inline pill styling. For live UI labels, `jPulse.device.kbdLabel('ctrl+b')` is the client mirror for tooltips and menus, next to `jPulse.device.isMac()`; translations reach the client as a serve-time embed, so no plugin implements shortcut rendering again. **Breaking change:** the two-day-old `modifierKeys` translation block is merged into a single `keyNames` block - edit-markdown <= 1.0.3 tooltip labels need edit-markdown >= 1.0.4. Two ride-along fixes: log messages are now actually truncated to `controller.log.maxMsgLength` (the sanitization existed but was never wired in, so multi-thousand-character error dumps landed in the log untruncated), and `%DYNAMIC` expansion is positional - a plain string replace used to hit the first occurrence of a repeated token text, inverting escaped and live occurrences in documentation tables. Docs: `markdown-docs.md`, `front-end-development.md`, `site-navigation.md`.
 - **v2.0.27, W-281, 2026-12-11: jPulse.UI dialog: treat contenteditable as an editable field in _trapFocus**: Rich-text editors that use contenteditable now work inside dialogs. Typing letters reaches the editor instead of triggering footer button shortcuts, Enter inserts a newline instead of activating the default button, and arrow/page keys keep their native caret movement and in-field scrolling. Escape still dismisses the dialog, Tab remains in the focus trap, and behavior outside editable fields is unchanged. Docs: `jpulse-ui-reference.md`.
 - **v2.0.26, W-279, 2026-12-11: user settings: extend display schema; markdown: wiki-links, custom tokens, link targets**: A plugin injects a user-facing setting into a core settings panel with `UserModel.extendDisplaySchema('preferences', fields)` - a preference such as an editor mode sits next to language and theme instead of in a separate plugin card, while storage stays in the plugin namespace (`dataPath` must be rooted in it; collisions and core-rooted paths are rejected). Write access follows live field visibility, and the settings page renders injected fields like core fields, including static select options. In rendered markdown, `[[url][label]]` and bare `[[url]]` wiki-style brackets render as links - `#anchor`, scheme URLs, and site-local URIs resolve; anything else stays literal text, protected from the autolink corruption that mangled such text before. A site renders its own inline tokens (wiki topics, mentions) with `createRenderer({ tokens })`, the same token shape the edit-markdown editor uses. Links open in a new tab except in-page anchors, and task list items render as checkbox glyphs. bump-version's `**/` now matches zero or more directories, so files directly in a covered directory are no longer silently skipped. Docs: `front-end-development.md`, `markdown-docs.md`, `plugins/plugin-api-reference.md`, `jpulse-ui-reference.md`.
@@ -383,16 +378,20 @@ Business Source License 1.1 with Additional Terms
 - **Security**: Built-in security best practices and regular audits
 - **Scalability**: Horizontal scaling with session clustering and database sharding
 - **Maintainability**: Clean architecture with comprehensive documentation
-- **Cost-Effective**: Open source with optional enterprise support
+- **Cost-Effective**: Source code available for free with commercial license for production use
 
-## Licensing
+## License
+jPulse Framework uses **Business Source License 1.1 (BSL 1.1)** with Additional Terms:
+- [License Overview](https://jpulse.net/legal/license)
+- [LICENSE file](LICENSE), [Official License](https://jpulse.net/legal/license)
+- [Privacy Policy](https://jpulse.net/legal/privacy)
 
-jPulse Framework uses **Business Source License 1.1 (BSL 1.1)**:
-
+**Summary:**
 - **Free for**: Evaluation, development, testing, and learning
 - **Source Code**: Fully accessible at [GitHub](https://github.com/jpulse-net/jpulse-framework)
 - **Production Use**: Requires commercial license (contact [team@jpulse.net](mailto:team@jpulse.net))
-- **Future**: Automatically converts to AGPL v3.0 on **2030-01-01**
+- **Future**: Each jPulse Framework version automatically converts to AGPL v3.0 on its Change Date, or four years after its first public release, whichever comes first:
+  - 2030-01-01: v1.0.0 to v2.0.x -- [LICENSE file](LICENSE)
 
 **Quick Guide:**
 - ✅ **Development/testing**: Free (BSL 1.1)

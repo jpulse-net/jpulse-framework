@@ -1,4 +1,4 @@
-# jPulse Docs / License, jPulse v2.0.28
+# jPulse Docs / License, jPulse v2.0.29
 
 ## Overview
 
@@ -8,7 +8,8 @@ jPulse Framework is licensed under **Business Source License 1.1 (BSL 1.1)**, a 
 - ✅ **Free for**: Evaluation, development, testing, and learning
 - ✅ **Source Code**: Fully accessible and publicly available
 - ❌ **Production Use**: Requires commercial license
-- 🔄 **Future**: Automatically converts to AGPL v3.0 on **Change Date: 2030-01-01**
+- 🔄 **Future**: Each jPulse Framework version automatically converts to AGPL v3.0 on its Change Date, or on the fourth anniversary of that version's first public release, whichever comes first:
+  - 2030-01-01: v1.0.0 to v2.0.x -- [LICENSE file](../LICENSE)
 
 ## What is Business Source License 1.1?
 
@@ -104,7 +105,7 @@ Any deployment that:
 
 ## Site Monitoring (BSL Period Only)
 
-During the BSL period (prior to the Change Date), production deployments must send automated daily usage reports to `jpulse.net` for license compliance verification. This reporting also enables an optional site monitoring service (with explicit opt-in at: Site Administration > Site Configuration > Manifest).
+Under the Additional Terms in the [LICENSE](../LICENSE) file, during the BSL period (before a version converts to AGPL v3.0), production deployments must send automated daily usage reports to `jpulse.net` for license compliance verification. This reporting also enables an optional site monitoring service (with explicit opt-in at: Site Administration > Site Configuration > Manifest).
 
 ### What is reported
 
@@ -114,7 +115,7 @@ Reports include deployment UUID, version information, aggregate user counts, ser
 
 Collected data is used solely for:
 
-- Verifying compliance with production use restrictions in Section 2
+- Verifying compliance with the production use restrictions of the license
 - Identifying deployments that may require commercial licensing
 - Understanding deployment patterns and scale
 - Providing optional system monitoring services (with explicit opt-in)
@@ -130,7 +131,7 @@ The Licensed Work includes automated reporting functionality that:
 
 ### Enforcement
 
-Failure to comply with reporting requirements without prior arrangement constitutes a violation of the license and may result in:
+Failure to comply with reporting requirements without prior arrangement constitutes a violation of the license terms and may result in:
 
 - License termination
 - Requirement to obtain immediate Commercial License
@@ -140,9 +141,9 @@ Good faith technical failures (network issues, temporary outages) are not consid
 
 ## License Conversion: BSL 1.1 → AGPL v3.0
 
-**Change Date: 2030-01-01**
+**Change Date: 2030-01-01** (jPulse Framework v1.0.0 to v2.0.x)
 
-On the Change Date, jPulse Framework will automatically convert to **GNU Affero General Public License v3.0 (AGPL v3.0)**.
+The license applies separately to each version of jPulse Framework, and the Change Date may vary by version. Each version automatically converts to **GNU Affero General Public License v3.0 (AGPL v3.0)** on its Change Date, or on the fourth anniversary of that version's first public release, whichever comes first. For example, a version first released on 2025-11-01 converts on 2029-11-01.
 
 ### What This Means
 
@@ -216,7 +217,7 @@ Commercial licensing offers flexible tiers:
 ### General Questions
 
 **Q: Is jPulse open source?**
-A: jPulse uses Business Source License 1.1, which is source-available (not OSI-approved open source). The source code is fully accessible, but production use requires a commercial license until the Change Date (2030-01-01), when it converts to AGPL v3.0 (full open source).
+A: jPulse uses Business Source License 1.1, which is source-available (not OSI-approved open source). The source code is fully accessible, but production use requires a commercial license until each version's Change Date (2030-01-01 for v1.0.0 to v2.0.x, or four years after that version's first release, whichever comes first), when it converts to AGPL v3.0 (full open source).
 
 **Q: Can I use jPulse for free?**
 A: Yes, for evaluation, development, testing, and learning. Production use requires a commercial license.
@@ -225,21 +226,21 @@ A: Yes, for evaluation, development, testing, and learning. Production use requi
 A: Production use means any deployment that serves end users, customers, or clients, or handles real business operations. This includes internal tools used by employees in production.
 
 **Q: Can I contribute to jPulse?**
-A: Yes! Contributions are welcome. By contributing, you grant the licensor the right to use your contributions under BSL 1.1 and future licenses (including AGPL v3.0).
+A: Contributions are welcome. Contributor terms are being finalized and will be published before external contributions are accepted — contact [team@jpulse.net](mailto:team@jpulse.net) in the meantime.
 
 **Q: Do I need a license for development/staging?**
 A: No, development and staging environments are free under BSL 1.1.
 
 ### Licensing Questions
 
-**Q: What happens on the Change Date (2030-01-01)?**
-A: jPulse automatically converts to AGPL v3.0, a full open source license. Commercial licensing will remain available for enterprises requiring proprietary use.
+**Q: What happens on the Change Date?**
+A: Each version of jPulse converts to AGPL v3.0, a full open source license, on its Change Date (2030-01-01 for v1.0.0 to v2.0.x) or four years after its first public release, whichever comes first. Commercial licensing will remain available for enterprises requiring proprietary use.
 
 **Q: Can I use jPulse in my SaaS product?**
 A: SaaS products require a commercial license. Contact [team@jpulse.net](mailto:team@jpulse.net) for licensing options.
 
 **Q: What if I'm building an open source application?**
-A: Currently, you need a commercial license for production deployment, even for open source applications. After the Change Date (2030), AGPL v3.0 will allow open source production use with source disclosure requirements.
+A: Currently, you need a commercial license for production deployment, even for open source applications. After a version's Change Date, AGPL v3.0 will allow open source production use of that version with source disclosure requirements.
 
 **Q: Can government agencies use jPulse?**
 A: Yes, government agencies can evaluate and develop with jPulse free of charge. Production deployments require a commercial license, which is ideal for agencies that cannot disclose source code due to security or classification requirements.
@@ -250,10 +251,10 @@ A: Educational use for teaching, research, and learning is free. Production depl
 ### Technical Questions
 
 **Q: Can I modify jPulse source code?**
-A: Yes, for development and testing purposes. Modified versions for production use still require a commercial license.
+A: Yes. You may modify jPulse and create derivative works. Production use of modified versions still requires a commercial license.
 
 **Q: Can I redistribute jPulse?**
-A: Yes, you can redistribute verbatim copies for evaluation and development purposes. Production redistribution requires a commercial license.
+A: Yes, original or modified copies, provided the LICENSE is conspicuously displayed on each copy. Recipients are bound by the same license, so their production use also requires a commercial license.
 
 **Q: Are there license compatibility issues?**
 A: BSL 1.1 is source-available and not OSI-approved. Dependencies using permissive licenses (MIT, BSD, Apache 2.0) are compatible. After conversion to AGPL v3.0, standard AGPL compatibility rules apply.

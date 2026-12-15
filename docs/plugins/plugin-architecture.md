@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Plugin Architecture v2.0.28
+# jPulse Docs / Plugins / Plugin Architecture v2.0.29
 
 Understanding how the jPulse plugin system works under the hood.
 
@@ -135,7 +135,7 @@ UserModel.extendSchema({
 Request: /your-plugin/index.shtml
     ↓
 1. Check: site/webapp/view/your-plugin/index.shtml
-2. Check: plugins/*/webapp/view/your-plugin/index.shtml (in dependency order)
+2. Check: plugins/*/webapp/view/your-plugin/index.shtml (later in load order wins)
 3. Check: webapp/view/your-plugin/index.shtml
     ↓
 First match wins
@@ -242,6 +242,34 @@ Auto-discovered from controller methods:
 - Controller name determines base URL
 - Method name determines HTTP method and path
 - Registered at framework startup
+
+## Override Precedence and Load Order
+
+When several layers ship the same `webapp/` file, the winner is decided file by file:
+
+```
+site/webapp/                     (highest)
+plugins, later in load order     (wins among plugins)
+plugins, earlier in load order
+webapp/  (framework)             (lowest)
+```
+
+Among plugins, **the later plugin in load order wins**. Because dependencies always load before their dependents, a dependent plugin can override files of the plugins it depends on - to refine another plugin's files, declare the dependency and the ordering follows automatically.
+
+### How load order is decided
+
+Load order is a topological sort over `dependencies.plugins`. Order among plugins the dependency graph leaves free is decided by `loadPriority` in `plugin.json`:
+
+- optional integer, default `100`
+- smaller numbers load earlier and sit lower - for base layers meant to be overridden
+- bigger numbers load later and sit on top - they win file conflicts
+- plugins with equal priority sort alphabetically by name
+- dependencies always dominate: a dependent plugin loads after its dependency regardless of priority
+- a non-integer value is ignored with a startup warning; it never disables the plugin
+
+Example: a framework-shipped base plugin uses `loadPriority: 1` so that any independent plugin can override its files. A plugin that must win against other independent plugins uses `200` or more.
+
+This precedence applies to file and directory resolution only. Concatenated files (`jpulse-common.js`, `jpulse-common.css`, `jpulse-navigation.js`) are append-mode: every layer is concatenated in load order rather than one layer winning. Translations merge in the same direction - later in load order overwrites earlier keys.
 
 ## File Loading Order
 

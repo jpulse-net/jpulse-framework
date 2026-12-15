@@ -998,4 +998,141 @@ Re-review of regenerated tt-git-diff.txt after the licensing-wave changes since 
 
 Verified the regenerated diff accurate and complete: untracked files correct (AGENTS.md, W-300-icon-library.md design doc, plugins/hello-world/LICENSE, 4 vendored licenses in webapp/static/common). All 20 files with substantive (non-comment) changes accounted for by the documented release content: W-288 implementation (path-resolver.js reverse iteration, plugin-manager.js _getLoadPriority + Kahn tie-breaking, ~154 new test lines), plugin docs, licensing wave (LICENSE rewrite, SPDX BUSL-1.1 in package.json/lock/plugin-package/publishing doc, license.md, README family), vendored licenses + static/common README rewrite, .cursor rule rename, ai-log entries. Key absence confirmed: plugins/hello-world/plugin.json no longer appears in the diff at all - after the license-field removal it is byte-identical to HEAD, exactly as expected. The 11 W-291/W-299 hits in added lines are all legitimate ai-log.txt history entries recording the rename chain (history is never rewritten). The 3 "license": "BUSL-1.1" additions are the correct canonical homes (package.json, package-lock.json, publishing-plugins.md example). One accuracy fix applied: commit-message.txt work-items.md line updated to reflect that the file now also carries the new plugin-release items W-289..W-296 and the icon library renumbering to W-300, not just the W-288 features/deliverables. User's own bookkeeping edits in work-items.md (type normalization, status flips on other items) ride along unchanged per their call. Release is ready for bump-version + commit.
 
+
+============================================================
+2026-12-14 20:50
+
+User reported v2.0.29 released (git commit 2d42ce312, tag v2.0.29, pushed to origin main)
+
+jpulse-framework v2.0.29 is released. The commit is 2d42ce312 on main, tagged v2.0.29 and pushed - 422 files changed, 2988 insertions, 1293 deletions. Commit message from commit-message.txt as prepared. New files in the commit: AGENTS.md, docs/dev/design/W-300-icon-library.md, plugins/hello-world/LICENSE, webapp/static/common/README.md, vendored licenses (marked/LICENSE.md, prism/LICENSE, vue/LICENSE.vue, vue/LICENSE.vue-router); webapp/static/common/readme.txt deleted (replaced by README.md). User ran the bump-version pass themselves before committing (version headers now 2.0.29 / 2026-12-14 repo-wide) and set W-288 status to DONE in work-items.md. Next up per plan: plugin release work items W-289 (ai-core bundle v1.0.23) through W-296 (edit-markdown v1.0.6), each shipping the canonical BUSL 1.1 licensing already staged in their repos. Open follow-ups not blocking anything: jpulse.net legal pages need deploying to serve the updated license text live, and contributor assignment terms remain deferred.
+
+
+============================================================
+2026-12-14 21:15
+
+Plugin release prep for W-289, v1.0.23, 2026-12-14: ai-core plugin bundle license release (canonical BUSL 1.1)
+
+Release prep for the @jpulse-net/plugin-ai-core bundle (members ai-core, ai-mock, hello-ai) complete. Diff review of tt-git-diff.txt (regenerated inside plugins/ai-core, saved to framework root): accurate and complete for the ai-core repo - 80 files, but substantive changes limited to package.json (version 1.0.22 to 1.0.23, license BSL-1.1 to BUSL-1.1) and plugin.json (version); everything else is header comment updates. Notably the user had ALREADY run bump-version 1.0.23 2026-12-14 before generating the diff, so @version/@release headers are bumped throughout - consistent final state. LICENSE correctly shows as untracked (new file in this repo). Completeness caveat flagged: the diff covers only the ai-core repo; bundle members ai-mock and hello-ai are separate git repos carrying their own pending changes (new LICENSE files, header updates, lockstep version bumps) that need their own commits. Verified all three members already at version 1.0.23 lockstep, LICENSE files present, zero remaining "BSL 1.1" headers anywhere in the three repos; ai-core's bump-version.conf is bundle-wide (member-relative patterns applied from the primary), explaining the lockstep bump. Work item review: no design doc exists for W-289 (small release item, none needed); fixed one mismatch in the W-289 deliverables - entries go in all three members' README.md + docs/README.md, not just ai-core's. Added Plugin releases entries in 6 files: ai-core README.md + docs/README.md get the substantive entry (canonical BUSL 1.1, per-member LICENSE files, SPDX, headers, no product change, members lockstep); ai-mock and hello-ai README.md + docs/README.md get "Version lockstep with ai-core 1.0.23. No product change; license rewritten as canonical BUSL 1.1 (new LICENSE file, updated @license source headers)." commit-message.txt rewritten in the established publish-commit format (title "W-289, v1.0.23, 2026-12-14: ai-core: license: canonical BUSL 1.1"). No trailing spaces. Plugin repos have no ai-log.txt of their own - logging here in the framework repo. Tests not rerun: the release diff contains zero code changes (comments and license fields only). Ready for the user to commit all three member repos, tag, push, and npm publish the bundle.
+
+
+============================================================
+2026-12-14 21:30
+
+User regenerated tt-git-diff.txt to contain all 3 plugin repos' diffs (ai-core, ai-mock, hello-ai)
+
+Re-reviewed the regenerated diff: 3 concatenated repo sections confirmed - section 1 ai-core (80 files), section 2 ai-mock (6 files), section 3 hello-ai (13 files), each with LICENSE correctly untracked as a new file. Substantive changes across all three repos limited to version bumps 1.0.22 to 1.0.23 in package.json/plugin.json plus the SPDX license field in ai-core's package.json (member guard package.json files carry no license field by design); everything else is header comments. All 6 Plugin releases entries verified present in the diff (2 substantive in ai-core, 4 lockstep in the members). Gap found and fixed: the release-prep instruction "3 plugin commit-message.txt" meant all three repos - ai-mock/commit-message.txt and hello-ai/commit-message.txt were still at W-268; both rewritten for W-289 v1.0.23 following their established lockstep format ("Bundle member version lockstep. No product change." plus the license rewrite note, and the standing warning "This member is published only from plugins/ai-core. Do not npm publish here."). ai-core's commit-message.txt was already done. All three repos are now ready for the user to commit, tag, push, and npm publish the bundle from ai-core.
+
+
+============================================================
+2026-12-14 21:45
+
+User reported W-289 released: plugin-ai-core bundle v1.0.23 published to npm
+
+W-289 release complete. All three member repos committed, tagged v1.0.23, and pushed: hello-ai (ed3755c, github.com/jpulse-net/plugins-hello-ai), ai-mock (08eb937, github.com/jpulse-net/plugin-ai-mock), ai-core (193d8ee, github.com/jpulse-net/plugin-ai-core). npm publish of @jpulse-net/plugin-ai-core@1.0.23 succeeded via GitHub Packages registry: prepack staged the bundle (ai-core, ai-mock, hello-ai v1.0.23), postpack unstaged, 103 files in the tarball, 211.8 kB packed. Verified in the publish output that the licensing wave ships as designed: the tarball contains the root LICENSE plus all three per-member LICENSE files (plugins/ai-core/LICENSE, plugins/ai-mock/LICENSE, plugins/hello-ai/LICENSE, ~6.5 kB each), each with its own per-plugin Licensed Work parameter. Next in the plugin licensing queue: W-290 ai-anthropic v1.0.4, W-291 ai-google v1.0.1, W-292 ai-openai v1.0.1, W-293 auth-ldap v1.0.1, W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 21:55
+
+Plugin release prep for W-290, v1.0.4, 2026-12-14: ai-anthropic plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-ai-anthropic v1.0.4 complete. Diff review of tt-git-diff.txt (single repo this time, 5.8 kB, 8 files): accurate and complete - LICENSE correctly untracked as a new file, the only substantive change is the SPDX license field in package.json (BSL-1.1 to BUSL-1.1), everything else is @license header comments. Unlike the ai-core prep, bump-version has NOT been run yet here (plugin.json and package.json still 1.0.3, no @version header changes) - normal order, user runs it after prep. ai-anthropic is a standalone plugin with no bundle members, so the boilerplate "3 plugin" instructions reduced to its own README.md + docs/README.md + commit-message.txt. Work item review: W-290 matches reality exactly (single package, LICENSE done in the W-288 wave, deliverables correct); no design doc exists, none needed for a small release item - no fixes required. Added the Plugin releases entry to both READMEs (format follows the repo's majority convention with the W-number; the 1.0.3 entry's missing W-number is a one-off inconsistency, not the convention). commit-message.txt rewritten for W-290 v1.0.4 following the established publish-commit format including the Files section. Zero remaining "BSL 1.1" headers in the repo. No trailing spaces. Ready for the user to run bump-version 1.0.4 2026-12-14, commit, tag, push, and npm publish.
+
+
+============================================================
+2026-12-14 22:05
+
+User reported W-290 released: plugin-ai-anthropic v1.0.4 published to npm
+
+W-290 release complete. Repo committed (57a4185 on main, 12 files), tagged v1.0.4, pushed to github.com/jpulse-net/plugin-ai-anthropic. npm publish of @jpulse-net/plugin-ai-anthropic@1.0.4 succeeded via GitHub Packages: 11 files in the tarball, 18.5 kB packed, LICENSE file (6.5 kB) confirmed in the tarball contents. Remaining licensing-release queue: W-291 ai-google v1.0.1, W-292 ai-openai v1.0.1, W-293 auth-ldap v1.0.1, W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 22:10
+
+Plugin release prep for W-291, v1.0.1, 2026-12-14: ai-google plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-ai-google v1.0.1 complete. Diff review of tt-git-diff.txt (single repo, 5.7 kB, 8 files): accurate and complete - LICENSE correctly untracked as a new file, only substantive change is the SPDX license field in package.json (BSL-1.1 to BUSL-1.1), everything else @license header comments. bump-version not yet run (still 1.0.0) - normal order. Work item review: W-291 matches reality exactly, no design doc exists and none needed - no fixes required. User corrected the boilerplate instruction to singular "plugin README/commit-message" confirming the standalone-plugin interpretation. Added the Plugin releases entry to README.md + docs/README.md; commit-message.txt rewritten for W-291 v1.0.1 in the publish-commit format with Files section. Verified zero remaining "BSL 1.1" headers in the repo, no trailing spaces. Ready for the user to run bump-version 1.0.1 2026-12-14, commit, tag, push, npm publish.
+
+
+============================================================
+2026-12-14 22:20
+
+User reported W-291 released: plugin-ai-google v1.0.1 published to npm
+
+W-291 release complete. Repo committed (8c4da1c on main, 12 files), tagged v1.0.1, pushed to github.com/jpulse-net/plugin-ai-google. npm publish of @jpulse-net/plugin-ai-google@1.0.1 succeeded via GitHub Packages: 11 files in the tarball, 21.3 kB packed, LICENSE file confirmed in the tarball contents. Remaining licensing-release queue: W-292 ai-openai v1.0.1, W-293 auth-ldap v1.0.1, W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 22:30
+
+Plugin release prep for W-292, v1.0.1, 2026-12-14: ai-openai plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-ai-openai v1.0.1 complete. Diff review of tt-git-diff.txt (single repo, 5.8 kB, 8 files): accurate and complete - LICENSE correctly untracked as new, only substantive change is the SPDX license field in package.json, everything else @license headers. bump-version not yet run (still 1.0.0) - normal order. Work item review: W-292 matches reality exactly, no design doc needed, no fixes. Added the Plugin releases entry to README.md + docs/README.md; commit-message.txt rewritten for W-292 v1.0.1 in the publish-commit format. Zero remaining "BSL 1.1" headers verified, no trailing spaces. Ready for bump-version 1.0.1 2026-12-14, commit, tag, push, npm publish.
+
+
+============================================================
+2026-12-14 22:40
+
+User reported W-292 released: plugin-ai-openai v1.0.1 published to npm
+
+W-292 release complete. Repo committed (b479b06 on main, 12 files), tagged v1.0.1, pushed to github.com/jpulse-net/plugin-ai-openai. npm publish of @jpulse-net/plugin-ai-openai@1.0.1 succeeded via GitHub Packages: 11 files in the tarball, 18.7 kB packed, LICENSE file confirmed in the tarball contents. Remaining licensing-release queue: W-293 auth-ldap v1.0.1, W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 22:50
+
+Plugin release prep for W-293, v1.0.1, 2026-12-14: auth-ldap plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-auth-ldap v1.0.1 complete. Diff review of tt-git-diff.txt (single repo, 11.2 kB, 19 files including bin/copy-vendor-ldapts.js): accurate and complete - LICENSE correctly untracked as new, only substantive change is the SPDX license field in package.json, everything else @license headers; vendored ldapts correctly untouched. bump-version not yet run (still 1.0.0) - normal order. Work item review: W-293 matches reality exactly, no design doc needed, no fixes. Added the Plugin releases entry to README.md + docs/README.md following this repo's own convention (bold spans version+W-number+date+title: "1.0.1, W-293, 2026-12-14 - License: canonical BUSL 1.1", different from the ai plugins' format). commit-message.txt rewritten for W-293 v1.0.1 in the publish-commit format. Zero remaining "BSL 1.1" headers verified, no trailing spaces. Ready for bump-version 1.0.1 2026-12-14, commit, tag, push, npm publish.
+
+
+============================================================
+2026-12-14 23:00
+
+User reported W-293 released: plugin-auth-ldap v1.0.1 published to npm
+
+W-293 release complete. Repo committed (f8e0c6e on main, 23 files), tagged v1.0.1, pushed to github.com/jpulse-net/plugin-auth-ldap. npm publish of @jpulse-net/plugin-auth-ldap@1.0.1 succeeded via GitHub Packages: 24 files in the tarball, 58.1 kB packed. Tarball correctly carries both licenses: the plugin LICENSE (6.6 kB, canonical BUSL 1.1) and the vendored ldapts license (webapp/vendor/ldapts/LICENSE, unchanged upstream). Remaining licensing-release queue: W-294 auth-mfa v1.0.10, W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 23:15
+
+Plugin release prep for W-294, v1.0.10, 2026-12-14: auth-mfa plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-auth-mfa v1.0.10 complete. Diff review of tt-git-diff.txt (single repo, 8.9 kB, 11 files): mostly accurate - LICENSE correctly untracked as new, SPDX license field in package.json, @license headers. UNEXPECTED substantive change found beyond licensing: webapp/view/jpulse-plugins/auth-mfa.shtml replaces new Date(x).toLocaleDateString() with jPulse.date.formatLocalDate(x) for the enrolled-at and last-used dates on the MFA settings page - a real user-visible code change (dates switch from browser locale format to ISO YYYY-MM-DD). Verified the framework function accepts a string or Date (jpulse-common.js line 487), so the change is correct and safe, and it aligns with framework convention 7 (ISO dates, never browser locale). It is a legitimate fix but NOT licensing scope - documented it in both the release entries and the commit message, and flagged it to the user in case it was not intentional. Work item review: W-294 matches reality, no design doc needed. Quirk: this repo's two READMEs use DIFFERENT entry formats - README.md uses the bold-spans-title format with W-number (like auth-ldap), docs/README.md uses the plain format without W-number; followed each file's own convention. Added entries covering both the license rewrite and the ISO date fix. commit-message.txt rewritten for W-294 v1.0.10 including the ride-along fix and a Files section. Zero remaining "BSL 1.1" headers, no trailing spaces. Ready for bump-version 1.0.10 2026-12-14, commit, tag, push, npm publish - pending user confirmation that the date change is intentional.
+
+
+============================================================
+2026-12-14 23:30
+
+User reported W-294 released: plugin-auth-mfa v1.0.10 published to npm
+
+W-294 release complete. Repo committed (fecb131 on main, 16 files), tagged v1.0.10, pushed to github.com/jpulse-net/plugin-auth-mfa. npm publish of @jpulse-net/plugin-auth-mfa@1.0.10 succeeded via GitHub Packages: 15 files in the tarball, 31.8 kB packed, LICENSE confirmed in tarball. The ISO date ride-along fix shipped with it (user proceeded without objection, so the change was intentional or accepted). Remaining licensing-release queue: W-295 auth-oauth v1.0.6, W-296 edit-markdown v1.0.6.
+
+
+============================================================
+2026-12-14 23:45
+
+Plugin release prep for W-295, v1.0.6, 2026-12-14: auth-oauth plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-auth-oauth v1.0.6 complete. Diff review of tt-git-diff.txt (single repo, 16.2 kB, 21 files): accurate and complete - LICENSE correctly untracked as new, only substantive change is the SPDX license field in package.json, everything else @license headers; no unexpected ride-along changes this time. bump-version not yet run (still 1.0.5) - normal order. Work item review: W-295 matches reality, no design doc needed, no fixes. Entry format in this repo: bold spans version+date with optional title suffix, no W-numbers, no blank lines between entries - followed it ("1.0.6, 2026-12-14 - License"). Added entries to README.md + docs/README.md; commit-message.txt rewritten for W-295 v1.0.6. Zero remaining "BSL 1.1" headers, no trailing spaces. Ready for bump-version 1.0.6 2026-12-14, commit, tag, push, npm publish.
+
+
+============================================================
+2026-12-14 23:55
+
+User reported W-295 released: plugin-auth-oauth v1.0.6 published to npm
+
+W-295 release complete. Repo committed (1308002 on main, 26 files), tagged v1.0.6, pushed to github.com/jpulse-net/plugin-auth-oauth. npm publish of @jpulse-net/plugin-auth-oauth@1.0.6 succeeded via GitHub Packages: 25 files in the tarball, 89.5 kB packed, LICENSE confirmed in tarball. Remaining licensing-release queue: W-296 edit-markdown v1.0.6 - the last one.
+
+
+============================================================
+2026-12-15 00:05
+
+Plugin release prep for W-296, v1.0.6, 2026-12-14: edit-markdown plugin license release (canonical BUSL 1.1)
+
+Release prep for @jpulse-net/plugin-edit-markdown v1.0.6 complete - the last item in the licensing-release wave. Diff review of tt-git-diff.txt (single repo, 13.4 kB, 24 files including bin/src bundle sources): accurate and complete - LICENSE correctly untracked as new, only substantive change is the SPDX license field in package.json, everything else @license headers; no ride-along changes. bump-version not yet run (still 1.0.5) - normal order. Work item review: W-296 matches reality, no design doc needed, no fixes. Per this plugin's documented release conventions (AGENTS.md + work item notes) ran the extra verification steps: npm test green at 260/260 in 4 suites, and the bundle rebuilt with bash bin/build-assets came out BYTE-IDENTICAL (md5 e31ed39111f2685af976f5722f48b4e9 before and after) - license header comments do not propagate into the esbuild bundle output, so no bundle changes ship in this release. Added the Plugin releases entry to README.md + docs/README.md following this repo's format (bold spans version+W-number+date+title: "1.0.6, W-296, 2026-12-14 - License release"); commit-message.txt rewritten for W-296 v1.0.6 including the test/build verification note. No trailing spaces. Ready for bump-version 1.0.6 2026-12-14, commit, tag, push, npm publish. After this release the licensing wave is fully shipped: framework v2.0.29 (W-288), ai-core bundle v1.0.23 (W-289), ai-anthropic v1.0.4 (W-290), ai-google v1.0.1 (W-291), ai-openai v1.0.1 (W-292), auth-ldap v1.0.1 (W-293), auth-mfa v1.0.10 (W-294), auth-oauth v1.0.6 (W-295), edit-markdown v1.0.6 (W-296).
+
+
 ============================================================

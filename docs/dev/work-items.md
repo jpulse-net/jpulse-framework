@@ -13418,16 +13418,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - plugin tests 260/260 after the fix
   - user-verified 2026-12-13: hint column left-aligned and correctly sized in light and dark themes, en and de
 
-
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-288, v2.0.29, 2026-12-14: plugins: fix overload issue; license: canonical BUSL 1.1
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature, Bugfix
 - objectives:
   - fix the inverted override precedence among plugins in `PathResolver` so that the later plugin in load order wins a file or directory conflict, making dependents able to override files of the plugins they depend on
@@ -13484,13 +13476,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - implemented 2026-12-14: both loops reversed in `webapp/utils/path-resolver.js` (reverse iteration, early exit preserved), `_getLoadPriority()` + Kahn tie-breaking in `webapp/utils/plugin-manager.js`; deviation from the work item text: a non-integer `loadPriority` warns at load-order resolution rather than in `validatePluginJson()`, because validation errors there are fatal (plugin skipped entirely) and the item specifies warn-only for an optional ordering hint
   - verified 2026-12-14: unit 4458/4458 (193 suites), integration 114/114, CLI suites pass; smoke test confirmed `icons-jpulse`(1) first, defaults alphabetical, priority 200 last
 
-
-
-
-
-
 ### W-289, v1.0.23, 2026-12-14: ai-core plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-core` bundle package (members: `ai-core`, `ai-mock`, `hello-ai`)
@@ -13502,14 +13489,14 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - per-member LICENSE files (`ai-core`, `ai-mock`, `hello-ai`), `"license": "BUSL-1.1"` in package.json, `@license BUSL-1.1` source headers
 - deliverables:
   - `plugins/ai-core/`, `plugins/ai-mock/`, `plugins/hello-ai/`: LICENSE files, header updates (done in the W-288 wave; this item is the release)
-  - `plugins/ai-core/README.md`, `docs/README.md`: Plugin releases section entry
+  - `plugins/ai-core/README.md`, `docs/README.md`: Plugin releases section entry; `ai-mock` and `hello-ai` README.md + docs/README.md get lockstep entries
   - bundle build + npm publish of `@jpulse-net/plugin-ai-core` v1.0.23
 - notes:
   - providers `ai-anthropic`, `ai-google`, `ai-openai` are separate packages with their own work items (W-290, W-291, W-292)
   - one package, one version: the bundle bumps as a unit; companions have no bump-version.conf
 
 ### W-290, v1.0.4, 2026-12-14: ai-anthropic plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-anthropic` package
@@ -13527,7 +13514,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - depends on `@jpulse-net/plugin-ai-core` (W-289); providers install the bundle as a dependency
 
 ### W-291, v1.0.1, 2026-12-14: ai-google plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-google` package
@@ -13545,7 +13532,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - depends on `@jpulse-net/plugin-ai-core` (W-289)
 
 ### W-292, v1.0.1, 2026-12-14: ai-openai plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-ai-openai` package
@@ -13563,7 +13550,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - depends on `@jpulse-net/plugin-ai-core` (W-289)
 
 ### W-293, v1.0.1, 2026-12-14: auth-ldap plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-ldap` package
@@ -13581,7 +13568,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - standalone auth provider package, no plugin dependencies
 
 ### W-294, v1.0.10, 2026-12-14: auth-mfa plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-mfa` package
@@ -13599,7 +13586,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - standalone auth provider package, no plugin dependencies
 
 ### W-295, v1.0.6, 2026-12-14: auth-oauth plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-auth-oauth` package
@@ -13617,7 +13604,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - standalone auth provider package, no plugin dependencies
 
 ### W-296, v1.0.6, 2026-12-14: edit-markdown plugin: license: canonical BUSL 1.1
-- status: 🕑 PENDING
+- status: ✅ DONE
 - type: Deployment
 - objectives:
   - ship the canonical BUSL 1.1 licensing wave in the `@jpulse-net/plugin-edit-markdown` package
@@ -13633,6 +13620,25 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - npm publish of `@jpulse-net/plugin-edit-markdown` v1.0.6
 - notes:
   - plugin tests (`npm test` in `plugins/edit-markdown`) before publish; rebuild the bundle with `bash bin/build-assets` if sources changed
+
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-297, v2.0.30, 2026-12-15: FIXME
+- status: 🕑 PENDING
+- type: Feature
+- objectives:
+- prerequisits:
+- rationale:
+- features:
+- deliverables:
+  - FIXME `path/file`:
+    - FIXME summary
+- notes:
 
 
 
@@ -13672,7 +13678,7 @@ release prep:
 - append to ai-log.txt
 
 plugin release prep:
-- assume W-287, v1.0.5, 2026-12-14
+- assume W-296, v1.0.6, 2026-12-14
 - review tt-git-diff.txt for accuracy and completeness of work item
 - review work item and design doc if it matches actual code & fix if needed
 - 3 plugin README.md & docs/README.md: add release to Plugin releases section
@@ -13696,12 +13702,12 @@ git tag v2.0.29; git push origin main --tags
 cd plugins/edit-markdown
 git diff
 git status
-node ../../bin/bump-version.js 1.0.5 2026-12-13
+node ../../bin/bump-version.js 1.0.6 2026-12-14
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v1.0.5; git push origin main --tags
+git tag v1.0.6; git push origin main --tags
 npm publish
 (or this in jpulse prj root: npx jpulse plugin publish auth-mfa --registry=https://npm.pkg.github.com )
 
@@ -13709,7 +13715,7 @@ npm publish
 npm test
 git add .
 git commit -m 'Checkpoint commit 1 for: W-209, v1.7.13, 2026-08-13: plugins: extensibe hook registry -- design doc update'
-git commit -m 'Follow-up commit 1 for: W-277, v2.0.24, 2026-12-05: jPulse.UI.tooltip: stay open to select text and follow a link -- rename cursor_log.txt to ai-log.txt'
+git commit -m 'Follow-up commit 1 for: W-288, v2.0.29, 2026-12-14: plugins: fix overload issue; license: canonical BUSL 1.1 -- license update for plugins'
 git push origin main
 
 === on failed package build on github ===

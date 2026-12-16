@@ -1136,3 +1136,123 @@ Release prep for @jpulse-net/plugin-edit-markdown v1.0.6 complete - the last ite
 
 
 ============================================================
+2026-12-15 00:20
+
+User reported W-296 released: plugin-edit-markdown v1.0.6 published to npm - licensing wave complete
+
+W-296 release complete. Repo committed (1837dae on main, 31 files), tagged v1.0.6, pushed to github.com/jpulse-net/plugin-edit-markdown. npm publish of @jpulse-net/plugin-edit-markdown@1.0.6 succeeded via GitHub Packages: 140 files in the tarball, 271.6 kB packed, LICENSE confirmed in tarball along with the 100 vendored-dependency license files. One surprise in the commit: a rename prosemirror-view-1.44.3-LICENSE to 1.44.4-LICENSE - the license-collection step of the rebuild resolved a newer patch version of prosemirror-view even though the bundle js itself stayed byte-identical; cosmetic only. THE LICENSING WAVE IS NOW FULLY SHIPPED: framework v2.0.29 (W-288), ai-core bundle v1.0.23 (W-289, members ai-core+ai-mock+hello-ai), ai-anthropic v1.0.4 (W-290), ai-google v1.0.1 (W-291), ai-openai v1.0.1 (W-292), auth-ldap v1.0.1 (W-293), auth-mfa v1.0.10 (W-294), auth-oauth v1.0.6 (W-295), edit-markdown v1.0.6 (W-296) - all packages on GitHub Packages carry canonical BUSL 1.1 LICENSE files, SPDX BUSL-1.1 in package.json, and updated source headers. Open follow-ups: deploy jpulse.net legal pages so the live site serves the new license text; contributor assignment terms remain deferred; hello-world rides inside the framework package and was already covered by v2.0.29.
+
+
+============================================================
+2026-12-15 00:30
+
+User reported jpulse.net is updated as well
+
+The jpulse.net site has been deployed with the updated legal pages, so the live site now serves the canonical BUSL 1.1 license text (license.tmpl with the verbatim MariaDB BSL 1.1, per-version conversion bullet, and the usage-reporting addendum) consistent with framework v2.0.29 and all v1.x plugin packages. That closes the last loose end of the licensing wave except the deferred contributor-assignment terms.
+
+
+============================================================
+2026-12-14 23:58
+
+user answered remaining W-300 design questions (twiki/rail-symbol/priority-* in framework set; lucideVersion key yes; jpulse reporting hack hardcoded in IconManager only; distribution bundled+version-synced+updated via npx update but plugins NOT auto-updated - how solve; preventDisable api reject + greyed ux; q1 dissolved) and asked to rewrite the design doc, removing {{icon}} from TD and renumbering TDs consecutively
+
+Rewrote docs/dev/design/W-300-icon-library.md completely (701 lines) with all settled decisions. Key research finding for the distribution problem: the user's premise that plugins are not updated on npx jpulse-update is true for installed plugins but NOT for framework-bundled ones - bin/jpulse-update.js already force-syncs plugins/hello-world wholesale (rm + copy fresh) on every update, the npm package ships it via files: ["plugins/hello-world/"], and autoEnable:true exists as precedent. So icons-jpulse rides the existing pipeline: add plugins/icons-jpulse/ to package.json files, generalize the hardcoded hello-world sync block into a bundled-plugins loop, autoEnable+preventDisable keep it always on. Doc changes vs pre-discussion draft: D1 reversed (curated set ships as preinstalled icons-jpulse plugin with loadPriority:1/preventDisable, Lucide base stays in framework core as pure build output); D6 unique input manifest names (lucide-manifest.json, <plugin>-manifest.json, site-manifest.json) so static resolution can never confuse input with merged output, stray icons-manifest.json inputs warn; D7/D8 build degenerates to dumb Lucide copy via bin/build-icon-assets bash wrapper (npm install lucide-static@latest + node script), skip-if-unchanged unless --force, refuse downgrades; precedence updated to W-288 semantics (later-in-load-order wins, merge walks framework then plugins in load order then site); {{icon}} Handlebars helper moved IN scope as new section 8 (variadic positional args, wildcard + comma-split expansion, size/class/title named args, slug validation against path traversal, per-process SVG cache, unknown names render HTML comment + warning); new Plugin section specing preventDisable (API rejects with i18n error, admin UI greys button, uninstall unaffected) and distribution/update mechanics; jpulse source hack documented (icons-jpulse hardcoded by name in IconManager, reported as jpulse not in plugins[], count.jpulse); Q1-Q8 moved to Resolved Questions section; TD renumbering after removing obsolete TD-03 (precedence, fixed by W-288) and TD-05 (icon helper, now in scope): TD-01 fast-path, TD-02 reload, TD-03 tag merging, TD-04 framework views, TD-05 dropdown perf, TD-06 manifest size, TD-07 translated tags, TD-08 multicolor, TD-09 metrics, TD-10 sprite (dropped unless real need), TD-11 lucide upgrade check, TD-12 site icon starter; all cross-references updated. Implementation plan rephased into 6 phases, deliverables expanded (bin/build-icon-assets wrapper, jpulse-update generalization, preventDisable in plugin-manager + admin UI, handlebars reference doc). Ready for implementation in a new chat.
+
+
+============================================================
+2026-12-15 00:19
+
+hmm, is this really the case? all hello examples get installed once only: its here for onboarding, an admin might delete the hello examples one familiar / hello-world plugin force install: unintentional / agreed on 2 sync policies, needs small fix (what setting?) / yes, now - update design doc - give me a summary what to do for install/update for a new chat
+
+Investigated the user's challenge and found two distinct mechanisms being conflated: hello EXAMPLES (demo apps in site/webapp, installed once by configure/examples-init, update never reinstalls - user is correct, CHANGELOG confirms) vs the hello-world PLUGIN (plugins/hello-world, force-synced unconditionally by jpulse-update.js rm+copy with no existence guard, so deletion does NOT survive update - no tests cover this block). User confirmed the plugin force-install is unintentional. Designed the fix: no new setting - derive sync policy from preventDisable because the independent combinations are incoherent (can't-disable-but-can-delete and resurrects-but-can-disable are both broken states); jpulse-update scans frameworkPath/plugins/ data-driven (npm package ships only what files lists) and applies force-sync-with-resurrection for preventDisable plugins (icons-jpulse) vs sync-if-present for samples (hello-world); first install of sample plugins moves from update to configure next to the existing hello examples copy (configure = onboarding, update = maintenance, never adds or resurrects samples). Updated docs/dev/design/W-300-icon-library.md in 5 places: D15 decision row, the Plugin section distribution paragraph, resolved question 7, implementation plan phase 2, deliverables. Wrote a paste-ready implementation brief for a new chat covering background/bug, settled design decisions, exact file locations, verification requirements, and project constraints (no git, no bump-version, work-item rules, formatting, ai-log protocol). Fix is sequenced ahead of W-300 as its own small work item.
+
+
+============================================================
+2026-12-15 00:32
+
+User requested the next standalone prerequisite work item for W-300: fix bundled-plugin install/update policy so update respects deletion of sample plugins, using the settled D15 design; review the task, ask questions if unclear, write the work item at line 13631 of docs/dev/work-items.md, and wait before implementation.
+
+Read the W-300 design section on icons-jpulse/preventDisable distribution and updates, inspected the current hardcoded hello-world sync in bin/jpulse-update.js, the hello-examples onboarding flow in bin/configure.js and bin/site-examples-init.js, the existing bin unit-test pattern, package.json files packaging, and plugin docs locations for loadPriority/preventDisable. Filled in the W-297 work item skeleton in docs/dev/work-items.md as a Bugfix, leaving status and section placement unchanged. The work item now records the bug, rationale, data-driven update policy (preventDisable force-sync vs sample sync-if-present), configure-time first install of sample plugins, behavior matrix, deliverables including tests and docs, and verification expectations. Noted one implementation consideration in the work item: jpulse-update.js currently has top-level CLI side effects, so a small testable helper module may be needed. No implementation performed.
+
+
+============================================================
+2026-12-15 00:48
+
+an other small item that could be done ahead of time? is the design doc ready to hand over to a new chat once we are ready for icon library implementation? / yes to have the lucide license in the icon file tree - update the design doc / irt preventDisable, give me a blurb for the other chat
+
+Audited docs/dev/design/W-300-icon-library.md for handover readiness: no contradictions found (no dangling open questions, no stale readme.txt/first-in-load-order references, TD numbering consecutive with correct cross-references, count examples consistent); confirmed onOptionPreview already exists in jpSelect (jpulse-common.js line 2517) so no framework widget work needed ahead of time. Fixed one vagueness: build skip condition now precisely "existing base manifest lucideVersion equals the installed version, unless --force". Identified preventDisable runtime enforcement as the one remaining clean peel-off item (PluginManager parsing + disable API rejection + admin UI greyed state), independent of icons and testable without W-300. Per user decision, removed the webapp/static/common/README.md Lucide entry from the design doc in 4 places (spec note 11, licensing section, phase 1, deliverables) - Lucide attribution lives entirely in the icon file tree: LICENSE copied by the build into webapp/static/assets/jpulse-icons/ plus the generated README.md there recording version/license/source/rebuild; common README stays strictly for common/ residents. Wrote a paste-ready implementation blurb for the preventDisable chat covering scope (parse boolean default false following W-288 loadPriority warn-only pattern, API rejection with i18n en+de, greyed admin UI button with tooltip, docs next to loadPriority including dual disable-protection + update-sync meaning), verification, and project constraints.
+
+
+============================================================
+2026-12-15 00:55
+
+User answered the configure-policy question by supplying a second standalone prerequisite work item: implement preventDisable runtime enforcement in the framework (PluginManager parsing, disable API rejection with i18n, greyed admin UI, docs), and clarified the W-297 update rule: missing/false means update only if the plugin exists, true means always upgrade.
+
+Added W-298 to docs/dev/work-items.md immediately after W-297 as a pending Feature, using the next inferred patch version v2.0.31 and today's date. The item captures objectives, W-297/W-300 context, rationale, parsing semantics following the W-288 loadPriority warn-only pattern, disable API rejection, unaffected enable/uninstall flows, admin UI tooltip, documentation scope, unit-test expectations, and full-suite verification. W-297 already matched the clarified update policy, so its content did not need correction. No implementation performed; still waiting for explicit go-ahead.
+
+
+============================================================
+2026-12-15 00:58
+
+User clarified they had not been specific enough: the preventDisable runtime enforcement task should not be a separate W-298 work item; merge the two newly created work items into the existing W-297.
+
+Merged W-298 into W-297 in docs/dev/work-items.md and removed the separate W-298 section. W-297 now has the combined title "plugins: preventDisable runtime enforcement and bundled plugin sync policy" and covers both halves of the preventDisable contract: data-driven bundled-plugin install/update sync plus runtime enforcement. Combined the objectives, rationale, features, deliverables, and notes without duplicating shared docs/changelog work; retained the user's existing W-297 status (IN_PROGRESS) and type (Feature, Bugfix). Verified no W-298 reference remains in the edited region and no trailing whitespace was introduced. No implementation performed.
+
+
+============================================================
+2026-12-15 13:05
+
+looks good, please implement
+
+Implemented W-297 end to end. Added bin/bundled-plugins.js as the testable data-driven policy helper: it discovers framework-bundled plugins, constrains discovery to plugin directories actually published through package.json files (so dev-repo plugin workspaces are not copied into new sites), refreshes present sample plugins, leaves deleted samples deleted, and force-syncs/resurrects preventDisable infrastructure plugins. bin/configure.js now performs first-time installation of bundled sample plugins beside the hello examples; bin/jpulse-update.js replaces the hardcoded hello-world rm+copy block with the policy-driven scan. PluginManager now parses preventDisable as a boolean default false with warn-only fallback for invalid values, normalizes it into plugin metadata/registry entries, and rejects disable attempts with a PREVENT_DISABLE machine code while leaving enable and uninstall flows unchanged. Plugin list/detail APIs expose preventDisable; the disable endpoint returns localized English/German errors; admin/plugins.shtml greys out protected disable buttons and wraps them in a tooltip-bearing span so the explanation remains hoverable. Added/updated unit tests for update policy matrices, package-files filtering, configure-time sample installation, parsing/invalid warnings, disable rejection, unaffected enable behavior, controller payloads, and localized API errors. Updated docs/plugins/creating-plugins.md and docs/plugins/plugin-architecture.md with the dual runtime-protection/update-ownership meaning without re-specifying the sync algorithm, and added the user-facing docs/CHANGELOG.md entry in the established format while leaving release headers/version bumps untouched. Verification: targeted suites passed (54/54 before the final package-filter test addition; bundled-plugin suite 8/8 after it), node --check passed for the bin scripts, format scan passed with no tabs/trailing whitespace, and full npm test passed: 4621 passed, 0 failed, 1 skipped, 4622 total across CLI, enhanced CLI, MongoDB/cross-platform, unit, and integration suites. The CLI smoke output confirmed configure installs only hello-world rather than all dev-repo plugin workspaces. No git commands, no bump-version, no .jpulse edits, and no work-item status/section changes.
+
+
+============================================================
+2026-12-15 13:34
+
+nice! - do you recommend any manual tests? (even possible; if so how?) - what is the 1 skipped test? can it be fixed or removed?
+
+Investigated the integration skip with Jest JSON output: the single pending test is plugins/auth-ldap/webapp/tests/integration/ldap-server.test.js, "ldap server searches and binds the test user, and rejects a wrong password and an unknown user". It is intentionally skipped because LDAP_TEST_URL, LDAP_TEST_BIND_DN, LDAP_TEST_BIND_PASSWORD, LDAP_TEST_BASE, LDAP_TEST_USER, and LDAP_TEST_PASSWORD are not set; it is an opt-in live LDAP server test, not a regression or broken test. Recommended keeping the visible skip rather than removing it, while noting that conditional registration or exclusion would make the count disappear at the cost of hiding the missing external dependency. Also prepared manual-test guidance: ran a scratch-directory policy smoke against bin/bundled-plugins.js covering configure-time sample install, sticky hello-world deletion, infrastructure resurrection, and refresh of a present sample; it passed. Explained that configure can be manually smoke-tested in a scratch directory now, while full unmodified npx jpulse update end-to-end testing is awkward before release because the updater first runs npm update/npm install for the published framework package; clean end-to-end validation is best done with a published RC or release tarball. Runtime admin UI/API manual validation is most meaningful once icons-jpulse or another preventDisable plugin exists, or with a fixture plugin in an isolated copy.
+
+
+============================================================
+2026-12-15 15:21
+
+looks all good, so ready for release prep?
+
+Confirmed the W-297 implementation is ready for release prep: tests and verification are green, docs/changelog content exists, and no implementation blockers are known. Noted that release prep still needs the normal release-flow artifacts: a fresh tt-git-diff.txt review, README.md and docs/README.md release highlights, commit-message.txt, and any final adjustment of the already-drafted CHANGELOG entry. The existing tt-git-diff.txt and commit-message.txt predate the W-297 implementation, so tt-git-diff.txt must be regenerated or explicit approval is needed before using git commands to inspect the diff. No release-prep edits started yet because the user asked a readiness question rather than giving the go-ahead.
+
+
+============================================================
+2026-12-15 19:13
+
+release prep: run tests and fix any issues; assume W-297, v2.0.30, 2026-12-15; review tt-git-diff.txt for accuracy and completeness of the work item; if needed update features and deliverables in the work item without changing status or anything else; update README.md and docs/README.md latest release highlights, docs/CHANGELOG.md, and other docs as needed without bumping the version; update commit-message.txt in the same format without committing; append to ai-log.txt
+
+Release prep for W-297 v2.0.30 complete. Full npm test rerun green: 4621 passed, 0 failed, 1 skipped, 4622 total in 86.1 seconds; the single skip remains the intentional opt-in live LDAP integration test. Reviewed the regenerated tt-git-diff.txt: the W-297 implementation diff is accurate and complete, with bin/bundled-plugins.js and webapp/tests/unit/bin/bundled-plugins.test.js correctly untracked as new files, and the large docs/dev/design/W-300-icon-library.md diff is the related prerequisite design work from earlier in the day. Found and corrected two release-note inaccuracies in the pre-drafted changelog: the bundled-plugin test list claimed malformed-metadata/copy-failure coverage that does not exist, and the package.json files filtering was not called out. Updated the W-297 features/deliverables only as-built: exact bin/bundled-plugins.js helper name, package-files filtering, controller payload/rejection deliverable, exact admin view and controller test files; status and placement untouched. Added the v2.0.30 latest-release bullet to README.md and docs/README.md, finalized docs/CHANGELOG.md, and added a short site-admin-facing bundled sample plugin paragraph to docs/site-customization.md explaining sticky hello-world deletion, configure reinstall-on-rerun, and infrastructure-plugin behavior. commit-message.txt rewritten in the established framework format, ending with the untouched @version/@release note. Formatting verification passed for edited release files and the W-297 work-item region; the only tabs found in work-items.md are pre-existing unrelated lines 1749-1751. Important diff-review caveat: tt-git-diff.txt also contains non-W-297 working-tree changes - site/webapp/app.conf session touch/cookie lifetime changes, plus unrelated work-items.md cleanup (deploy to deployment title normalization and two new Pending bullets); these were not incorporated into the W-297 commit message because their intent is unknown and they should be confirmed or split before commit. No git commands, no commit, no bump-version, no .jpulse edits.
+
+
+============================================================
+2026-12-15 19:36
+
+please check if site/webapp/app.conf is excluded from package (just site/webapp/app.conf.tmpl is included) / user confirmed an installed site's node_modules package contains both app.conf.tmpl and app.conf
+
+Checked npm packaging with npm pack --dry-run --json: despite the root .npmignore entry site/webapp/app.conf, the package includes BOTH site/webapp/app.conf and site/webapp/app.conf.tmpl. The user's real site install confirms the same. Cause verified with a scratch package experiment: when package.json uses the files allowlist with site/, a root .npmignore pattern does not exclude a file inside that allowlisted tree; however a nested site/webapp/.npmignore containing app.conf does exclude app.conf while keeping app.conf.tmpl, and npm does not ship the nested .npmignore itself. Recommendation: add site/webapp/.npmignore with app.conf as a small packaging fix before release, or otherwise decide whether the current dev-only app.conf change is intended to ship. No repository files changed.
+
+
+============================================================
+2026-12-15 19:56
+
+I assume the configure and install omit the site app.conf, and use app.conf.tmpl instead?
+
+Verified the install/configure/update paths. npx jpulse-install only creates .npmrc and runs npm install @jpulse-net/jpulse-framework; it copies no site files at all. npx jpulse configure does not copy node_modules/@jpulse-net/jpulse-framework/site/webapp/app.conf into the site; it generates site/webapp/app.conf from templates/webapp/app.conf.tmpl with expandAllVariables() in createSiteConfiguration(). npx jpulse update also does not sync the package site/ directory - it syncs webapp/, LICENSE, docs, and bundled plugins only. One correction to the assumption: configure does not use site/webapp/app.conf.tmpl either; that shipped file appears to be a reference/sample template, while the actual generated-config source is templates/webapp/app.conf.tmpl. Therefore the accidentally packaged framework-repo site/webapp/app.conf is inert for site creation/update, but still should not ship because it leaks framework dev-environment settings and is confusing package content. No repository files changed.
+
+
+============================================================
+2026-12-15 20:03
+
+yes, please configure to exclude from package
+
+Implemented the npm packaging exclusion for the framework development site's configuration. Added site/webapp/.npmignore containing app.conf with explanatory comments; npm does not ship that nested ignore file itself. Updated the root .npmignore comments to explain that the effective exclusion must live in the nested file because package.json files allowlists site/, while keeping the root entry as a defensive pattern. Verified with npm pack --dry-run --json: site/webapp/app.conf is now excluded, site/webapp/app.conf.tmpl and templates/webapp/app.conf.tmpl remain included, and site/webapp/.npmignore is excluded. Since this is a small release ride-along, updated the v2.0.30 release highlights in README.md and docs/README.md, the W-297 section in docs/CHANGELOG.md, and commit-message.txt with the packaging correction and the two ignore files. Formatting scan passed for the touched files. No git commands, no commit, no bump-version.
+
+
+============================================================

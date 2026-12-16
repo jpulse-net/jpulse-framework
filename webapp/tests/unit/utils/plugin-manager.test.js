@@ -6,8 +6,8 @@
  *                   prevents one PM2 instance's stale in-memory registry from clobbering a peer
  *                   instance's more recent change
  * @file            webapp/tests/unit/utils/plugin-manager.test.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -421,6 +421,78 @@ describe('PluginManager (W-199 concurrency & persistence safety)', () => {
             await PluginManager.initialize();
             // shared-core must precede its dependent; early-base is first by priority
             expect(PluginManager.registry.loadOrder).toEqual(['early-base', 'shared-core', 'widget-line']);
+        });
+    });
+
+    describe('preventDisable', () => {
+        test('parses true from plugin.json into the registry entry', async () => {
+            writePluginJson(pluginsDir, 'icons-jpulse', { autoEnable: true, preventDisable: true });
+
+            await PluginManager.initialize();
+
+            const entry = PluginManager.registry.plugins.find(plugin => plugin.name === 'icons-jpulse');
+            expect(entry.preventDisable).toBe(true);
+        });
+
+        test('missing and false values default to false', async () => {
+            writePluginJson(pluginsDir, 'plain-plugin', { autoEnable: true });
+            writePluginJson(pluginsDir, 'false-plugin', { autoEnable: true, preventDisable: false });
+
+            await PluginManager.initialize();
+
+            expect(PluginManager.registry.plugins.find(plugin => plugin.name === 'plain-plugin').preventDisable).toBe(false);
+            expect(PluginManager.registry.plugins.find(plugin => plugin.name === 'false-plugin').preventDisable).toBe(false);
+        });
+
+        test('invalid value warns and falls back to false without failing discovery', async () => {
+            writePluginJson(pluginsDir, 'bad-flag', { autoEnable: true, preventDisable: 'yes' });
+
+            await PluginManager.initialize();
+
+            const entry = PluginManager.registry.plugins.find(plugin => plugin.name === 'bad-flag');
+            expect(entry.preventDisable).toBe(false);
+            expect(entry.status).not.toBe('error');
+            expect(global.LogController.logWarning).toHaveBeenCalledWith(
+                null,
+                'plugin-manager.preventDisable',
+                expect.stringContaining('bad-flag')
+            );
+        });
+
+        test('disablePlugin rejects a preventDisable plugin and keeps it enabled', async () => {
+            writePluginJson(pluginsDir, 'icons-jpulse', { autoEnable: true, preventDisable: true });
+            await PluginManager.initialize();
+
+            const result = await PluginManager.disablePlugin('icons-jpulse');
+
+            expect(result.success).toBe(false);
+            expect(result.code).toBe('PREVENT_DISABLE');
+            expect(result.message).toBe("plugin 'icons-jpulse' cannot be disabled (preventDisable)");
+            const entry = PluginManager.registry.plugins.find(plugin => plugin.name === 'icons-jpulse');
+            expect(entry.enabled).toBe(true);
+            expect(entry.status).not.toBe('disabled');
+            const saved = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
+            expect(saved.plugins.find(plugin => plugin.name === 'icons-jpulse').enabled).toBe(true);
+        });
+
+        test('disablePlugin still disables a normal plugin', async () => {
+            writePluginJson(pluginsDir, 'plain-plugin', { autoEnable: true, preventDisable: false });
+            await PluginManager.initialize();
+
+            const result = await PluginManager.disablePlugin('plain-plugin');
+
+            expect(result.success).toBe(true);
+            expect(PluginManager.registry.plugins.find(plugin => plugin.name === 'plain-plugin').enabled).toBe(false);
+        });
+
+        test('enablePlugin is unaffected by preventDisable', async () => {
+            writePluginJson(pluginsDir, 'icons-jpulse', { autoEnable: false, preventDisable: true });
+            await PluginManager.initialize();
+
+            const result = await PluginManager.enablePlugin('icons-jpulse');
+
+            expect(result.success).toBe(true);
+            expect(PluginManager.registry.plugins.find(plugin => plugin.name === 'icons-jpulse').enabled).toBe(true);
         });
     });
 });

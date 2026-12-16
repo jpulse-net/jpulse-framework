@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.29
+# jPulse Docs / Dev / Work Items v2.0.30
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -1799,7 +1799,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - replaced all hardcoded delays with config values
   - webapp/tests/unit/utils/jpulse-ui-navigation.test.js -- updated test mocks to use new pageDecoration structure
 
-### W-091, v1.1.7: deploy: bug fixes for site deployments
+### W-091, v1.1.7: deployment: bug fixes for site deployments
 - status: ✅ DONE
 - type: Bugfix
 - objective: better getting started experience
@@ -1824,7 +1824,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - `webapp/tests/unit/config/deployment-validation.test.js` - updated test patterns
   - `webapp/tests/integration/deployment-validation.test.js` - updated test patterns
 
-### W-092, v1.1.8: deploy: add jpulse-install package for simplified installation
+### W-092, v1.1.8: deployment: add jpulse-install package for simplified installation
 - status: ✅ DONE
 - type: Feature
 - objective: eliminate manual .npmrc creation with one-command installer
@@ -2079,7 +2079,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
     - test descriptions mention "W-098 append mode"
   - webapp/tests/integration/cache-api.test.js -- deleted empty stub
 
-### W-099, v1.2.6: deploy: critical bug fixes for site installation and W-098 navigation
+### W-099, v1.2.6: deployment: critical bug fixes for site installation and W-098 navigation
 - status: ✅ DONE
 - type: Bugfix
 - objective: fix critical bugs discovered after v1.2.5 deployment affecting site installation and navigation deletion markers
@@ -2700,7 +2700,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - docs/plugins/creating-plugins.md: version management section
   - bin/bump-version.js: plugin context detection
 
-### W-111, v1.3.12, 2025-12-08: deploy: bug fixes for plugin installations
+### W-111, v1.3.12, 2025-12-08: deployment: bug fixes for plugin installations
 - status: ✅ DONE
 - type: Bugfix
 - objective: enable sites to install plugins from npm package
@@ -8423,7 +8423,7 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - needed by BubbleMap T-118 (large and resumable uploads, range reads); T-117 ships without ranges, so this does not block it
   - W-219 stays a later, separate release: this item ships against nginx defaults; `proxy_request_buffering` / `proxy_buffering` / the upload rate-limit zone are not in scope here
 
-### W-219, v1.8.2, 2026-09-09: deploy: nginx streaming location and a dedicated upload rate-limit zone
+### W-219, v1.8.2, 2026-09-09: deployment: nginx streaming location and a dedicated upload rate-limit zone
 - status: ✅ DONE
 - type: Chore
 - objectives:
@@ -13628,23 +13628,59 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 -------------------------------------------------------------------------
 ## 🚧 IN_PROGRESS Work Items
 
-### W-297, v2.0.30, 2026-12-15: FIXME
-- status: 🕑 PENDING
+### W-297, v2.0.30, 2026-12-15: plugins: preventDisable runtime enforcement; bundled plugin sync policy
+- status: 🚧 IN_PROGRESS
 - type: Feature
 - objectives:
+  - fix `npx jpulse update` reinstalling admin-deleted bundled sample plugins
+  - replace the hardcoded hello-world update block with a data-driven bundled-plugin sync policy
+  - move first-time sample plugin installation from update to configure so onboarding and maintenance stay separate
+  - enforce `preventDisable` at runtime so framework infrastructure plugins cannot be disabled through the normal plugin API/UI
+  - prepare the distribution and runtime behavior needed by W-300 for framework infrastructure plugins such as `icons-jpulse`
 - prerequisits:
+  - none; this is a prerequisite of W-300 (icon library), see `docs/dev/design/W-300-icon-library.md` D15 and the section "Plugin: icons-jpulse and preventDisable"
 - rationale:
+  - update currently removes and copies `plugins/hello-world/` unconditionally, so deleting the sample plugin never survives `npx jpulse update`
+  - hello-world is onboarding sample content; as with the hello examples, admin deletion must be respected
+  - framework infrastructure plugins are different: they must be refreshed on update, resurrected when missing, and kept enabled because deletion or disablement is never correct for infrastructure; overriding belongs in the site layer
+  - no new plugin.json setting: the independent combinations are incoherent, so `preventDisable` carries both the disable-protection and infrastructure-sync meanings
+  - uninstall remains a destructive admin act outside the normal UI flow and is intentionally out of scope for the flag
 - features:
+  - update scans `<frameworkPackage>/plugins/` and constrains discovery to the plugin directories listed in package.json `files`, so separately developed plugin workspaces in the framework repository are never copied into sites
+  - each bundled plugin's `plugin.json` selects the update policy: `preventDisable: true` force-syncs (refresh if present, install if missing); otherwise sync-if-present (refresh if present, skip if missing)
+  - configure installs bundled sample plugins next to the hello examples copy, using the same first-time/existence conditions as the examples
+  - PluginManager parses `preventDisable` from plugin.json as a boolean with default false, following the W-288 loadPriority validation pattern: invalid non-boolean values warn but are never fatal
+  - plugin disable API rejects attempts to disable `preventDisable` plugins with a clear i18n error in English and German, for example `plugin '<name>' cannot be disabled (preventDisable)`
+  - enable and uninstall flows are unaffected
+  - admin plugins page greys out the disable button for `preventDisable` plugins and explains why in an i18n tooltip
+  - behavior matrix: fresh configure installs hello-world once; update after admin deletion leaves it deleted; update with hello-world present refreshes it; future preventDisable infrastructure plugins are always synced, resurrected, and protected from disablement
+  - plugin documentation describes the extended `preventDisable` meaning where `loadPriority`/`preventDisable` are documented, covering both runtime disable protection and update-time force-sync without re-specifying the sync algorithm
 - deliverables:
-  - FIXME `path/file`:
-    - FIXME summary
+  - `bin/jpulse-update.js`: data-driven scan replacing the hardcoded hello-world sync block
+  - `bin/configure.js`: first-time install of bundled sample plugins beside the hello examples initialization
+  - `bin/bundled-plugins.js`: testable bundled-plugin discovery, package-files filtering, policy classification, sample install, and update sync helper
+  - `webapp/utils/plugin-manager.js`: parse and expose `preventDisable` metadata, with runtime disable rejection
+  - `webapp/controller/plugin.js`: `preventDisable` in list/detail payloads and localized disable rejection with machine code `PREVENT_DISABLE`
+  - `webapp/translations/en.conf`, `webapp/translations/de.conf`: error and tooltip strings
+  - `webapp/view/admin/plugins.shtml`: greyed-out disable button and tooltip
+  - `webapp/tests/unit/bin/bundled-plugins.test.js`: sync-if-present refresh, sticky deletion, preventDisable resurrection, deterministic multi-plugin scans, package-files filtering, and configure-time sample install
+  - `webapp/tests/unit/utils/plugin-manager.test.js`: parsing, invalid-value warning, disable rejection, unaffected enable flow
+  - `webapp/tests/unit/controller/plugin-controller.test.js`: list/detail exposure and localized controller rejection
+  - `docs/plugins/creating-plugins.md`, `docs/plugins/plugin-architecture.md`: extended `preventDisable` semantics
+  - `docs/CHANGELOG.md`: user-facing bugfix/feature description, with release/version tokens left to the release flow
 - notes:
+  - update must never add or resurrect sample content; configure is onboarding, update is maintenance
+  - force-sync overwrites framework infrastructure plugin directories like `webapp/`; site-specific overrides belong in `site/` and are not touched
+  - verification: targeted unit tests plus full `npm test` (`node bin/test-all.js`); manual smoke in a scratch site if feasible
+
 
 
 
 
 ### Pending
 
+- sidebar: auto-hide left sidebar if not used (only show in doc pages & other pages that have left sidebar content; no change in on/off toggle when sidebar has content)
+- headings: left align (no left margin), show on-hover anchor copy over enclosing div
 - lucide icons: as plugin or in core; needs custom set for jpulse, and site
 - user model: exclude secrets like TOTP secret, mfa backup codes, etc from log
 
@@ -13670,7 +13706,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-288, v2.0.29, 2026-12-14
+- assume W-297, v2.0.30, 2026-12-15
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -13691,12 +13727,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.29 2026-12-14
+node bin/bump-version.js 2.0.30 2026-12-15
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.29; git push origin main --tags
+git tag v2.0.30; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown

@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Publishing Plugins v2.0.29
+# jPulse Docs / Plugins / Publishing Plugins v2.0.30
 
 Guide to packaging and publishing jPulse plugins for distribution.
 

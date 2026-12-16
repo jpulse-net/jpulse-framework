@@ -1,4 +1,4 @@
-# jPulse Docs / Site Customization Guide v2.0.29
+# jPulse Docs / Site Customization Guide v2.0.30
 
 This guide covers jPulse's powerful site override architecture for creating custom sites while maintaining clean framework updates.
 
@@ -969,6 +969,10 @@ this command.
 
 `npx jpulse examples-init` without `--reset` installs the examples only when none
 of them are present. `npx jpulse update` never runs this command.
+
+A new site also receives the bundled `hello-world` sample plugin during `npx jpulse configure`. It is onboarding sample content rather than framework infrastructure: `npx jpulse update` refreshes it only while it is present, so deleting `plugins/hello-world/` is sticky across updates. Running configure again treats the sample as a first-time install and restores it when missing.
+
+Framework infrastructure plugins use the reserved `preventDisable` flag instead: update refreshes or restores them, and the normal disable action is rejected. See [Plugin Architecture](plugins/plugin-architecture.md#preventdisable-infrastructure-plugins).
 
 The HelloTodo example also ships with starter tests. See [Site Testing](site-testing.md).
 

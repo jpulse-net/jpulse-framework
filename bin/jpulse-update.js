@@ -4,13 +4,13 @@
  * @tagline         Framework update synchronization CLI tool
  * @description     Updates local framework files from installed package
  * @file            bin/jpulse-update.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.15, Grok 4.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import fs from 'fs';
@@ -18,6 +18,7 @@ import path from 'path';
 import { execSync } from 'child_process';
 import { CONFIG_REGISTRY, buildCompleteConfig, expandAllVariables } from './config-registry.js';
 import { ensureSiteGitignore } from './site-gitignore.js';
+import { syncBundledPluginsOnUpdate } from './bundled-plugins.js';
 
 /**
  * Load and parse .markdown file [ignore] section
@@ -334,25 +335,23 @@ function sync() {
                 console.warn('⚠️  Documentation source not found');
             }
 
-            // Sync hello-world plugin
-            console.log('🔌 Updating hello-world plugin...');
-            const pluginSource = path.join(frameworkPath, 'plugins', 'hello-world');
-            const pluginDestination = path.join('plugins', 'hello-world');
-
-            if (fs.existsSync(pluginSource)) {
-                // Ensure plugins directory exists
-                fs.mkdirSync('plugins', { recursive: true });
-
-                // Remove existing plugin and copy fresh
-                if (fs.existsSync(pluginDestination)) {
-                    fs.rmSync(pluginDestination, { recursive: true, force: true });
+            // Sync framework-bundled plugins according to their plugin.json policy
+            console.log('🔌 Syncing bundled plugins...');
+            const pluginSyncResult = syncBundledPluginsOnUpdate({
+                frameworkRoot: frameworkPath,
+                siteRoot: process.cwd()
+            });
+            for (const result of pluginSyncResult.results) {
+                if (result.action === 'refreshed') {
+                    console.log(`✅ ${result.name} plugin updated successfully`);
+                } else if (result.action === 'installed') {
+                    console.log(`✅ ${result.name} plugin installed (framework infrastructure)`);
+                } else {
+                    console.log(`⏭️  Skipping missing sample plugin: ${result.name}`);
                 }
-
-                // Sync plugin directory
-                syncDirectory(pluginSource, pluginDestination);
-                console.log('✅ hello-world plugin updated successfully');
-            } else {
-                console.warn('⚠️  hello-world plugin not found in framework package');
+            }
+            if (pluginSyncResult.results.length === 0) {
+                console.log('ℹ️  No bundled plugins found in framework package');
             }
 
             // Remove backup on success

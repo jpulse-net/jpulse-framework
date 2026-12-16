@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Plugins v2.0.29
+# jPulse Docs / Plugins / Creating Plugins v2.0.30
 
 A step-by-step guide to creating your first jPulse plugin.
 
@@ -72,6 +72,7 @@ This is the only required file for a minimal plugin.
 - `author` - Author name and email
 - `autoEnable` - Enable plugin on first discovery (default: `true`)
 - `loadPriority` - Load order hint as an integer (default: `100`). Smaller numbers load earlier and sit lower in the override cascade (base layers meant to be overridden); bigger numbers load later and win file conflicts against independent plugins. Plugins with equal priority sort alphabetically by name. To refine files of another plugin, declare it in `dependencies.plugins` instead - dependencies always dominate priority. See [Plugin Architecture](plugin-architecture.md#override-precedence-and-load-order)
+- `preventDisable` - Disable protection as a boolean (default: `false`). This is reserved for framework infrastructure plugins. When true, the disable API rejects the request and the admin UI disables the button. For plugins bundled with the framework package, the same flag also marks the plugin as framework-managed infrastructure subject to update-time force-sync. A non-boolean value is ignored with a warning. Enable is unaffected; uninstall or manual deletion outside the normal UI is not blocked. Ordinary plugins should omit this field. See [Plugin Architecture](plugin-architecture.md#preventdisable-infrastructure-plugins)
 - `dependencies.npm` - npm packages required (auto-installed)
 - `dependencies.plugins` - Other plugins required. A version string (`"other-plugin": ">=1.0.0"`) is enough for load order and enable checks. Use `{ "version": ">=1.0.0", "npmPackage": "@scope/pkg" }` when install should fetch the package that provides that plugin (needed when the plugin lives inside a bundle)
 - `bundle.members` - On a **primary** plugin only: companion plugin names shipped in the same npm package. Publishing the primary publishes every member. The bump-version file list lives only on the primary

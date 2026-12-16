@@ -1,7 +1,8 @@
 # NPM Package Exclusions
 # Files that should NOT be published to npm
 
-# CRITICAL: Site-specific configuration with secrets
+# CRITICAL: Framework development-site configuration is repository-local.
+# Effective exclusion lives in site/webapp/.npmignore because the package.json files allowlist includes site/.
 site/webapp/app.conf
 
 # Environment files with secrets

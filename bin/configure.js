@@ -4,13 +4,13 @@
  * @tagline         Interactive site configuration and deployment setup CLI tool
  * @description     Creates and configures jPulse sites with smart detection (W-054)
  * @file            bin/configure.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, GPT-Sol 5.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import fs from 'fs';
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'url';
 import { CONFIG_REGISTRY, buildCompleteConfig, expandAllVariables } from './config-registry.js';
 import { ensureSiteGitignore } from './site-gitignore.js';
 import { copySiteExamples } from './site-examples-init.js';
+import { installBundledSamplePlugins } from './bundled-plugins.js';
 import { initializeSiteTests, wireSiteTestPackage } from './site-test-init.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -905,6 +906,18 @@ function copySiteTemplates(config, frameworkVersion, deploymentType) {
         deploymentType,
         expand: expandAllVariables
     });
+
+    // Install bundled sample plugins once; existing plugin directories are left alone
+    const samplePluginResult = installBundledSamplePlugins({
+        frameworkRoot: packageRoot,
+        siteRoot: process.cwd()
+    });
+    const installedSamples = samplePluginResult.results
+        .filter(result => result.action === 'installed')
+        .map(result => result.name);
+    if (installedSamples.length > 0) {
+        console.log(`🔌 Installed bundled sample plugin(s): ${installedSamples.join(', ')}`);
+    }
 
     // Copy jpulse-common templates (W-098 append mode)
     const siteCommonCssSrc = path.join(packageRoot, 'site/webapp/view/jpulse-common.css.tmpl');

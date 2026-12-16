@@ -1,6 +1,47 @@
-# jPulse Docs / Version History v2.0.29
+# jPulse Docs / Version History v2.0.30
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.30, W-297, 2026-12-15
+
+**Commit:** `W-297, v2.0.30, 2026-12-15: plugins: preventDisable runtime enforcement; bundled plugin sync policy`
+
+**FEATURE/BUGFIX RELEASE**: `plugin.json` gains `preventDisable` for framework infrastructure plugins, and framework-bundled plugin synchronization becomes data-driven. Deleting the sample `hello-world` plugin now survives `npx jpulse update`, while infrastructure plugins marked `preventDisable` are always refreshed or restored. A packaging correction keeps the framework development site's `app.conf` out of the npm package.
+
+**Objective**: `update` used to remove and copy `plugins/hello-world` unconditionally on every framework update. That made the onboarding sample impossible to delete permanently, even though sample content belongs to configure-time onboarding rather than routine maintenance. At the same time, future framework infrastructure plugins need both a disable safeguard and an update policy that can repair a missing installation.
+
+**Key features**:
+- `preventDisable` is an optional boolean in `plugin.json`, default `false`, reserved for framework infrastructure plugins. A non-boolean value logs a warning and falls back to `false` without preventing the plugin from loading
+- The plugin disable API rejects a plugin marked `preventDisable` with a localized error; the admin plugins page disables the button and explains that the plugin is required framework infrastructure
+- Plugin list and detail API responses expose `preventDisable` so admin clients can render the protected state without inferring it from plugin names
+- `npx jpulse update` scans the plugins bundled with the installed framework package, constrained to the plugin directories published through the package `files` list. Bundled plugins with `preventDisable: true` are refreshed when present and reinstalled when missing; other bundled plugins are refreshed only when present, so deletion of sample plugins is sticky
+- `npx jpulse configure` installs bundled sample plugins on first use next to the hello examples, keeping onboarding setup in configure and maintenance synchronization in update
+- The npm package excludes the framework development site's `site/webapp/app.conf` through a nested `site/webapp/.npmignore`; only the configuration templates ship. Site creation is unchanged because configure generates `app.conf` from `templates/webapp/app.conf.tmpl`
+- Enable and uninstall flows are intentionally unchanged. Uninstall and manual deletion remain destructive administrative actions outside the runtime disable safeguard
+
+**Documentation**: `docs/plugins/creating-plugins.md`, `docs/plugins/plugin-architecture.md`, `docs/site-customization.md`
+
+**Files changed**:
+- `bin/bundled-plugins.js`: framework-bundled plugin discovery, policy classification, sample installation, and update synchronization
+- `bin/configure.js`: first-time installation of bundled sample plugins during site onboarding
+- `bin/jpulse-update.js`: data-driven bundled-plugin synchronization replacing the hard-coded `hello-world` force-copy
+- `webapp/utils/plugin-manager.js`: `preventDisable` normalization, registry metadata, and runtime disable enforcement
+- `webapp/controller/plugin.js`: `preventDisable` in plugin list/detail responses and localized disable rejection
+- `webapp/view/admin/plugins.shtml`: greyed disable action with localized explanation for infrastructure plugins
+- `webapp/translations/en.conf`, `webapp/translations/de.conf`: controller error and admin UI explanation strings
+- `webapp/tests/unit/bin/bundled-plugins.test.js`: refresh, sticky deletion, infrastructure resurrection, deterministic scan ordering, package-files filtering, and configure-time sample installation coverage
+- `webapp/tests/unit/utils/plugin-manager.test.js`: parsing, invalid-value warning, disable rejection, and unaffected enable coverage
+- `webapp/tests/unit/controller/plugin-controller.test.js`: list/detail exposure and localized controller error coverage
+- `docs/plugins/creating-plugins.md`, `docs/plugins/plugin-architecture.md`: `preventDisable` runtime and bundled-plugin update semantics
+- `docs/site-customization.md`: bundled sample plugin ownership and update behavior
+- `.npmignore`, `site/webapp/.npmignore`: effective npm exclusion for the framework development site's `app.conf`
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-297
+- Version: v2.0.30
+- Release Date: 2026-12-15
 
 ________________________________________________
 ## v2.0.29, W-288, 2026-12-14

@@ -4,13 +4,13 @@
  * @tagline         Plugin Management Dashboard
  * @description     Admin interface for managing installed plugins
  * @file            webapp/view/admin/plugins.shtml
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           70%, Cursor 2.4, Claude Sonnet 4.5
+ * @genai           70%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -72,6 +72,15 @@
     }
 
     .local-plugin-actions .jp-btn:last-child {
+        margin-right: 0;
+    }
+
+    .local-plugin-action-hint {
+        display: inline-block;
+        margin-right: 5px;
+    }
+
+    .local-plugin-action-hint .jp-btn {
         margin-right: 0;
     }
 
@@ -295,6 +304,14 @@
             const statusText = plugin.enabled ? `{{i18n.view.admin.plugins.statusActive}}` : `{{i18n.view.admin.plugins.statusDisabled}}`;
             const toggleText = plugin.enabled ? `{{i18n.view.admin.plugins.disable}}` : `{{i18n.view.admin.plugins.enable}}`;
             const toggleClass = plugin.enabled ? 'jp-btn-danger' : 'jp-btn-success';
+            const disableProtected = plugin.enabled && plugin.preventDisable === true;
+            const toggleAction = disableProtected
+                ? 'disabled'
+                : `onclick="togglePlugin('${plugin.name}', ${!plugin.enabled})"`;
+            const toggleButton = `<button class="jp-btn jp-btn-sm ${toggleClass}" ${toggleAction}>${toggleText}</button>`;
+            const toggleHtml = disableProtected
+                ? `<span class="local-plugin-action-hint" title="{{i18n.view.admin.plugins.preventDisableTooltip}}">${toggleButton}</span>`
+                : toggleButton;
 
             html += '<tr>';
 
@@ -329,7 +346,7 @@
 
             // Actions
             html += '<td class="local-plugin-actions">';
-            html += `<button class="jp-btn jp-btn-sm ${toggleClass}" onclick="togglePlugin('${plugin.name}', ${!plugin.enabled})">${toggleText}</button>`;
+            html += toggleHtml;
             html += `<a href="/admin/plugin-config.shtml?plugin=${encodeURIComponent(plugin.name)}" class="jp-btn jp-btn-sm jp-btn-primary">⚙️ {{i18n.view.admin.plugins.configure}}</a>`;
             html += '</td>';
 

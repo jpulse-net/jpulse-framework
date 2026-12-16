@@ -3,8 +3,8 @@
  * @tagline         Plugin Discovery and Lifecycle Management
  * @description     Manages plugin discovery, validation, dependencies, and lifecycle
  * @file            webapp/utils/plugin-manager.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -201,6 +201,9 @@ class PluginManager {
                     pluginJson.summary = CommonUtils.sanitizeHtml(pluginJson.summary);
                 }
 
+                const preventDisable = this._parsePreventDisable(pluginName, pluginJson);
+                pluginJson.preventDisable = preventDisable;
+
                 // Check if plugin already in registry
                 let registryEntry = this.registry.plugins.find(p => p.name === pluginName);
 
@@ -213,6 +216,7 @@ class PluginManager {
                         version: pluginJson.version,
                         enabled: autoEnable,
                         autoEnable: autoEnable,
+                        preventDisable: preventDisable,
                         discoveredAt: now,
                         enabledAt: autoEnable ? now : null,
                         status: 'discovered',
@@ -225,6 +229,7 @@ class PluginManager {
                     // Existing plugin - update discovery info
                     registryEntry.version = pluginJson.version;
                     registryEntry.path = pluginPath;
+                    registryEntry.preventDisable = preventDisable;
                     ensurePluginErrors(registryEntry);
                     if (registryEntry.status === 'missing') {
                         registryEntry.status = 'discovered';
@@ -370,6 +375,32 @@ class PluginManager {
             valid: errors.length === 0,
             errors: errors
         };
+    }
+
+    /**
+     * Parse a plugin's preventDisable flag.
+     * `preventDisable` in plugin.json is an optional boolean, default false.
+     * A non-boolean value is ignored with a warning instead of failing validation,
+     * matching the loadPriority pattern: optional metadata must never disable the plugin.
+     * @param {string} pluginName - Plugin name
+     * @param {object} metadata - Plugin metadata
+     * @returns {boolean} Effective preventDisable value
+     */
+    static _parsePreventDisable(pluginName, metadata = {}) {
+        const raw = metadata.preventDisable;
+        if (raw === undefined || raw === null) {
+            return false;
+        }
+        if (typeof raw === 'boolean') {
+            return raw;
+        }
+        const message = `Plugin ${pluginName}: invalid preventDisable ${JSON.stringify(raw)} - must be a boolean, using default false`;
+        if (global.LogController) {
+            global.LogController.logWarning(null, 'plugin-manager.preventDisable', message);
+        } else {
+            console.warn(message);
+        }
+        return false;
     }
 
     /**
@@ -622,6 +653,15 @@ class PluginManager {
 
         if (!plugin.enabled) {
             return { success: false, message: 'Plugin already disabled' };
+        }
+
+        const metadataPreventDisable = this.discovered.get(name)?.metadata?.preventDisable === true;
+        if (metadataPreventDisable || plugin.preventDisable === true) {
+            return {
+                success: false,
+                code: 'PREVENT_DISABLE',
+                message: `plugin '${name}' cannot be disabled (preventDisable)`
+            };
         }
 
         // Check if other plugins depend on this one

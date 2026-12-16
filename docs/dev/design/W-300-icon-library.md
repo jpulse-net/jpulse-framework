@@ -1,18 +1,19 @@
-# W-300: icons: Lucide icon library in core, with jPulse, plugin, and site icon layers
+# W-300: icons: Lucide icon library with jPulse, plugin, and site icon layers
 
 ## Status
 
-Design, pending review (2026-12-14). Target: jPulse v2.0.x (version number to be set by the maintainer). No code yet.
+Design, pending review (2026-12-14, revised after discussion). Target: jPulse v2.0.x (version number to be set by the maintainer). No code yet.
 
 ## Objective
 
-Move the Lucide-based icon library that BubbleMap built for its bubble icon picker into the jPulse Framework, so every jPulse site gets about 2,400 data-driven, user-selectable icons out of the box. Icons come from four layers: Lucide upstream, a curated jPulse set, plugins, and the site. A site or plugin adds an icon by dropping an SVG file into a known folder and restarting the app. No build step is needed outside the framework repo.
+Move the Lucide-based icon library that BubbleMap built for its bubble icon picker into the jPulse Framework, so every jPulse site gets about 2,400 data-driven, user-selectable icons out of the box. Icons come from four layers: Lucide upstream (framework), a curated jPulse set shipped as the preinstalled `icons-jpulse` plugin, other plugins, and the site. A site or plugin adds an icon by dropping an SVG file into a known folder and restarting the app. No build step is needed outside the framework repo.
 
 The framework also ships:
 
 - a merged icon manifest built in memory at app start, served by a small icon controller
 - `jPulse.icons`, client helpers to render and look up icons
 - `jPulse.UI.input.iconSelect`, a form widget that looks like `jpSelect` with a small live preview
+- a server-side `{{icon}}` Handlebars helper for inline SVG in server-rendered markup
 - `/jpulse-icons/`, a public page to browse, search, and copy icon names
 
 **Design principle:** icons work like every other jPulse asset. Site overrides plugin, plugin overrides framework, resolved file by file by the existing `PathResolver`. The URL of an icon never says which layer supplied it.
@@ -25,9 +26,10 @@ The framework also ships:
 
 | Feature | W-300 |
 |---|---|
-| Lucide icon set (`lucide-static`, pinned devDependency) shipped in the framework package | ✅ |
-| Curated jPulse icon set (file types, priorities, legacy brand marks, AI vendor marks) | ✅ |
-| Framework build script that merges Lucide and the jPulse set into one output folder | ✅ |
+| Lucide icon set (`lucide-static`) shipped in the framework package, build-generated | ✅ |
+| Curated jPulse icon set (file types, priorities, legacy brand marks, AI vendor marks) as preinstalled `icons-jpulse` plugin | ✅ |
+| `preventDisable` plugin.json flag (API rejects, admin UI greys out) | ✅ |
+| Framework build that copies Lucide into the framework icon folder | ✅ |
 | Plugin icon layer (`plugins/<name>/webapp/static/assets/jpulse-icons/`) | ✅ |
 | Site icon layer (`site/webapp/static/assets/jpulse-icons/`) | ✅ |
 | Runtime merge of all layers at app start, kept in memory | ✅ |
@@ -35,16 +37,17 @@ The framework also ships:
 | `GET /api/1/icon/manifest` and `/assets/jpulse-icons/icons-manifest.json` served from memory | ✅ |
 | `jPulse.icons` client helpers | ✅ |
 | `jPulse.UI.input.iconSelect` widget, schema `inputType: 'iconSelect'` | ✅ |
+| `{{icon}}` server-side Handlebars helper | ✅ |
 | `/jpulse-icons/` browser page (public, no navigation entry) | ✅ |
+| `jpulse-update` sync of bundled plugins generalized to `icons-jpulse` | ✅ |
 | Sample plugin icon in `hello-world` to exercise the plugin layer | ✅ |
 | Tests and user documentation | ✅ |
 
 **Out of scope** (see `## Technical Debt`):
 
 - reload of icons without app restart
-- server-side Handlebars icon helper
 - moving existing inline SVG icons in framework views to the library
-- BubbleMap migration (a separate BubbleMap work item, see §13)
+- BubbleMap migration (a separate BubbleMap work item, see §14)
 
 ---
 
@@ -52,8 +55,9 @@ The framework also ships:
 
 - **W-014**: site override system, `site/webapp/` wins over `webapp/`
 - **W-045**: plugin infrastructure, `PathResolver.resolveModuleWithPlugins()`, plugin load order
+- **W-288** (v2.0.29, done): plugin override precedence fixed to later-in-load-order-wins; `loadPriority` added to plugin.json. Hard prerequisite: `icons-jpulse` pins `loadPriority: 1` so it sorts first in load order, becoming the lowest plugin layer that any other plugin can override
 - **W-096** (v1.2.3): inline Lucide SVG icons in admin dashboard and hello demo pages
-- **W-112**: metrics providers (candidate, see TD-11)
+- **W-112**: metrics providers (candidate, see TD-09)
 - **W-148**: `jPulse.UI.input.*` widget family and schema-driven forms
 - **W-189**: `_resolveInputType()`, schema `inputType` resolution, `jpSelect` / `jpCombo` schema integration, `onInit(ctx)` widget options
 - **W-199**: startup races on `.jpulse/*.json`, `CommonUtils.writeFileAtomic()`
@@ -65,39 +69,41 @@ The framework also ships:
 
 | # | Topic | Decision |
 |---|---|---|
-| D1 | Bundling | Ship in framework core, not as a plugin. Icons are infrastructure like `jpulse-common.js`; static resolution already layers site → plugins → framework; a plugin would add lifecycle (enable state, load order, version gates) for no benefit. |
+| D1 | Bundling | The Lucide base ships in framework core (`webapp/static/assets/jpulse-icons/`, build-generated). The curated jPulse set ships as a preinstalled plugin `icons-jpulse`, so it layers and overrides like any plugin and proves the plugin layer end to end. |
 | D2 | Public namespace | Reserved framework paths `/jpulse-icons/` (browser page) and `/assets/jpulse-icons/` (assets), parallel to `/jpulse-docs/` and `/assets/jpulse-docs/`. `/assets/icons/` stays free for sites. |
-| D3 | Same path in every layer | `webapp/static/assets/jpulse-icons/`, `plugins/<name>/webapp/static/assets/jpulse-icons/`, `site/webapp/static/assets/jpulse-icons/`. Each holds `svg/<name>.svg` and an optional `icons-manifest.json`. |
-| D4 | SVG precedence | File by file through the existing static fallback: site, then active plugins in load order, then framework. Same as every other static asset. |
+| D3 | Same path in every layer | `webapp/static/assets/jpulse-icons/`, `plugins/<name>/webapp/static/assets/jpulse-icons/`, `site/webapp/static/assets/jpulse-icons/`. Each holds `svg/<name>.svg` and an optional input manifest. |
+| D4 | SVG precedence | File by file through the existing static fallback: site, then active plugins in reverse load order (later loads higher, per W-288), then framework. Same as every other static asset. |
 | D5 | Manifest merge | At app start, in memory, by a new `IconManager` utility. Written through to `.jpulse/icons-manifest.json` with `CommonUtils.writeFileAtomic()`. No fast-path cache read on start (TD-01). |
-| D6 | Manifest URLs | `GET /api/1/icon/manifest` (framework API shape) and `GET /assets/jpulse-icons/icons-manifest.json` (raw manifest). Both served by the icon controller from memory, so a site or plugin input manifest at that path is never served by the static fallback by mistake. |
-| D7 | Framework build | `bin/build-icon-assets.js`, run by maintainers on Lucide upgrade or jPulse set change. Sites and plugins never build. |
-| D8 | Lucide version | `lucide-static` pinned as an exact devDependency, like `katex`. Upgrade on purpose: `npm install -D lucide-static@x.y.z`, then run the build. No wrapper that installs latest. |
-| D9 | Manifest source info | No per-icon `source` field. Top-level name arrays `jpulse`, `plugins[]`, `site`; Lucide is the implicit default. |
+| D6 | Manifest URLs | `GET /api/1/icon/manifest` (framework API shape) and `GET /assets/jpulse-icons/icons-manifest.json` (raw manifest). Both served by the icon controller from memory. Input manifests use unique per-layer filenames so static resolution can never confuse input with output: `lucide-manifest.json` (framework), `<plugin-name>-manifest.json` (plugins), `site-manifest.json` (site). |
+| D7 | Framework build | `bin/build-icon-assets` bash wrapper run by maintainers: installs `lucide-static@latest`, then runs `node bin/build-icon-assets.js`. Sites and plugins never build. The build is a dumb Lucide copy; the jPulse set needs no build because it lives in the plugin layer directly. |
+| D8 | Lucide version | The build tracks the installed `lucide-static` version in the base manifest. It skips the copy if the version is unchanged (fast no-op on repeated runs), unless `--force`. It refuses downgrades. |
+| D9 | Manifest source info | No per-icon `source` field. Top-level name arrays `jpulse`, `plugins[]`, `site`; Lucide is the implicit default. `icons-jpulse` is reported as the `jpulse` source, hardcoded in `IconManager` (see §7). |
 | D10 | Counts | `count.<source>` is the number of icons the source supplies. `count.overridden.<source>` is how many of those lose to a higher layer with the same name. No `overridden.site` (nothing outranks the site). `count.total` is the number of unique active icons. |
 | D11 | Widget | `jPulse.UI.input.iconSelect`, schema `inputType: 'iconSelect'`. Looks like `jpSelect`, plus a preview. A thin wrapper over `jpSelect`. |
 | D12 | Preview hook | Keep the existing `jpSelect` option `onOptionPreview(value, label)`; `(null, null)` means highlight cleared. No new hook, no rename. |
 | D13 | Browser page | `/jpulse-icons/`, public, no navigation entry. Search names and tags, filter by source, copy names. |
-| D14 | Plugin enable/disable | Same as the rest of the plugin system: restart required (`restartRequired: true` already returned by the plugin API). |
+| D14 | Plugin enable/disable | `icons-jpulse` is a preinstalled plugin: `autoEnable: true`, `loadPriority: 1` (absolute floor, per W-288), and `preventDisable: true`. `preventDisable` is enforced in the plugin disable API (rejected with a clear message) and reflected in the admin UI (greyed-out button). Uninstall is not blocked; it is a destructive admin act outside the normal UI flow. |
+| D15 | Distribution | `icons-jpulse` is bundled with the framework: it lives in the framework repo `plugins/icons-jpulse/`, ships in the npm package via `files`, and is force-synced into sites by `npx jpulse-update` (install-or-refresh, resurrects if deleted). Its version stays in sync with the framework. The sync policy is data-driven, derived from `preventDisable` in each bundled plugin's plugin.json - no hardcoded plugin names in the update tool, no new setting (see the Plugin section). Sample plugins like `hello-world` follow the gentler sync-if-present policy; their first install happens in `configure`, never in `update`. |
+| D16 | Server-side helper | `{{icon "search"}}` renders inline SVG at the invocation point. One combined helper; no `.glyph`/`.sprite` split, no sprite-with-`<use>` variant. |
 
 ---
 
 ## Spec Review Notes
 
-Points found while checking the proposed spec against the code. Items marked **(proposed)** change or add to what was discussed; please confirm or reject in `## Open Questions`.
+Points found while checking the spec against the code. All resolved; kept here as design rationale.
 
 1. **Package size is smaller than 11 MB.** BubbleMap's `svg/` folder is 9.4 MB on disk, but the 2,404 files hold only 1.16 MB of SVG text (111 KB gzipped). The rest is 4 KB filesystem block overhead per file. The npm tarball grows by roughly 0.2 MB; installed size grows by about 10 MB on a 4 KB-block filesystem. The manifest is 488 KB raw, 71 KB gzipped.
-2. **Brand icons are no longer in Lucide.** `lucide-static` 1.73.0 has 2,359 icons and no `github.svg` etc. BubbleMap's custom set restores those marks. They become part of the jPulse set (§3), with a trademark note (§10).
+2. **Brand icons are no longer in Lucide.** `lucide-static` 1.73.0 has 2,359 icons and no `github.svg` etc. The jPulse set restores those marks, with a trademark note (§11).
 3. **`.jp-icon` is taken.** `webapp/view/jpulse-common.css` already defines `.jp-icon` (64px dashboard icon) and `.jp-icon-container`. New classes use `jp-icon-glyph` and `jp-icon-select-*`.
-4. **Static fallback would serve input manifests.** Without a route, `/assets/jpulse-icons/icons-manifest.json` resolves to the site's input manifest (or the first plugin's), not the merged one. Resolved by D6.
-5. **Unmanifested SVGs (proposed).** SVG precedence is file based (D4), so a site that drops `svg/search.svg` changes what every user sees even without a manifest row. If the merge ignored that file (BubbleMap warns and ignores), the manifest would say "Lucide" for an icon the site replaced. Proposal: an SVG in a layer's `svg/` folder is an icon of that layer whether or not the manifest lists it; the manifest only adds tags. The manifest file becomes optional. A manifest row without an SVG is skipped with a warning.
-6. **Curated source must not be public (proposed).** Keeping the jPulse source set under `webapp/static/assets/jpulse-icons/jpulse/` would serve it at `/assets/jpulse-icons/jpulse/svg/...` and copy it into every site. Proposal: keep the source outside `webapp/static/`, see Q1.
-7. **Plugin precedence follows load order.** `PathResolver` returns the first active plugin in `loadOrder`, and dependencies load first, so a dependency plugin's icon wins over a dependent plugin's icon with the same name. The merge mirrors this exactly so the manifest matches what is served. See TD-03.
+4. **Static fallback input/output confusion, solved by naming.** Input manifests have unique per-layer filenames (D6), so `/assets/jpulse-icons/icons-manifest.json` unambiguously means the merged output. A stray input manifest named `icons-manifest.json` in a layer folder is dead: invisible because the controller intercepts that URL, unused by the merge. `IconManager` logs a warning if it sees one.
+5. **Unmanifested SVGs are icons.** An SVG in a layer's `svg/` folder is an icon of that layer whether or not the manifest lists it; the manifest only adds tags, and the manifest file is optional. A manifest row without an SVG is skipped with a warning. Rationale: SVG precedence is file based (D4), so ignoring the file in the merge would make the manifest lie about what is served.
+6. **No curated-source folder.** The earlier draft kept the jPulse set in `assets-src/` feeding the build. Under the plugin architecture the set lives directly in `plugins/icons-jpulse/webapp/static/assets/jpulse-icons/` as a served layer, so there is no source folder to hide and no copy step.
+7. **Plugin precedence fixed in W-288.** `PathResolver` now resolves later-in-load-order-wins among plugins, and dependencies load first so dependents can override dependency files. The merge mirrors this exactly so the manifest matches what is served. `icons-jpulse` pins `loadPriority: 1`, making it the lowest plugin layer: any independent plugin (default priority 100) loads later and can override its icons.
 8. **Precomputed JSON and ETag.** Express computes a weak ETag over the body on every `res.json()`. For a 488 KB body that is a hash per request. `IconManager` serializes once and computes the ETag once; the controller answers `If-None-Match` with 304.
-9. **Browser page request count.** A grid of 2,400 mask images is 2,400 SVG requests. The page renders in batches as the user scrolls (§9).
+9. **Browser page request count.** A grid of 2,400 mask images is 2,400 SVG requests. The page renders in batches as the user scrolls (§10).
 10. **Tests must not write the live `.jpulse/`.** `IconManager` takes an output path, and unit tests pass a temp folder.
-11. **Third-party notice.** `webapp/static/common/readme.txt` lists vendored packages (katex, marked, prism, vue). Lucide is listed there too, and its LICENSE (ISC, with the Feather MIT notice) is copied next to the icons.
-12. **Client namespace (proposed).** The earlier proposal named the helpers `jPulse.UI.icons`. `jPulse.UI.*` holds widgets; general helpers live at top level (`jPulse.string`, `jPulse.markdown`, `jPulse.clipboard`). Proposal: `jPulse.icons` for helpers, `jPulse.UI.input.iconSelect` for the widget. See Q4.
+11. **Third-party notice.** The Lucide LICENSE (ISC, with the Feather MIT notice) is copied next to the icons in `webapp/static/assets/jpulse-icons/` by the build, and attribution details live in that folder's `README.md`. `webapp/static/common/README.md` is not involved - it inventories only packages vendored inside `common/`.
+12. **Serving Lucide from node_modules rejected.** The installed `lucide-static` package is about 71 MB (font and dist folders). The build copies only the 1.16 MB of SVG text needed.
 
 ---
 
@@ -106,29 +112,32 @@ Points found while checking the proposed spec against the code. Items marked **(
 ### 1. File Layout
 
 ```text
-<repo>/                                         # framework repo only, not shipped (see Q1)
-└── assets-src/jpulse-icons/
-    ├── icons-manifest.json                     # curated jPulse names and tags
-    └── svg/<name>.svg                          # curated jPulse SVGs
+plugins/icons-jpulse/                           # framework repo, bundled plugin, ships in npm package
+├── plugin.json                                 # autoEnable: true, loadPriority: 1, preventDisable: true
+├── LICENSE
+├── README.md
+└── webapp/static/assets/jpulse-icons/
+    ├── icons-jpulse-manifest.json              # jPulse names and tags
+    └── svg/<name>.svg                          # curated jPulse SVGs (44 icons)
 
 webapp/static/assets/jpulse-icons/              # framework output, generated, committed, shipped
 ├── LICENSE                                     # copied from lucide-static
 ├── README.md                                   # "generated, do not edit; see docs"
-├── icons-manifest.json                         # framework base manifest (Lucide + jPulse)
-└── svg/<name>.svg                              # Lucide + jPulse, jPulse wins on name clash
+├── lucide-manifest.json                        # framework base manifest (Lucide only)
+└── svg/<name>.svg                              # Lucide icons
 
-plugins/<name>/webapp/static/assets/jpulse-icons/   # plugin layer, hand-authored
-├── icons-manifest.json                         # optional, tags only
+plugins/<name>/webapp/static/assets/jpulse-icons/   # other plugin layers, hand-authored
+├── <name>-manifest.json                        # optional, tags only
 └── svg/<name>.svg
 
 site/webapp/static/assets/jpulse-icons/         # site layer, hand-authored
-├── icons-manifest.json                         # optional, tags only
+├── site-manifest.json                          # optional, tags only
 └── svg/<name>.svg
 
 .jpulse/icons-manifest.json                     # merged manifest, written at app start
 ```
 
-`bin/jpulse-update.js` replaces the site's copy of `webapp/` wholesale, so new, changed, and removed framework icons reach sites on update with no extra step.
+`bin/jpulse-update.js` replaces the site's copy of `webapp/` wholesale and force-syncs bundled plugins (see §15), so new, changed, and removed framework and jPulse icons reach sites on update with no extra step.
 
 The static fallback in `webapp/routes.js` already resolves `static/assets/jpulse-icons/svg/<name>.svg` through `PathResolver.resolveModuleWithPlugins()`. No change is needed for SVG serving. nginx proxies `^~ /assets/` to Node, so the same holds in production, and its `gzip_types` already include `application/json`.
 
@@ -136,12 +145,12 @@ The static fallback in `webapp/routes.js` already resolves `static/assets/jpulse
 
 - Name pattern: `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 64 characters. Files with other names are ignored with a warning. This is the same rule as BubbleMap's `slug()`.
 - The file name is the icon name: `svg/file-type-pdf.svg` is `file-type-pdf`.
-- Authoring rule for jPulse, plugin, and site icons: Lucide style. 24×24 `viewBox`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, round caps and joins. Icons render as a CSS mask (§8), so they are always one color; colors inside the SVG are ignored by the mask. All 45 BubbleMap custom icons already follow this rule.
+- Authoring rule for jPulse, plugin, and site icons: Lucide style. 24×24 `viewBox`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, round caps and joins. Icons render as a CSS mask (§9), so they are always one color; colors inside the SVG are ignored by the mask. All 45 BubbleMap custom icons already follow this rule.
 - An optional first-line comment such as `<!-- custom icon: file-type-pdf -->` is allowed.
 
 ### 3. jPulse Icon Set
 
-Initial set: the 44 generic icons from BubbleMap's `custom/` folder. Only `bubblemap` stays in BubbleMap.
+Initial set: the 44 generic icons from BubbleMap's `custom/` folder. Only `bubblemap` stays in BubbleMap. Confirmed included: `twiki`, `rail-symbol`, `priority-1` … `priority-5`.
 
 | Group | Icons |
 |---|---|
@@ -152,11 +161,9 @@ Initial set: the 44 generic icons from BubbleMap's `custom/` folder. Only `bubbl
 | AI vendors | `anthropic`, `claude`, `gemini`, `openai` |
 | Heritage | `twiki` |
 
-The exact list is Q3.
-
 ### 4. Manifest Format
 
-**Layer input manifest** (`assets-src/jpulse-icons/`, plugin, and site; same shape as BubbleMap's `custom/icons-manifest.json`):
+**Layer input manifest** (jPulse plugin, other plugins, site; same shape as BubbleMap's `custom/icons-manifest.json`). Filename is unique per layer: `icons-jpulse-manifest.json`, `<plugin-name>-manifest.json`, `site-manifest.json`.
 
 ```json
 {
@@ -168,7 +175,7 @@ The exact list is Q3.
 
 `tags` is optional. Unknown keys are ignored.
 
-**Framework base manifest** (`webapp/static/assets/jpulse-icons/icons-manifest.json`, written by the build):
+**Framework base manifest** (`webapp/static/assets/jpulse-icons/lucide-manifest.json`, written by the build):
 
 ```json
 {
@@ -176,18 +183,16 @@ The exact list is Q3.
   "builtAt": "2026-12-14T05:22:10.795Z",
   "count": {
     "lucide": 2359,
-    "jpulse": 44,
     "overridden": { "lucide": 0 },
-    "total": 2403
+    "total": 2359
   },
-  "jpulse": [ "anthropic", "chrome", "..." ],
   "icons": [
     { "name": "a-arrow-down", "tags": [ "alphabet", "..." ] }
   ]
 }
 ```
 
-**Merged manifest** (in memory, `.jpulse/icons-manifest.json`, both URLs). Example with one plugin icon and a site that adds `bubblemap` and replaces Lucide's `search`:
+**Merged manifest** (in memory, `.jpulse/icons-manifest.json`, both URLs). Example with the jPulse set, one plugin icon, and a site that adds `bubblemap` and replaces Lucide's `search`:
 
 ```json
 {
@@ -220,36 +225,41 @@ The exact list is Q3.
 Rules:
 
 - `icons` holds only winning entries, sorted by name (`localeCompare(..., 'en')`).
-- The winner's tags replace the loser's tags; no tag merge (TD-04).
+- The winner's tags replace the loser's tags; no tag merge (TD-03).
 - `jpulse`, each `plugins[].icons`, and `site` list every icon the layer supplies, winners and losers, sorted. `plugins` is in load order.
 - Invariant: `count.total === (count.lucide - overridden.lucide) + (count.jpulse - overridden.jpulse) + (count.plugins - overridden.plugins) + count.site`.
 - Source of an icon on the client: in `site` → site; else the first plugin in `plugins` that lists it; else in `jpulse` → jPulse; else Lucide.
-- `lucideVersion` replaces BubbleMap's ambiguous `version` (Q5). `builtAt` is the framework build time; `mergedAt` is app start.
+- `lucideVersion` replaces BubbleMap's ambiguous `version`. `builtAt` is the framework build time; `mergedAt` is app start.
 
-### 5. Framework Build: `bin/build-icon-assets.js`
+### 5. Framework Build: `bin/build-icon-assets` and `bin/build-icon-assets.js`
 
 Run by framework maintainers. Not exposed through `npx jpulse`.
 
+`bin/build-icon-assets` is a small bash wrapper:
+
 ```bash
-npm install -D lucide-static@1.73.0     # only when upgrading Lucide
-npm run build:icons                     # = node bin/build-icon-assets.js
+#!/usr/bin/env bash
+npm install -D lucide-static@latest && node bin/build-icon-assets.js "$@"
 ```
+
+This follows the existing pattern of wrapper scripts around build steps (compare `plugins/edit-markdown/bin/build-assets`). It always pulls the newest Lucide; the node script decides whether anything needs doing.
+
+`bin/build-icon-assets.js`:
 
 Inputs:
 
 - `node_modules/lucide-static/icons/*.svg`, `tags.json`, `package.json` (version), `LICENSE`
-- `assets-src/jpulse-icons/icons-manifest.json` and `svg/*.svg`
 
 Steps:
 
 1. Fail with a clear message if `lucide-static` is missing.
-2. Refuse a downgrade: if the existing base manifest has a newer `lucideVersion` than the installed package, exit 1 (kept from BubbleMap).
-3. Rebuild the output `svg/` fully: write Lucide SVGs, then jPulse SVGs on top. Delete any SVG not in either source. A full rebuild of about 2,400 small files takes well under a second, so BubbleMap's "skip Lucide copy if version unchanged" logic and its stale-custom tracking are dropped.
-4. Apply the jPulse layer rules from §6 (unmanifested SVG included, manifest row without SVG skipped, invalid names skipped), logging each case.
-5. Write the base manifest with BubbleMap's compact formatter (one icon per line pair, inline tags), copy `LICENSE`, keep `README.md`.
-6. Print a summary: Lucide version, counts, overrides, skipped entries.
+2. Refuse a downgrade: if the existing base manifest has a newer `lucideVersion` than the installed package, exit 1.
+3. Skip the copy if the existing base manifest's `lucideVersion` equals the installed version, unless `--force` (fast no-op on repeated or accidental runs; `--force` after manual edits or partial damage - the output is committed, so a correct tree needs no further completeness check).
+4. Rebuild the output `svg/` fully when copying: write all Lucide SVGs, delete any SVG not in the source. The copy is pure Lucide; the jPulse set is not involved (it lives in the plugin).
+5. Write `lucide-manifest.json` with BubbleMap's compact formatter (one icon per line pair, inline tags), copy `LICENSE`, keep `README.md`.
+6. Print a summary: Lucide version, counts, skipped entries.
 
-`package.json` changes: `"build:icons": "node bin/build-icon-assets.js"` in `scripts`, `"lucide-static": "1.73.0"` (exact) in `devDependencies`.
+`package.json` changes: `"build:icons": "bash bin/build-icon-assets"` in `scripts`; `lucide-static` lands in `devDependencies` via the wrapper's install.
 
 ### 6. Runtime Merge: `webapp/utils/icon-manager.js`
 
@@ -262,6 +272,8 @@ class IconManager {
     static getManifest()                    // merged manifest object (read-only by convention)
     static getManifestResponse(format)      // { body, etag } for 'raw' or 'api', precomputed
     static getStats()                       // counts and warnings, for logs and later metrics
+    static lookup(name)                     // winning entry or null; used by the {{icon}} helper
+    static expandNames(patterns)            // wildcard/comma expansion against the merged manifest
 }
 ```
 
@@ -273,25 +285,29 @@ class IconManager {
 
 | Layer | Folder | Read |
 |---|---|---|
-| framework | `<appDir>/static/assets/jpulse-icons/` | base manifest only; the build already validated it, so the 2,400 files are not listed |
-| plugin | `<plugin.path>/webapp/static/assets/jpulse-icons/` for each `getActivePlugins()` entry, in that order | `readdirSync(svg/)` plus optional manifest |
-| site | `<siteDir>/static/assets/jpulse-icons/` | `readdirSync(svg/)` plus optional manifest |
+| framework | `<appDir>/static/assets/jpulse-icons/` | `lucide-manifest.json` only; the build already validated it, so the 2,400 files are not listed |
+| plugin | `<plugin.path>/webapp/static/assets/jpulse-icons/` for each `getActivePlugins()` entry, in load order | `readdirSync(svg/)` plus optional `<plugin-name>-manifest.json` |
+| site | `<siteDir>/static/assets/jpulse-icons/` | `readdirSync(svg/)` plus optional `site-manifest.json` |
 
 Per plugin and site layer:
 
 - SVG present, valid name → icon of this layer; tags from the manifest row if any.
+- SVG present, no manifest row → icon of this layer with empty tags, plus one warning log per file (Spec Review 5).
 - Manifest row, no SVG → skip, warn.
 - Invalid name → skip, warn.
 - Unreadable or malformed manifest → warn, treat the layer as SVG-only.
+- A file named `icons-manifest.json` in the folder → warn: input manifests must use the per-layer filename (D6).
 - Folder missing → layer empty, no log.
 
-**Merge:** walk layers from lowest to highest (framework, plugins in reverse load order, site); a higher layer replaces the entry and increments `overridden.<loser source>`. This yields the same winner as `PathResolver`, which searches site, plugins in load order, framework.
+**The jpulse source hack:** the plugin named `icons-jpulse` is not reported as a plugin. Its icons go into the top-level `jpulse` name array, `count.jpulse`, and `overridden.jpulse`, and `sourceOf()` answers `jpulse` for them. This is hardcoded by plugin name in `IconManager` — a deliberate special case so the curated set reads as framework-provided, not as a random plugin. If `icons-jpulse` is absent or disabled (should not happen with `preventDisable`, but possible in tests or broken installs), there is simply no `jpulse` source and a warning is logged.
+
+**Merge:** walk layers from lowest to highest: framework, then plugins in load order (earliest first, so later plugins overwrite earlier ones, matching W-288 precedence), then site. A higher layer replaces the entry and increments `overridden.<loser source>`. Because `icons-jpulse` pins `loadPriority: 1`, it is always the first plugin layer: every independent plugin (default 100) can override its icons.
 
 **Failure handling:** if the framework base manifest is missing or corrupt, log an error and continue with plugin and site layers only; SVG serving is unaffected and the app keeps booting.
 
 **Artifact:** `CommonUtils.writeFileAtomic(outputPath, json)`. In PM2 cluster mode every instance writes identical content; atomic rename prevents torn reads (W-199 pattern). Nothing reads the artifact back; it is for operators and support.
 
-**Logging:** one info line at start, for example `icon-manager.initialize: 2405 icons (lucide 2358, jpulse 44, plugins 1, site 2; 1 overridden) in 18ms`, plus one warning per skipped file or row.
+**Logging:** one info line at start, for example `icon-manager.initialize: 2405 icons (lucide 2359, jpulse 44, plugins 1, site 2; 1 overridden) in 18ms`, plus one warning per skipped file or row.
 
 **Memory:** the merged object plus two precomputed JSON strings (raw and API shape) and their ETags, about 1.5 MB per process.
 
@@ -315,7 +331,28 @@ The API route follows controller conventions: `LogController.logRequest(req, 'ic
 
 No other endpoints. Search is client-side, SVGs are static files, refresh is TD-02.
 
-### 8. Client: `jPulse.icons` and `jPulse.UI.input.iconSelect`
+### 8. Server-Side Helper: `{{icon}}`
+
+A framework Handlebars helper in `webapp/controller/handlebar.js`, flat-named like the other built-in helpers (`eq`, `string.*`, `file.*`, `math.*`; no `jp` prefix, no dot suffix).
+
+```handlebars
+{{icon "search"}}                             → inline <svg> for one icon
+{{icon "search" "settings" size=32}}          → variadic positional args render several icons
+{{icon "file-type-*"}}                        → wildcard expansion against the merged manifest, sorted
+{{icon "file-type-*, priority-*"}}            → comma-split inside an argument
+{{icon (vars.iconName) class="local-x"}}      → dynamic names via subexpressions
+```
+
+Rules:
+
+- Output is inline SVG at the invocation point, so icons inherit `currentColor` and cost no extra requests. Each SVG is about 500 bytes.
+- Icon resolution and wildcard expansion use `IconManager` (merged manifest, same winner as file serving). The SVG body is read from the resolved layer file and cached in memory per process; icons only change at restart, so no invalidation is needed.
+- Named args: `size` (pixels, sets width and height), `class`, `title` (accessibility: adds `role="img"` and `aria-label`; without it `aria-hidden="true"`).
+- Names are validated against the slug regex before any file read — `{{icon (vars.userControlled)}}` must not become a path traversal.
+- Unknown names render nothing visible: an `<!-- icon "<name>" not found -->` comment in the output, plus one warning log.
+- Non-inline delivery (CSS mask) stays client-side; the helper exists for server-rendered markup where a request-free icon matters.
+
+### 9. Client: `jPulse.icons` and `jPulse.UI.input.iconSelect`
 
 Both in `webapp/view/jpulse-common.js`; CSS in `webapp/view/jpulse-common.css`.
 
@@ -381,46 +418,75 @@ Behavior (ported from BubbleMap `jPulse.site.iconPicker.bind()`):
 icon: { type: 'string', inputType: 'iconSelect', label: 'Icon' }
 ```
 
-### 9. Browser Page: `/jpulse-icons/`
+### 10. Browser Page: `/jpulse-icons/`
 
 `webapp/view/jpulse-icons/index.shtml`, served by the existing `^/[a-zA-Z][a-zA-Z0-9-]*/$` route. Public, no navigation entry, standard header and footer, page-local `local-*` styles.
 
 - toolbar: search box (names and tags), source filter (`jpSelect`: All, Lucide, jPulse, each active plugin, Site), result count
 - summary line from `count`, including how many icons are overridden
 - grid of tiles: 24px glyph and name; tiles render in batches of about 200 via `IntersectionObserver` so the browser loads only visible SVGs
-- click a tile: copy the name with `jPulse.clipboard`, toast confirmation, side detail with tags, source, URL, and a `glyphHtml()` snippet
+- click a tile: copy the name with `jPulse.clipboard`, toast confirmation, side detail with tags, source, URL, a `glyphHtml()` snippet, and a 256×256 preview of the selected icon
 - query string `?q=…&source=…` kept in sync, so results can be linked
 - all text from `view.jpulseIcons.*` translations
 
-### 10. Licensing and Attribution
+### 11. Licensing and Attribution
 
-- Lucide: ISC, with an MIT notice for icons derived from Feather. `LICENSE` copied to `webapp/static/assets/jpulse-icons/LICENSE` by the build.
-- `webapp/static/common/readme.txt`: add a Lucide line (version, license, location, how to rebuild).
-- jPulse icons: original drawings in Lucide style, under the framework license.
+- Lucide: ISC, with an MIT notice for icons derived from Feather. `LICENSE` copied to `webapp/static/assets/jpulse-icons/LICENSE` by the build; the generated `README.md` next to it records the Lucide version, license, source, and how to rebuild.
+- jPulse icons: original drawings in Lucide style, under the framework license; attribution lives in `plugins/icons-jpulse/README.md`.
 - Brand marks: simplified stroke drawings of third-party trademarks, offered for linking to those services, as Lucide did before it dropped them. Documented as such in `docs/icons.md`; no endorsement implied.
 
-### 11. Security
+### 12. Security
 
 - Icons, manifest, and browser page are public; the manifest holds only names and tags.
-- Icon names are validated on the server (merge) and client (`slug()`); `glyphHtml()` escapes everything it writes.
-- SVGs are rendered as CSS masks, never inlined, so scripts inside an SVG cannot run in the page. Site and plugin authors still should not ship untrusted SVGs, since a direct visit to the SVG URL renders it as a document.
+- Icon names are validated on the server (merge), in the `{{icon}}` helper (slug check before any file read), and client (`slug()`); `glyphHtml()` escapes everything it writes.
+- SVGs are rendered as CSS masks on the client, never inlined, so scripts inside an SVG cannot run in the page. The `{{icon}}` helper inlines SVG deliberately: it reads only files inside the validated layer folders through slug-checked names, and the content is whatever the site or plugin author shipped — same trust level as their templates. Site and plugin authors still should not ship untrusted SVGs, since a direct visit to the SVG URL renders it as a document.
 - No writes outside `.jpulse/icons-manifest.json`; no user input reaches the file system.
 
-### 12. Performance
+### 13. Performance
 
 - Start: one `JSON.parse` of a 488 KB file, one `readdirSync` per plugin and site layer, a merge over about 2,400 entries. Expected in the low tens of milliseconds.
 - Request: precomputed body; 304 on revalidation; nginx gzip in production (71 KB).
 - Client: manifest loaded once per page; the `iconSelect` dropdown fetches only the previewed SVG; the browser page loads visible SVGs only.
+- `{{icon}}`: zero per-request file reads after the first (per-process SVG cache).
 
-### 13. Site Migration (BubbleMap, separate work item)
+### 14. Site Migration (BubbleMap, separate work item)
 
 For reference; not part of W-300 deliverables.
 
-- delete `site/webapp/static/assets/icons/` except `custom/svg/bubblemap.svg`, which moves to `site/webapp/static/assets/jpulse-icons/svg/bubblemap.svg` with its manifest row
+- delete `site/webapp/static/assets/icons/` except `custom/svg/bubblemap.svg`, which moves to `site/webapp/static/assets/jpulse-icons/svg/bubblemap.svg` with its manifest row in `site-manifest.json`
 - replace `/assets/icons/` URLs (`jpulse-common.js`, `map-intro.tmpl`, `map-canvas-draw.tmpl`, `map-canvas-actions.tmpl`, `maps-admin.shtml`, `bubble-file-client.test.js`) with `/assets/jpulse-icons/` or `jPulse.icons.url()`
 - replace `jPulse.site.iconPicker` with `jPulse.UI.input.iconSelect` and `.site-icon-*` CSS with `.jp-icon-*`
 - remove `bin/build-svg-icon-assets*`, the `lucide-static` devDependency, and the `build:icons` script
 - stored icon names in bubble documents stay valid; all 2,404 names still exist
+
+---
+
+## Plugin: `icons-jpulse` and `preventDisable`
+
+`plugins/icons-jpulse/plugin.json`:
+
+```json
+{
+    "name": "icons-jpulse",
+    "version": "2.0.x",
+    "description": "jPulse curated icon set (file types, priorities, brand and AI vendor marks), base icon layer",
+    "autoEnable": true,
+    "loadPriority": 1,
+    "preventDisable": true,
+    "author": "Peter Thoeny",
+    "license": "BUSL-1.1"
+}
+```
+
+**`preventDisable` implementation** (framework feature, small):
+
+- `PluginManager` reads `preventDisable` from plugin.json (boolean, default false)
+- the disable API endpoint rejects the call for such plugins with a clear i18n error: `plugin.icons-jpulse cannot be disabled (preventDisable)`
+- the admin plugins page greys out the disable button with a tooltip explaining why
+- enable is unaffected; uninstall is out of scope for the flag
+- tests cover API rejection and registry behavior
+
+**Distribution and updates** (D15): `package.json` `files` gains `plugins/icons-jpulse/`. The update policy is data-driven: `bin/jpulse-update.js` scans `frameworkPath/plugins/` (the npm package ships only what `files` lists) and reads each bundled plugin's `plugin.json`. `preventDisable: true` means framework infrastructure: force-sync on every update, refreshing an existing copy and resurrecting a deleted one - deletion is never correct for infrastructure because overriding in the site layer is the designed path. Without the flag (samples like `hello-world`) the policy is sync-if-present: refresh an existing copy, skip a missing one, so admin deletion is respected. No new setting: the independent combinations are incoherent (a plugin that cannot be disabled but can be deleted, or one that resurrects but can be disabled, are both broken states), so `preventDisable` carries both meanings and is documented as such. First install of sample plugins moves to `bin/configure.js`, next to the hello examples copy - configure is onboarding, update is maintenance and never adds or resurrects sample content. This also fixes the current bug where update unconditionally reinstalls a deleted `hello-world` (unintentional, confirmed by the maintainer); that fix lands ahead of W-300 as its own small work item. The force-sync overwrite is intentional: the plugin is framework-managed like `webapp/`, and its README says so. Site-specific icons never go into the plugin folder; they go into the site layer, which is never touched by updates. Sites that never run `npx jpulse-update` keep a consistent old framework + old icons pair, which is fine. Version stays in sync with the framework through the normal bump-version release flow.
 
 ---
 
@@ -431,8 +497,9 @@ New keys in `webapp/translations/en.conf` and `de.conf`:
 - `controller.icon.*`: manifest error message
 - `view.jpulseIcons.*`: page title, search placeholder, source filter labels, counts, copy toast, detail labels, empty result
 - `view.ui.iconSelect.*` (or the existing widget key group): `emptyLabel`, preview label
+- plugin disable rejection message for `preventDisable`
 
-Icon names and tags stay English (TD-09).
+Icon names and tags stay English (TD-07).
 
 ---
 
@@ -440,23 +507,28 @@ Icon names and tags stay English (TD-09).
 
 **Unit (`webapp/tests/unit/`):**
 
-- `utils/icon-manager.test.js`: temp-folder fixtures for framework, two plugins, and site; precedence (site over plugin, earlier plugin over later, plugin over framework); `count` and `overridden` values and the total invariant; unmanifested SVG included; manifest row without SVG skipped; invalid names skipped; malformed manifest; missing framework manifest; disabled plugin excluded; artifact written to the temp path only; ETag stable for equal input
-- `bin/build-icon-assets.test.js`: fake `lucide-static` folder; jPulse wins on name clash; stale SVG removed; downgrade refused; LICENSE copied; manifest format
+- `utils/icon-manager.test.js`: temp-folder fixtures for framework, `icons-jpulse`, another plugin, and site; precedence (site over plugin, later plugin over earlier, plugin over framework, any plugin over `icons-jpulse`); jpulse source hack (icons-jpulse reported as `jpulse`, not in `plugins[]`); `count` and `overridden` values and the total invariant; unmanifested SVG included with warning; manifest row without SVG skipped; invalid names skipped; malformed manifest; stray `icons-manifest.json` warning; missing framework manifest; disabled plugin excluded; artifact written to the temp path only; ETag stable for equal input
+- `bin/build-icon-assets.test.js`: fake `lucide-static` folder; skip when version unchanged; `--force` rebuilds; stale SVG removed; downgrade refused; LICENSE copied; manifest format
 - `controller/icon.test.js`: both routes, response shapes, 304 on matching `If-None-Match`, headers
+- `controller/handlebar.test.js` (or a new icon helper test file): single icon render, variadic, wildcard expansion, comma-split, `size`/`class`/`title` output, unknown name renders HTML comment, slug validation rejects traversal, caching
 - `view/jpulse-icons-client.test.js` (jsdom): `slug()`, `url()`, `glyphHtml()` escaping, `sourceOf()` precedence, `search()`
 - `view/icon-select.test.js` (jsdom): options from a stubbed manifest, label with tags, unknown value kept, preview on `onOptionPreview` and restore on `(null, null)`, idempotent init, schema `inputType: 'iconSelect'` render and get/set
+- `utils/plugin-manager.test.js`: `preventDisable` parsing; disable API rejection
 - i18n audit picks up the new keys
 
 **Integration (`webapp/tests/integration/`):**
 
 - app start produces a merged manifest; `GET /api/1/icon/manifest` and the asset URL return it
-- `/assets/jpulse-icons/svg/<name>.svg` resolves site, then plugin, then framework
+- `/assets/jpulse-icons/svg/<name>.svg` resolves site, then plugins in reverse load order, then framework
+- `icons-jpulse` active by default, disable API rejects
 
 **Manual:**
 
-- `/jpulse-icons/`: search, filter, copy, scroll loading, light and dark theme
+- `/jpulse-icons/`: search, filter, copy, scroll loading, 256px preview, light and dark theme
 - `/jpulse-examples/forms.shtml`: `iconSelect` demo, keyboard and mouse preview
+- `{{icon}}` in a test view: single, wildcard, unknown name, injected name attempt
 - add a site SVG without a manifest row, restart, see it as Site in the page
+- `npx jpulse-update` in a test site: `plugins/icons-jpulse/` force-synced
 - PM2 cluster start: one artifact, no errors
 
 ---
@@ -465,29 +537,34 @@ Icon names and tags stay English (TD-09).
 
 ### Phase 1: assets and build
 
-- add `lucide-static` (exact) devDependency and `build:icons` script
-- create `assets-src/jpulse-icons/` from BubbleMap's 44 generic custom icons and manifest rows
-- write `bin/build-icon-assets.js`; generate and commit `webapp/static/assets/jpulse-icons/`
-- add the Lucide line to `webapp/static/common/readme.txt`
+- write `bin/build-icon-assets` wrapper and `bin/build-icon-assets.js`; generate and commit `webapp/static/assets/jpulse-icons/` (including LICENSE and attribution README.md in that tree)
+- create `plugins/icons-jpulse/` from BubbleMap's 44 generic custom icons and manifest rows, with plugin.json, LICENSE, README.md
 
-### Phase 2: runtime merge and API
+### Phase 2: plugin infrastructure
+
+- `preventDisable` in `PluginManager` + disable API rejection + admin UI greyed state
+- `package.json` `files` entry for `plugins/icons-jpulse/`
+- the data-driven bundled-plugin sync in `bin/jpulse-update.js` and the `configure` first-install move land ahead of W-300 as a separate small fix (hello-world resurrection bug); W-300 only verifies `icons-jpulse` rides it correctly
+
+### Phase 3: runtime merge and API
 
 - `webapp/utils/icon-manager.js`, bootstrap step 7.6
 - `webapp/controller/icon.js`, routes in `webapp/routes.js`
 - `hello-world` plugin sample icon
 - unit and integration tests for merge, build, controller
 
-### Phase 3: client
+### Phase 4: server helper and client
 
+- `{{icon}}` Handlebars helper
 - `jPulse.icons`, `.jp-icon-glyph`, `.jp-icon-select-*`
 - `jPulse.UI.input.iconSelect`, schema `iconSelect` branch
 - forms examples demo, client tests
 
-### Phase 4: browser page
+### Phase 5: browser page
 
 - `webapp/view/jpulse-icons/index.shtml`, translations
 
-### Phase 5: documentation and verification
+### Phase 6: documentation and verification
 
 - user docs (see Deliverables), CHANGELOG entry, work item text
 - `npm test`, manual matrix
@@ -497,21 +574,29 @@ Icon names and tags stay English (TD-09).
 ## Deliverables
 
 - `package.json`:
-    - `lucide-static` exact devDependency, `build:icons` script
+    - `build:icons` script, `files` gains `plugins/icons-jpulse/`; `lucide-static` devDependency (installed by the wrapper)
+- `bin/build-icon-assets` (new):
+    - bash wrapper: install `lucide-static@latest`, run node script
 - `bin/build-icon-assets.js` (new):
-    - framework build: Lucide + jPulse set → `webapp/static/assets/jpulse-icons/`
-- `assets-src/jpulse-icons/` (new, repo only; location per Q1):
-    - `icons-manifest.json`, `svg/*.svg` (44 icons)
+    - framework build: Lucide → `webapp/static/assets/jpulse-icons/`; skip-if-unchanged, `--force`, refuse downgrade
+- `bin/jpulse-update.js` (prerequisite fix, not W-300 code):
+    - data-driven bundled-plugin sync: scan framework package plugins, `preventDisable` → force-sync, else sync-if-present
+- `plugins/icons-jpulse/` (new):
+    - `plugin.json` (`autoEnable`, `loadPriority: 1`, `preventDisable`), LICENSE, README.md, `webapp/static/assets/jpulse-icons/icons-jpulse-manifest.json`, `svg/*.svg` (44 icons)
 - `webapp/static/assets/jpulse-icons/` (new, generated):
-    - `svg/*.svg` (about 2,403), `icons-manifest.json`, `LICENSE`, `README.md`
-- `webapp/static/common/readme.txt`:
-    - Lucide entry
+    - `svg/*.svg` (about 2,359 Lucide), `lucide-manifest.json`, `LICENSE`, `README.md`
 - `webapp/utils/icon-manager.js` (new):
-    - layer collection, merge, counts, precomputed responses, artifact
+    - layer collection, jpulse source hack, merge, counts, precomputed responses, artifact, `lookup()`/`expandNames()` for the helper
 - `webapp/utils/bootstrap.js`:
     - step 7.6 `IconManager.initialize()`
+- `webapp/utils/plugin-manager.js`:
+    - `preventDisable` parsing; disable rejection in the API path
+- `webapp/view/admin/plugins.shtml` (or wherever the plugin list renders):
+    - greyed-out disable button with tooltip for `preventDisable` plugins
 - `webapp/controller/icon.js` (new):
     - `getManifest` (API) and `getManifestRaw` (asset URL)
+- `webapp/controller/handlebar.js`:
+    - `{{icon}}` helper: variadic, comma-split, wildcard expansion, `size`/`class`/`title`, slug validation, SVG cache, unknown-name HTML comment
 - `webapp/routes.js`:
     - two routes, before the static fallback
 - `webapp/view/jpulse-common.js`:
@@ -523,19 +608,23 @@ Icon names and tags stay English (TD-09).
 - `webapp/view/jpulse-examples/forms.shtml`:
     - `iconSelect` demo
 - `webapp/translations/en.conf`, `de.conf`:
-    - `controller.icon.*`, `view.jpulseIcons.*`, widget labels
+    - `controller.icon.*`, `view.jpulseIcons.*`, widget labels, preventDisable message
 - `plugins/hello-world/webapp/static/assets/jpulse-icons/` (new):
     - one sample icon and manifest row
 - `webapp/tests/unit/...`, `webapp/tests/integration/...`:
     - tests listed under Testing
 - `docs/icons.md` (new):
-    - using icons, `jPulse.icons`, adding site and plugin icons, authoring rules, browser page, licensing, brand marks note
+    - using icons, `jPulse.icons`, `{{icon}}`, adding site and plugin icons, authoring rules, browser page, licensing, brand marks note
 - `docs/jpulse-ui-reference.md`:
     - `iconSelect`; `jpSelect` `onOptionPreview` documented
 - `docs/api-reference.md`:
     - `GET /api/1/icon/manifest`
+- `docs/handlebars-reference.md` (or the existing helper doc):
+    - `{{icon}}` syntax and rules
 - `docs/site-customization.md`, `docs/plugins/creating-plugins.md`:
-    - icon layer sections
+    - icon layer sections; `preventDisable` in the plugin.json field list
+- `docs/plugins/plugin-architecture.md`:
+    - `preventDisable` alongside `loadPriority`
 - `docs/README.md`:
     - index entry for `icons.md`
 - `docs/CHANGELOG.md`, `docs/dev/work-items.md` (W-300 text only):
@@ -551,62 +640,59 @@ Reuse the artifact on start when nothing changed. A valid check needs more than 
 
 ### TD-02 — Reload without restart
 
-`POST /api/1/icon/refresh` (admin), or register with the cache manager so `POST /api/1/cache/refresh` and the admin cache page include icons. Needs a cluster broadcast so all instances refresh, and must clear `PathResolver` cache entries under `static/assets/jpulse-icons/`.
+`POST /api/1/icon/refresh` (admin), or register with the cache manager so `POST /api/1/cache/refresh` and the admin cache page include icons. Needs a cluster broadcast so all instances refresh, must clear `PathResolver` cache entries under `static/assets/jpulse-icons/`, and must drop the `{{icon}}` helper's SVG cache.
 
-### TD-03 — Plugin precedence order
-
-Icons follow `PathResolver`: the first active plugin in load order wins, and dependencies load first. A dependent plugin cannot replace an icon of the plugin it depends on. If that matters, change it in `PathResolver` for all static assets, not only for icons.
-
-### TD-04 — Tag-only entries and tag merging
+### TD-03 — Tag-only entries and tag merging
 
 Let a site or plugin add tags to an icon of a lower layer without supplying an SVG, or merge tags instead of replacing them.
 
-### TD-05 — Server-side icon helper
+### TD-04 — Use the library in framework views
 
-A Handlebars helper or component, for example `{{icons.glyph "search"}}`, for server-rendered markup, matching `jPulse.icons.glyphHtml()`.
+Replace inline Lucide SVGs in admin dashboard and demo pages, the `jpIcons.*` components where they duplicate library icons, and possibly `plugin.json` `icon` strings, with library names or `{{icon}}` calls.
 
-### TD-06 — Use the library in framework views
-
-Replace inline Lucide SVGs in admin dashboard and demo pages, the `jpIcons.*` components where they duplicate library icons, and possibly `plugin.json` `icon` strings, with library names.
-
-### TD-07 — Large dropdown performance
+### TD-05 — Large dropdown performance
 
 `iconSelect` fills `jpSelect` with about 2,400 options. Fine in BubbleMap today; if it becomes slow on low-end devices, add a virtualized list to `jpSelect` or a minimum search length before showing results.
 
-### TD-08 — Manifest size
+### TD-06 — Manifest size
 
 488 KB raw, 71 KB gzipped behind nginx. Without nginx (development) Node sends it uncompressed. Options: precompressed gzip body in `IconManager` with `Accept-Encoding` handling, or tags in a second, lazily loaded file.
 
-### TD-09 — Translated tags
+### TD-07 — Translated tags
 
 Tags are English. A per-language tag overlay would make search work in German and other languages.
 
-### TD-10 — Multicolor icons
+### TD-08 — Multicolor icons
 
-Mask rendering is single-color by design. An `<img>` rendering mode, flagged per icon in the manifest, would allow colored brand logos.
+Mask rendering is single-color by design, and `{{icon}}` inlines monochrome Lucide-style SVGs. An `<img>` rendering mode, flagged per icon in the manifest, would allow colored brand logos.
 
-### TD-11 — Metrics provider
+### TD-09 — Metrics provider
 
 Register `icons` with `MetricsRegistry` (counts per source, overridden, skipped files) so the health and metrics page shows icon state.
 
-### TD-12 — Sprite or bundled delivery
+### TD-10 — Sprite or bundled delivery
 
-Pages that show many icons at once pay one request per icon. A generated SVG sprite or a combined data file could cut requests, at the cost of the simple file-per-icon override model.
+Pages that show many icons at once pay one request per icon. A generated SVG sprite or a combined data file could cut requests, at the cost of the simple file-per-icon override model. Dropped for the initial release unless a real need shows up: the heavy repeat-icon use case is canvas-rendered client-side anyway, and a server-side sprite needs two cooperating constructs, not one helper.
 
-### TD-13 — Lucide upgrade check
+### TD-11 — Lucide upgrade check
 
 A test or CI check that the base manifest `lucideVersion` equals the installed `lucide-static` version, so an upgrade without a rebuild is caught.
 
-### TD-14 — Site icon starter
+### TD-12 — Site icon starter
 
 `jpulse-update` or site setup could create an empty `site/webapp/static/assets/jpulse-icons/svg/` folder with a short README pointing to `docs/icons.md`.
 
 ---
 
-## Open Questions
+## Resolved Questions
 
-1. **Curated source location.** Proposal: `assets-src/jpulse-icons/` at repo top level, not in `package.json` `files`, so it is neither shipped nor served. Alternatives: `bin/jpulse-icons/` (ships, not served), or `webapp/static/assets/jpulse-icons/jpulse/` (ships and is served publicly, copied into every site).
-2. **Unmanifested SVGs.** Proposal (Spec Review 5): an SVG without a manifest row is an icon of its layer, with no tags; the layer manifest is optional. BubbleMap's current behavior is warn and ignore.
-3. **jPulse set contents.** Proposal: all 44 BubbleMap custom icons except `bubblemap`. Confirm `twiki`, `rail-symbol`, and `priority-1` … `priority-5` belong in the framework rather than in BubbleMap.
-4. **Client namespace.** Proposal: `jPulse.icons` for helpers (earlier draft: `jPulse.UI.icons`).
-5. **Version key.** Proposal: `lucideVersion` instead of BubbleMap's `version`, plus `builtAt` and `mergedAt`.
+All open questions resolved 2026-12-14:
+
+1. **Curated source location** — dissolved: the jPulse set lives directly in `plugins/icons-jpulse/webapp/static/assets/jpulse-icons/` as a served plugin layer; there is no separate source folder.
+2. **Unmanifested SVGs** — an SVG without a manifest row is an icon of its layer with empty tags, plus a warning log; the layer manifest is optional.
+3. **jPulse set contents** — all 44 BubbleMap custom icons except `bubblemap`, explicitly including `twiki`, `rail-symbol`, and `priority-1` … `priority-5`.
+4. **Client namespace** — `jPulse.icons` for helpers, `jPulse.UI.input.iconSelect` for the widget.
+5. **Version key** — `lucideVersion`, plus `builtAt` and `mergedAt`.
+6. **jpulse source reporting** — hardcoded by plugin name in `IconManager` only; no plugin.json field.
+7. **Distribution** — bundled plugin shipped in the npm package, force-synced into sites by `npx jpulse-update`; version in sync with framework; Lucide content updates only when the framework build runs. Sync policy is data-driven per bundled plugin: `preventDisable` implies force-sync-with-resurrection, absence implies sync-if-present with first install in `configure`; the unconditional `hello-world` reinstall in current update code was confirmed unintentional and is fixed ahead of W-300.
+8. **`preventDisable`** — API rejects the disable call; admin UI greys out the button; uninstall unaffected.

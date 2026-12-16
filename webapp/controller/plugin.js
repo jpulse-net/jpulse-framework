@@ -3,13 +3,13 @@
  * @tagline         Plugin Controller for jPulse Framework WebApp
  * @description     Plugin management controller for the jPulse Framework WebApp
  * @file            webapp/controller/plugin.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.15, Grok 4.6
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import PluginManager from '../utils/plugin-manager.js';
@@ -107,6 +107,7 @@ class PluginController {
                     author: plugin.metadata.author,
                     enabled: registryEntry.enabled,
                     autoEnable: registryEntry.autoEnable,
+                    preventDisable: registryEntry.preventDisable === true,
                     status: registryEntry.status,
                     errors: registryEntry.errors || [],
                     hasConfig: plugin.metadata.config && plugin.metadata.config.schema,
@@ -219,6 +220,7 @@ class PluginController {
                 jpulseVersion: plugin.metadata.jpulseVersion,
                 enabled: plugin.registryEntry.enabled,
                 autoEnable: plugin.registryEntry.autoEnable,
+                preventDisable: plugin.registryEntry.preventDisable === true,
                 status: plugin.registryEntry.status,
                 errors: plugin.registryEntry.errors || [],
                 dependencies: plugin.metadata.dependencies || {},
@@ -359,6 +361,10 @@ class PluginController {
 
             if (!result.success) {
                 LogController.logError(req, 'plugin.disable', `error: ${result.message}`);
+                if (result.code === 'PREVENT_DISABLE') {
+                    const message = global.i18n.translate(req, 'controller.plugin.disable.preventDisable', { name });
+                    return CommonUtils.sendError(req, res, 400, message, 'PREVENT_DISABLE');
+                }
                 const message = global.i18n.translate(req, 'controller.plugin.disable.failed', { message: result.message });
                 return CommonUtils.sendError(req, res, 400, message, 'DISABLE_FAILED');
             }

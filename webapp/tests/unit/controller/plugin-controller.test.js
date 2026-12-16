@@ -3,13 +3,13 @@
  * @tagline         Unit tests for W-045 PluginController
  * @description     Tests plugin API endpoints including new public getInfo()
  * @file            webapp/tests/unit/controller/plugin-controller.test.js
- * @version         2.0.29
- * @release         2026-12-14
+ * @version         2.0.30
+ * @release         2026-12-15
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           90%, Cursor 3.15, Grok 4.6
+ * @genai           90%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, beforeAll, jest } from '@jest/globals';
@@ -57,6 +57,7 @@ describe('PluginController (W-045)', () => {
                     'controller.plugin.enable.success': `Plugin ${context.name} enabled successfully. Server restart required.`,
                     'controller.plugin.enable.failed': `Failed to enable plugin: ${context.message}`,
                     'controller.plugin.disable.success': `Plugin ${context.name} disabled successfully. Server restart required.`,
+                    'controller.plugin.disable.preventDisable': `Plugin "${context.name}" cannot be disabled (preventDisable)`,
                     'controller.plugin.updateConfig.success': 'Plugin configuration updated successfully',
                     'controller.plugin.updateConfig.validationFailed': `Configuration validation failed: ${context.errors}`,
                     'controller.plugin.getSecret.notFound': `Plugin not found: ${context.name}`,
@@ -227,6 +228,7 @@ describe('PluginController (W-045)', () => {
                     registryEntry: {
                         enabled: true,
                         autoEnable: true,
+                        preventDisable: true,
                         status: 'loaded',
                         errors: [],
                         discoveredAt: '2025-01-01T00:00:00Z',
@@ -248,6 +250,7 @@ describe('PluginController (W-045)', () => {
                         expect.objectContaining({
                             name: 'plugin1',
                             version: '1.0.0',
+                            preventDisable: true,
                             hasConfig: expect.any(Array),
                             configStored: true
                         })
@@ -392,6 +395,26 @@ describe('PluginController (W-045)', () => {
                     elapsed: expect.any(Number)
                 })
             );
+        });
+
+        test('should reject preventDisable plugins with the localized reason and machine code', async () => {
+            PluginManager.disablePlugin.mockResolvedValue({
+                success: false,
+                code: 'PREVENT_DISABLE',
+                message: "plugin 'icons-jpulse' cannot be disabled (preventDisable)"
+            });
+            mockReq.params.name = 'icons-jpulse';
+
+            await PluginController.disable(mockReq, mockRes);
+
+            expect(CommonUtils.sendError).toHaveBeenCalledWith(
+                mockReq,
+                mockRes,
+                400,
+                'Plugin "icons-jpulse" cannot be disabled (preventDisable)',
+                'PREVENT_DISABLE'
+            );
+            expect(LogController.logChange).not.toHaveBeenCalled();
         });
     });
 

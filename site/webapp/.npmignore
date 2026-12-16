@@ -1,0 +1,3 @@
+# Framework development-site configuration is repository-local and must not be published.
+# Generated site configuration is created from templates/webapp/app.conf.tmpl.
+app.conf

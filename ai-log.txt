@@ -1256,3 +1256,251 @@ Implemented the npm packaging exclusion for the framework development site's con
 
 
 ============================================================
+2026-12-15 20:18
+
+released / user pasted commit, tag, and push output for W-297 v2.0.30; then confirmed from jpulse.net that node_modules/@jpulse-net/jpulse-framework/site/webapp no longer contains app.conf, only app.conf.tmpl and app-secret.conf.tmpl plus the site template directories
+
+W-297 v2.0.30 release recorded. User committed with commit-message.txt as 6576221e6 on main: W-297, v2.0.30, 2026-12-15: plugins: preventDisable runtime enforcement; bundled plugin sync policy - 408 files changed, 1816 insertions, 905 deletions, with new bin/bundled-plugins.js, site/webapp/.npmignore, and webapp/tests/unit/bin/bundled-plugins.test.js. User tagged v2.0.30 and pushed main plus the tag to github.com/jpulse-net/jpulse-framework. The user then ran npx jpulse update on jpulse.net: npm installed @jpulse-net/jpulse-framework v2.0.30 and the framework sync completed. Packaging verification in production: node_modules/@jpulse-net/jpulse-framework/site/webapp contains app.conf.tmpl and app-secret.conf.tmpl but NO app.conf, confirming the nested npmignore fix. Important observation from the pasted update output: it still says "Updating hello-world plugin..." rather than the new v2.0.30 "Syncing bundled plugins..." because the updater process was launched from the previously installed v2.0.29 package before npm replaced it; updater improvements therefore take effect only on the next run. This one-time self-update lag means the old force-sync logic ran during the upgrade into v2.0.30, while subsequent updates launched from v2.0.30 should use the new data-driven policy. Potential future work item: make update re-exec the newly installed updater after the npm install step if updater behavior must take effect immediately.
+
+
+============================================================
+2026-12-15 20:23
+
+I'd like to do a new install test, dir ready. please guide me based on install docs - user is in empty /var/www/jp-test on vm1-twiki-org
+
+Prepared install guidance based on docs/installation.md for the empty /var/www/jp-test directory: run npx jpulse-install, then npx jpulse configure, then npm install and npm start. Included verification steps specific to v2.0.30/W-297: confirm node_modules/@jpulse-net/jpulse-framework/site/webapp has no app.conf, confirm configure creates the site's own site/webapp/app.conf and installs plugins/hello-world, then optionally test the new updater policy by running npx jpulse update once with hello-world present (expect the new "Syncing bundled plugins" output) and once after moving hello-world aside (expect the missing sample plugin to be skipped and deletion to remain sticky). No repository files changed.
+
+
+============================================================
+2026-12-15 20:53
+
+works - user pasted health check and first v2.0.30-native npx jpulse update output from the new /var/www/jp-test install
+
+Fresh-install verification succeeded on jp-test. The health endpoint reports version 2.0.30, release 2026-12-15, environment prod, database connected. The first update run inside the fresh v2.0.30 install shows the new updater output exactly as expected: "Syncing bundled plugins..." followed by "hello-world plugin updated successfully". This confirms that the self-update lag seen on jpulse.net was only the old v2.0.29 updater performing the upgrade into v2.0.30; a site already on v2.0.30 uses the new data-driven bundled-plugin sync. Because hello-world was present, refreshing it was correct. The remaining optional manual check is sticky deletion: move plugins/hello-world aside, rerun npx jpulse update, and confirm the output skips the missing sample plugin and the directory stays absent. No repository files changed.
+
+
+============================================================
+2026-12-15 20:56
+
+user pasted successful sticky-deletion verification from /var/www/jp-test
+
+Manual W-297 verification is now complete on a fresh v2.0.30 production-mode install. After moving plugins/hello-world to /tmp/jp-test-hello-world, npx jpulse update used the new data-driven sync, printed "Skipping missing sample plugin: hello-world", completed successfully, and the verification command confirmed "OK: hello-world stayed deleted". Together with the previous fresh-install health check and refresh-if-present run, this validates the key sample-plugin behavior matrix in production use: configure installs once, update refreshes when present, and update respects admin deletion. The moved sample remains at /tmp/jp-test-hello-world if the user wants to restore it. No repository files changed.
+
+
+============================================================
+2026-12-15 21:13
+
+next: small usability and ui tweaks:
+- sidebar: auto-hide left sidebar if not used (only show in doc pages & other pages that have left sidebar content; no change in on/off toggle when sidebar has content)
+- headings: left align (no left margin), show on-hover anchor copy over enclosing div
+
+let's first discuss sidebar
+- possibly add a new setting for left and right to "hide if no content",
+- maybe a new mode: "auto-hide",
+- but that makes "hover" inaccessible,
+- so a new hideIfEmpty: true/false ?
+
+Investigated the existing sidebar architecture before proposing a design: webapp/app.conf currently configures independent left/right sidebars with mode toggle/always/hover; jpulse-footer.tmpl emits the sidebar/separator skeletons and performs an ad hoc empty-content check; jpulse-common.js owns initialization, layout, toggle/hover/mobile behavior, preferred state, and resize logic; jpulse-sidebars.tmpl shows that pageComponentLeft/Right are intentional empty skeletons populated by pages through jPulse.UI.sidebars.initComponent(). Key design conclusion: content availability is orthogonal to interaction mode, so a per-sidebar boolean such as hideIfEmpty is preferable to a new auto-hide mode. A mode-based design cannot compose with toggle/hover/always and would indeed make hover inaccessible or ambiguous. The correct semantics are that hideIfEmpty hides or deactivates the entire sidebar affordance when no meaningful component content exists, while preserving the configured mode and user's open/closed state whenever content exists. Implementation will need component-aware emptiness detection because naive textContent checks are unreliable: page component shells, TOC titles/back-to-top links, and empty messages can count as text even when there is no useful content. Dynamic mutation handling is also required because sidebar content is populated client-side and can change during SPA navigation. No implementation performed yet; discussion only.
+
+
+============================================================
+2026-12-15 21:16
+
+- looks good as proposed
+- what is better dx:
+- - new hideIfEmpty option
+- - make enabled a hybrid: true/false/'hideIfEmpty'
+
+Compared the two configuration DX options. Recommendation: keep enabled as a strict boolean and add a separate hideIfEmpty boolean. The hybrid enabled: 'hideIfEmpty' is compact and reads nicely, but it retrofits a magic string onto an established boolean setting, makes validation/documentation/type behavior more complicated, and obscures the fact that the sidebar machinery is still enabled while merely hidden because no meaningful content exists. The separate option better models the orthogonal concerns: enabled controls whether the sidebar system is active; hideIfEmpty controls conditional visibility when active. It also composes cleanly with mode toggle/always/hover and avoids ambiguity in existing truthy/strict checks. The redundant combination enabled:false + hideIfEmpty:true is harmless because enabled:false simply wins. No implementation performed yet.
+
+
+============================================================
+2026-12-15 21:26
+
+ok, sounds good
+- anything else to discuss for sidebar?
+- if not, let's discuss headings
+
+Answered that the sidebar design is essentially implementation-ready; remaining choices are defaults and detailed empty semantics rather than architecture. Investigated current heading anchor implementation before discussion. Current CSS inserts the anchor as an absolutely positioned child of each heading, then compensates with padding-left on all h1-h6 elements and several markdown-specific negative-left overrides. This explains both the unwanted heading indentation and the fragile per-level positioning. Recommended direction: remove heading padding entirely, keep the anchor as a child of the heading rather than introducing wrapper divs, and position it immediately outside the heading using right:100% so it visually overlays the enclosing container's left gutter while heading text stays flush left. Also recommended scoping positioning styles to headings that actually receive anchors and enlarging the transparent hit area if needed, instead of making a broad enclosing container hover trigger all anchors. One ambiguity remains: whether "show on-hover anchor copy over enclosing div" means visual overlay in the gutter or literally showing anchors whenever any enclosing container is hovered. No implementation performed yet.
+
+
+============================================================
+2026-12-15 22:06
+
+sidebar:
+- default `hideIfEmpty: false` true is fine for left sidebar, no need for backward compat
+- let's defer the decision for right side, initially true too to test
+
+headings
+- see screenshots withh current behavior
+- - on-hover shows the button, and overlaps text slightly is ok
+- - installed plugins screenshot shows the cut off icon issue
+- centered headings have anchor button on left side end, which is ok to keep as is
+- "over enclosing div" I meant "hover over heading element"
+
+Interpreted the sidebar decision as: internal/default setting remains false, while the shipped default config can use hideIfEmpty:true for left and initially also for right to evaluate the behavior. Investigated the pasted heading screenshots and the Installed Plugins clipping case. Root cause found: .jp-card > h2:first-child in jpulse-common.css uses overflow:hidden to establish float/subheading behavior, but that also clips the absolutely positioned .heading-anchor child when it extends outside the heading box. Updated design recommendation: retain the current trigger model (show on hover over the heading element), keep the anchor as a child of the heading with no wrapper div, remove the framework-added heading padding, and use right:100% positioning so the anchor sits at the heading's left boundary regardless of text alignment. This automatically preserves the accepted centered-heading behavior where the button appears at the left end of the heading row. Recommended a targeted overflow:visible override for anchored card h2 headings rather than removing the legacy overflow:hidden rule globally. Mobile does not appear to need a separate architectural change because nested page/card padding usually provides gutter space, but implementation should verify narrow mobile cases. No implementation performed yet; design discussion only.
+
+
+============================================================
+2026-12-15 22:32
+
+sidebar:
+- my bad, I wrote false true, I meant true for left sidebar
+
+heading:
+- my brain is not working today, “over enclosing div” means the enclosing diff,
+- for example if a heading is inside a box or panel, the copy anchor button should be visible; ok to overlap the containing div
+- with your proposed spec, does this work?
+- - enclosing div has overflow hidden, h2 has whatever it needs, anchor button is not clipped by enclosing div
+- what if there are nested container divs with overflow hidden?
+
+Corrected the sidebar interpretation: hideIfEmpty should be true for the left sidebar (and initially true for right as a test), rather than merely treating false as the important default. Investigated the overflow-clipping question with web references and a minimal browser rendering test. Conclusion: the previously proposed absolute-positioned right:100% design does NOT escape any overflow:hidden ancestor; fixing overflow on h2 only solves clipping by the heading itself, and nested clipping containers compound the problem. However, position:fixed does escape arbitrarily nested pure overflow:hidden ancestors because its containing block is the viewport; the local rendering test confirmed this for static, relative, z-index:0, and z-index:1 ancestors. The important exception is an ancestor with transform/filter/perspective/contain-like containing-block effects, where fixed positioning becomes ancestor-relative and clipping can return. Therefore the revised practical design is to keep each real anchor as a child of its heading for semantics/accessibility, but when shown on hover/focus, position it as a transient viewport-fixed element using the heading's getBoundingClientRect(), updating or hiding it on scroll/resize. This handles normal nested overflow-hidden boxes/panels without a portal. A body-level overlay or top-layer popover would be required only for bulletproof behavior inside transformed/filtered ancestors, at the cost of more complexity and accessibility tradeoffs. No implementation performed yet.
+
+
+============================================================
+2026-12-15 22:47
+
+- transient fixed-pos sounds good,
+- by definition only one anchor can be active at a time,
+- remove on leave focus/mouse move/scroll (page, scrollable divs)
+- with this, woudn't it be easier to simply get the viewport pos of the header, and create a fixed pos anchor element anchored high up in dom,
+- but needs z-index below menu dropdowns and dialogs
+- what about bigger dialogs with headings? exclude anchor is likely acceptable, because a nav would mean to open up the dialog
+
+Evaluated the user's singleton high-DOM proposal and the framework z-index scale. Conclusion: yes, a lazily created singleton fixed-position anchor appended near document.body is cleaner and more robust than repositioning per-heading child anchors, especially because only one can be active at a time. It avoids nested overflow clipping and transform-containing-block problems, and can hide rather than repeatedly destroy/recreate the element. Recommended z-index around 890: above ordinary content/cards but below sidebar chrome (~894-897), jpSelect/menu overlays (1200+), mobile/site navigation (4300/4500+), floating panels (3000+), and dialogs (5000+). Important accessibility tradeoff: a singleton visual control alone is not keyboard-discoverable because headings are not focusable. Recommended preserving small visually hidden per-heading anchor links in DOM order for keyboard/screen-reader access; when one receives focus, show the singleton visual proxy at that heading and let Enter activate the real anchor. The singleton itself can be aria-hidden/tabindex=-1 to avoid duplicate tab stops. Lifecycle should hide/deactivate on mouse leaving heading+proxy, focus loss, pointer movement elsewhere, click-after-use as appropriate, and capture-phase scroll from either window or nested scrollable divs. Dialog and float-panel headings should remain excluded, matching current implementation, because deep-link navigation/copy is not meaningful while a modal dialog owns the page context. No implementation performed yet.
+
+
+============================================================
+2026-12-15 22:58
+
+that looks good, please create work item at 13676
+
+Created W-298 in docs/dev/work-items.md by filling the existing placeholder at line 13676 in place. The item is titled "view: sidebar hideIfEmpty; flush-left headings with floating copy anchors" and remains status 🕑 PENDING in the same section with the pre-existing v2.0.31 / 2026-12-16 header values. Captured the agreed sidebar design: per-side boolean hideIfEmpty, strict boolean enabled, component-aware empty detection, dynamic SPA mutation handling, complete hiding/deactivation of sidebar chrome when empty, preservation of user open/closed state and width, left opt-in plus initial right opt-in for testing, and no auto-hide mode or hybrid enabled value. Captured the agreed heading design: remove framework-added heading padding, preserve visually hidden per-heading semantic anchors for keyboard/screen-reader access, use a singleton fixed-position visual copy anchor high in the DOM with z-index around 890, hide on pointer/focus loss and capture-phase scroll, keep dialog/float-panel/contenteditable exclusions, and avoid wrapper divs. Listed concrete deliverables across app.conf, jpulse-common.js/css, jpulse-footer.tmpl, jpulse-sidebars.tmpl, unit tests, sidebar/UI docs, and CHANGELOG, plus manual verification scenarios. Verified the inserted block has no tabs or trailing spaces. The original small Pending reminder bullets were left untouched because the user asked only to create the work item. No implementation, no git commands, no bump-version.
+
+
+============================================================
+2026-12-16 12:10
+
+looks good, please implement
+
+Implemented W-298 in place. Sidebar work: added per-side hideIfEmpty availability handling in jPulse.UI.sidebars, including component-aware content detection, explicit data-jp-sidebar-empty marker support, dynamic MutationObserver refreshes, public refreshEmptyState(side), complete hiding/deactivation of sidebar/separator/hover-zone/mobile affordances when empty, layout/reflow cleanup, and preservation of the user's open/closed state and width when content returns. Updated the sidebar component skeletons and empty-state helpers to maintain markers, removed the legacy footer-only empty check, fixed the footer formatting glitch, and enabled hideIfEmpty:true for both left and right sidebars in the shipped default webapp/app.conf for evaluation. Important implementation correction: unavailable sidebars use display:none rather than inherited visibility:hidden because visibility made populated descendants test as invisible and created a circular empty-detection bug on docs pages. Heading work: removed framework-added heading indentation/negative-left positioning, retained visually hidden per-heading semantic anchors for keyboard and assistive technology access, added jp-heading-anchored scoping, and implemented a lazily created singleton fixed-position copy proxy near document.body with z-index below sidebar chrome, menus, dialogs, and overlays. The proxy positions from the active heading's viewport rectangle, escapes ordinary nested overflow:hidden containers, delegates activation to the real per-heading anchor, and hides on pointer/focus loss, capture-phase scrolling in nested scrollers, outside pointer/touch movement, window blur/resize, and page/content replacement; dialog, float-panel, and contenteditable exclusions remain. Added/updated focused unit coverage in jpulse-ui-sidebars.test.js and jpulse-ui-heading-anchors.test.js; final targeted result was 53 passing tests across 2 suites, including always-mode compatibility and mouse/touch/window cleanup coverage. Updated user-facing documentation in docs/sidebars.md, docs/sidebar-components.md, docs/jpulse-ui-reference.md, docs/style-reference.md, docs/site-customization.md, and docs/CHANGELOG.md, including the corrected view.jPulse.UI.headingAnchors configuration path. Browser verification on the running localhost site confirmed docs navigation activates the left sidebar, TOC population activates the right sidebar, temporary empty content hides the entire sidebar affordance and restores cleanly, headings are flush-left, the singleton copy control appears at the correct position including over a clipping card boundary, copies the hash link, and hides on scroll/blur/focus loss. Full npm test completed successfully: 4639 passed, 0 failed, 1 skipped, 4640 total. No git commands, no bump-version, no work-item status or section changes.
+
+
+============================================================
+2026-12-16 13:54
+
+User shared six screenshots and follow-up feedback: the new heading hover-button behavior is preferred, but the button was flush against headings, wrapped headings centered it across the whole heading box instead of the first row, and vertical alignment with text was inconsistent. The sidebar behavior matched expectations: the empty left sidebar disappears on a typical page while the right TOC sidebar remains.
+
+Refined the W-298 floating heading-anchor positioning in webapp/view/jpulse-common.js. The singleton now uses a 6px horizontal gap outside the heading instead of a 2px overlap, and vertical positioning is based on the first visual text line measured with DOM Range geometry rather than the center of the whole heading rectangle. The measurement excludes the visually hidden semantic anchor, iterates text nodes until a measurable visible text rect is found, handles wrapped headings correctly, and falls back to the first non-anchor content row or the previous heading-box behavior when layout/range data is unavailable. Browser verification on a wrapped Markdown Editor Plugin h1 confirmed a 6px horizontal gap and near-exact first-line center alignment (vertical center delta about -0.08px). Updated unit coverage in jpulse-ui-heading-anchors.test.js to assert the 6px gap, first-line positioning, and exclusion of the semantic anchor text node; focused sidebar/heading suites now pass 54/54 tests. Updated docs/jpulse-ui-reference.md, docs/site-customization.md, docs/style-reference.md, and docs/CHANGELOG.md to describe the small gap and first-line alignment. Formatting verification found no tabs or trailing spaces in the touched files. Full npm test completed successfully: 4640 passed, 0 failed, 1 skipped, 4641 total. No sidebar code changes were needed because the reported sidebar behavior was the intended behavior. No git commands, no bump-version, no work-item status or section changes.
+
+
+============================================================
+2026-12-16 14:43
+
+looks better
+- move slightly to the right so that it does not touch the border -- see mockup in ss1
+- best to align highlight with tabs -- ss2, ss3
+- - i.e. blue text when highlighted
+- - this is likely not possible with 3D look unicode icon
+- - maybe switch to svg icon? flat look would look better anyway
+
+Refined the floating heading anchor again. Reduced the horizontal gap from 6px to 4px, moving the button slightly right so it sits a little farther inside the enclosing content edge in normal desktop gutters while still preserving a visible gap before heading text. Replaced the default unicode link emoji with the same flat Lucide-style inline SVG link icon already used by the edit-markdown plugin: 24-viewBox paths, stroke=currentColor, aria-hidden/focusable=false. Because the icon now inherits color, the normal state uses theme text-secondary while hover/focus uses the same primary text, primary border, and tertiary background treatment as jp-tabs. Added SVG sizing and color transition CSS. The framework app.conf now omits the icon key so the client-side flat SVG default is single-sourced in jpulse-common.js; sites can still override with custom text or trusted HTML/SVG. Updated heading-anchor unit tests for the default SVG, currentColor, 4px gap, and tab-aligned CSS assertions; focused sidebar/heading suites pass 54/54. Browser verification on localhost (with the runtime icon overridden because the already-running server still had the previous cached config) confirmed the flat SVG rendering, 4px horizontal gap, normal gray color, and hover primary-color/border/background matching tabs. Updated docs/jpulse-ui-reference.md, docs/site-customization.md, docs/style-reference.md, docs/CHANGELOG.md, and the heading-anchor example in webapp/view/jpulse-examples/ui-widgets.shtml, including correcting that example's configuration nesting. Verified webapp/app.conf parses and omits the icon key. Formatting check passed. Full npm test completed successfully: 4640 passed, 0 failed, 1 skipped, 4641 total. A server restart is required to pick up the app.conf change in the running development site. No git commands, no bump-version, no work-item status or section changes.
+
+
+============================================================
+2026-12-16 14:48
+
+- looks good now
+
+User confirmed with screenshots that the refined heading-anchor presentation now looks correct in the running site: the flat SVG link icon has the desired spacing, normal/highlighted button treatment, and German tooltip rendering. No further changes were requested or made.
+
+
+============================================================
+2026-12-16 14:58
+
+I added this to TD-04 in W-300-icon-library.md:
+
+Possibly define a new syntax for app.conf, such as define the icon in view.jPulse.UI.headingAnchors.icon: '🔗', 'svg:link'.
+
+Acknowledged the TD-04 addition. Noted that it is a compatible future migration path for the W-298 heading anchor: the current implementation treats icon as text or trusted HTML/SVG markup, while a future svg:name prefix can be detected explicitly and resolved through the W-300 icon library without changing the meaning of emoji, plain-text, or inline-SVG values. No design-file or code changes were made by the agent.
+
+
+============================================================
+2026-12-16 15:04
+
+does W-300-icon-library.md need any update now that W-297 is implemented?
+
+Reviewed the W-300 design document against the completed W-297 implementation. Conclusion: yes, it needs a small as-built/status cleanup, but no architectural redesign. D14/D15 remain correct; the stale parts are scope rows that still list preventDisable and generalized bundled-plugin sync as W-300 features, the missing W-297 related-work-item reference, future-tense preventDisable implementation text, the statement that the hello-world/update fix lands ahead of W-300, duplicated implementation-plan/test/deliverable bullets already completed by W-297, and the resolved-questions wording. Also noticed four uses of `npx jpulse-update`; the package exposes only the `jpulse` bin, so the correct command is `npx jpulse update`. Recommended updating the design doc before implementation starts so the remaining W-300 scope is unambiguous. No design-file changes made yet.
+
+
+============================================================
+2026-12-16 15:16
+
+please update for work done
+
+Updated docs/dev/design/W-300-icon-library.md for the completed W-297 prerequisite. The design now marks preventDisable runtime enforcement and the data-driven bundled-plugin sync as already implemented in W-297, adds W-297 to Related Work Items, removes duplicated implementation/test/deliverable items, corrects the command spelling to `npx jpulse update`, and updates stale future-tense/resolved-question wording. While updating the distribution design, identified and made explicit an important remaining W-300 gap: W-297 intentionally installs only sample plugins during configure, so W-300 must extend configure/bundled-plugin installation to install preventDisable infrastructure plugins once on fresh sites; otherwise icons-jpulse would not be preinstalled before first start despite the out-of-the-box design. Added that as explicit scope, Phase 2 work, deliverables, unit/manual verification, and documentation impact while preserving sample-plugin sticky deletion. Also documented the updater self-lag caveat for sites jumping directly from v2.0.29 or older to the W-300 version. Formatting verification passed: no tabs or trailing whitespace in the design document. No code changes, no git commands, no bump-version.
+
+
+============================================================
+2026-12-16 15:26
+
+hmm, I thought we tested and implemented the "always plugin update" behavior when preventDisable is true. i.e. `icons-jpulse` just needs to set that flag, and it should work
+
+Clarified the distinction without changing files: yes, W-297 implemented and tested the update-time behavior exactly as described. Once icons-jpulse is bundled in the npm package and has preventDisable:true, the data-driven updater will install it if missing, refresh it if present, and resurrect it if deleted; no hardcoded plugin name or additional updater work is needed. The only caveat is first-start freshness: bin/configure.js currently and intentionally skips preventDisable infrastructure plugins, so a brand-new site that never runs `npx jpulse update` will not have icons-jpulse before the first update. Thus the flag alone is sufficient if installation-before-first-update is not required, or if running update once is an accepted/required part of installation; the configure extension proposed in the design-doc edit is only needed to guarantee icons-jpulse exists immediately after fresh configure/first start. Awaiting maintainer direction on whether that guarantee is required.
+
+
+============================================================
+2026-12-16 15:32
+
+yes, simple & accurate doc is better
+
+Revised docs/dev/design/W-300-icon-library.md back to the simpler update-only distribution model. Removed the over-scoped configure-time infrastructure-plugin installation requirement from scope, testing, implementation plan, deliverables, and documentation impact. The design now states accurately that configure does not copy icons-jpulse; because icons-jpulse will be bundled in the npm package with preventDisable:true, the existing W-297 updater installs it if missing, refreshes it if present, and resurrects it if deleted on the first `npx jpulse update` after it joins the package, with no additional configure or updater work needed. Also replaced potentially misleading “preinstalled”/“out of the box” wording with bundled/framework-distribution wording, while preserving the updater self-lag caveat for direct upgrades from v2.0.29 or older. Formatting verification passed: no tabs or trailing whitespace. No code changes, no git commands, no bump-version.
+
+
+============================================================
+2026-12-16 14:30
+
+User asked to review docs/dev/design/W-300-icon-library.md for updates needed from work done since it was written (W-297 shipped in v2.0.30, W-298 in progress)
+
+Reviewed the design doc against the shipped W-297 implementation. Found it already well-synchronized (a 2026-12-16 pass had reflected the completed W-297: Plugin section says "implemented in W-297, v2.0.30", phase 2 reduced to verification, Related Work Items updated, update-path self-lag caveat documented). Verified the details against the actual shipped code: preventDisable warn-only parsing/PREVENT_DISABLE rejection/admin UI/bin/bundled-plugins.js policy/configure-time sample install all match the doc. Fixed one clear-cut staleness: the icons-jpulse plugin.json example still carried "license": "BUSL-1.1" - contradicts the licensing-wave decision that plugin.json has no license field (LICENSE file is canonical, nothing consumes it); removed the line and updated the status revision note. Flagged one design gap for user decision: the doc claims fresh installs need no additional configure work because update-time force-sync installs missing infrastructure plugins, but a FRESH install runs configure and typically never update until a newer framework exists - so fresh sites would lack the curated icons-jpulse layer (44 icons) until their first update, with only the Lucide base available. Noted that extending configure to also install missing infrastructure plugins is trivial (bin/bundled-plugins.js already classifies policy) and coherent (infrastructure resurrection is desired behavior anyway, unlike samples). Awaiting user decision before editing the design doc's distribution section.
+
+
+============================================================
+2026-12-16 16:26
+
+User requested implementation of the small add-on fix for the W-297 bundled-plugin gap: configure must install missing preventDisable infrastructure plugins, not just sample plugins, while never overwriting existing plugin directories. Samples keep their existing configure install-if-missing/update sticky-deletion semantics; infrastructure also keeps update-time force-sync and resurrection. Update the bundled-plugins unit suite and verify with targeted plus full npm test.
+
+Implemented the configure-time infrastructure installation fix. In bin/bundled-plugins.js, installBundledSamplePlugins was renamed to installBundledPluginsOnConfigure and now applies install-if-missing semantics to all published bundled plugins, including preventDisable infrastructure plugins. Existing plugin directories are still skipped without modification, refresh/overwrite policy remains exclusive to update, and result entries now preserve the plugin's preventDisable classification. In bin/configure.js, the call site and output messaging were updated to report installed bundled sample plugins and installed bundled infrastructure plugins separately. Updated webapp/tests/unit/bin/bundled-plugins.test.js: configure installs a missing infrastructure plugin, configure skips and preserves an existing infrastructure plugin including stale/site-local files, and the existing sample behavior remains covered. The targeted suite passes 9/9 tests. Also aligned the affected documentation with the corrected behavior in docs/site-customization.md, docs/plugins/plugin-architecture.md, docs/plugins/creating-plugins.md, and docs/dev/design/W-300-icon-library.md, including the fresh-install distribution path for icons-jpulse. Formatting verification found no tabs, trailing spaces, or spaces on blank lines in touched files. Full npm test completed successfully: 4641 passed, 0 failed, 1 skipped, 4642 total. No git commands, no bump-version, no @version/@release header changes, no .jpulse changes, and no work-item status or section changes.
+
+
+============================================================
+2026-12-16 16:33
+
+thanks. if needed please update W-300-icon-library.md
+
+Reviewed the design document after the configure-time infrastructure-plugin installation add-on and made a small consistency update. The document now notes the add-on in the status and W-297 prerequisite text, uses precise bundled-infrastructure wording for update syncing, integrates configure install-if-missing into the main D15 distribution explanation instead of leaving it as a separate corrective paragraph, and clarifies that icons-jpulse is present immediately after fresh-site onboarding while update remains the refresh/resurrection maintenance path. Also updated the manual verification and Phase 2 verification bullets to include configure install-if-missing without overwriting, and replaced the imprecise sample "first install" wording with install-if-missing semantics. Confirmed there are no remaining stale phrases claiming configure does not copy icons-jpulse or that update is the only installation path. Formatting verification passed: no tabs, trailing spaces, or spaces on blank lines in the design document. Documentation-only change; no tests rerun, no git commands, no bump-version, and no work-item status or section changes.
+
+
+============================================================
+2026-12-16 16:37
+
+anything left here before release prep?
+
+Reviewed the current release state without changing files. For W-300-icon-library.md itself, nothing further appears necessary before release prep; the configure-time infrastructure-plugin distribution wording is now consistent. For the release as a whole, identified remaining release-documentation tasks rather than code blockers: docs/CHANGELOG.md has the W-298 v2.0.31 entry but does not yet mention the post-v2.0.30 bundled-plugin configure add-on; README.md and docs/README.md Latest Release Highlights still start at v2.0.30; commit-message.txt is still the W-297 message; the W-298 work-item text is accurate at the design level but does not yet reflect all as-built refinements such as first-line alignment, the 4px gap, flat SVG icon, and tab-aligned highlight; the old Pending reminder bullets for sidebar auto-hide and heading alignment are now stale; and the changelog document title still says v2.0.30. Also noted that narrow mobile/touch behavior has unit coverage but was not explicitly evidenced as a manual browser smoke in the recorded verification. Full tests are otherwise green at 4641 passed, 0 failed, 1 skipped, 4642 total. No files changed, no git commands, no bump-version, and no work-item status or section changes.
+
+
+============================================================
+2026-12-16 16:56
+
+release prep:
+- assume W-298, v2.0.31, 2026-12-16
+- review tt-git-diff.txt for accuracy and completness of work item
+- update work item to document work done (don't change status, don't make any other changes to this file)
+- update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
+- update commit-message.txt, following the same format (don't commit)
+- append to ai-log.txt
+
+Completed release prep for W-298 v2.0.31 without committing or bumping versions. Reviewed tt-git-diff.txt first: the implementation diff covers the expected sidebar/heading files, configure-time bundled-plugin add-on files, tests, and docs; no unexpected files were present; webapp/tests/unit/utils/jpulse-ui-sidebars.test.js is untracked and must be included in the commit; no real @version/@release header or .jpulse changes were found. The diff predates these release-prep documentation edits, so it should be regenerated before final commit review. Updated only the W-298 section of docs/dev/work-items.md as-built, preserving its IN_PROGRESS status and making no other intentional changes to that file: added display:none empty-detection rationale, data-jp-sidebar-empty and MutationObserver behavior, exact refreshEmptyState API, 4px gap, first-visual-line DOM Range alignment, flat Lucide-style SVG default, tab-aligned highlight colors, viewport clamping/touch behavior, copy delegation, exact test files, ui-widgets example, documentation deliverables, and verification results. The stale loose Pending bullets were intentionally left untouched because the instruction said not to make any other changes to the file. Updated README.md and docs/README.md with identical v2.0.31 Latest Release Highlights covering both W-298 and the ride-along configure-time infrastructure-plugin fix. Updated docs/CHANGELOG.md title to v2.0.31 and expanded the v2.0.31 entry to FEATURE/BUGFIX RELEASE with the ride-along bundled-plugin correction, exact 4px positioning, complete files-changed coverage, and corrected documentation lists. Updated docs/jpulse-ui-reference.md, docs/style-reference.md, and docs/site-customization.md to state the exact 4px gap. Rewrote commit-message.txt in the established format for W-298 v2.0.31, including key changes, files, verification, and the note that @version/@release headers were not bumped. Verification: release highlights in README.md and docs/README.md are identical and unique; changelog and commit-message titles match the requested release; W-298 status remains IN_PROGRESS; focused formatting scan of all release-prep-edited content found no tabs, trailing spaces, or spaces on blank lines. A whole-file scan of docs/dev/work-items.md still finds three pre-existing tabbed lines at 1749-1751 outside the W-298 section, left untouched per instruction. No tests rerun because changes after the green run were documentation-only; latest full npm test remains 4641 passed, 0 failed, 1 skipped, 4642 total. No git commands, no commit, no bump-version, no .jpulse changes, and no work-item status or section changes.
+
+
+============================================================

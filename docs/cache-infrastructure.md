@@ -1,4 +1,4 @@
-# jPulse Docs / Cache Infrastructure v2.0.30
+# jPulse Docs / Cache Infrastructure v2.0.31
 
 ## Overview
 

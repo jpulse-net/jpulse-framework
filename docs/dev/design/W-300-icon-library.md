@@ -2,11 +2,11 @@
 
 ## Status
 
-Design, pending review (2026-12-14, revised after discussion). Target: jPulse v2.0.x (version number to be set by the maintainer). No code yet.
+Design, pending review (2026-12-14, revised after discussion; updated 2026-12-16 for the completed W-297 prerequisite, the plugin.json license-field removal, and the configure-time infrastructure-plugin installation add-on). Target: jPulse v2.0.x (version number to be set by the maintainer). No W-300 implementation code yet.
 
 ## Objective
 
-Move the Lucide-based icon library that BubbleMap built for its bubble icon picker into the jPulse Framework, so every jPulse site gets about 2,400 data-driven, user-selectable icons out of the box. Icons come from four layers: Lucide upstream (framework), a curated jPulse set shipped as the preinstalled `icons-jpulse` plugin, other plugins, and the site. A site or plugin adds an icon by dropping an SVG file into a known folder and restarting the app. No build step is needed outside the framework repo.
+Move the Lucide-based icon library that BubbleMap built for its bubble icon picker into the jPulse Framework, so every jPulse site gets about 2,400 data-driven, user-selectable icons through the framework distribution. Icons come from four layers: Lucide upstream (framework), a curated jPulse set shipped as the bundled `icons-jpulse` plugin, other plugins, and the site. A site or plugin adds an icon by dropping an SVG file into a known folder and restarting the app. No build step is needed outside the framework repo.
 
 The framework also ships:
 
@@ -27,8 +27,8 @@ The framework also ships:
 | Feature | W-300 |
 |---|---|
 | Lucide icon set (`lucide-static`) shipped in the framework package, build-generated | ✅ |
-| Curated jPulse icon set (file types, priorities, legacy brand marks, AI vendor marks) as preinstalled `icons-jpulse` plugin | ✅ |
-| `preventDisable` plugin.json flag (API rejects, admin UI greys out) | ✅ |
+| Curated jPulse icon set (file types, priorities, legacy brand marks, AI vendor marks) as bundled `icons-jpulse` plugin | ✅ |
+| `preventDisable` plugin.json flag (framework prerequisite, implemented in W-297) | ✅ |
 | Framework build that copies Lucide into the framework icon folder | ✅ |
 | Plugin icon layer (`plugins/<name>/webapp/static/assets/jpulse-icons/`) | ✅ |
 | Site icon layer (`site/webapp/static/assets/jpulse-icons/`) | ✅ |
@@ -39,7 +39,7 @@ The framework also ships:
 | `jPulse.UI.input.iconSelect` widget, schema `inputType: 'iconSelect'` | ✅ |
 | `{{icon}}` server-side Handlebars helper | ✅ |
 | `/jpulse-icons/` browser page (public, no navigation entry) | ✅ |
-| `jpulse-update` sync of bundled plugins generalized to `icons-jpulse` | ✅ |
+| Bundled-plugin sync policy (framework prerequisite, implemented in W-297); `icons-jpulse` joins the bundled set | ✅ |
 | Sample plugin icon in `hello-world` to exercise the plugin layer | ✅ |
 | Tests and user documentation | ✅ |
 
@@ -56,6 +56,7 @@ The framework also ships:
 - **W-014**: site override system, `site/webapp/` wins over `webapp/`
 - **W-045**: plugin infrastructure, `PathResolver.resolveModuleWithPlugins()`, plugin load order
 - **W-288** (v2.0.29, done): plugin override precedence fixed to later-in-load-order-wins; `loadPriority` added to plugin.json. Hard prerequisite: `icons-jpulse` pins `loadPriority: 1` so it sorts first in load order, becoming the lowest plugin layer that any other plugin can override
+- **W-297** (v2.0.30, done, plus the configure-time infrastructure-install add-on now in the framework tree): `preventDisable` runtime enforcement and data-driven bundled-plugin sync. Hard prerequisite: `icons-jpulse` relies on the flag for disable protection, configure install-if-missing, and update force-sync-with-resurrection, while sample plugins keep sticky deletion across updates
 - **W-096** (v1.2.3): inline Lucide SVG icons in admin dashboard and hello demo pages
 - **W-112**: metrics providers (candidate, see TD-09)
 - **W-148**: `jPulse.UI.input.*` widget family and schema-driven forms
@@ -69,7 +70,7 @@ The framework also ships:
 
 | # | Topic | Decision |
 |---|---|---|
-| D1 | Bundling | The Lucide base ships in framework core (`webapp/static/assets/jpulse-icons/`, build-generated). The curated jPulse set ships as a preinstalled plugin `icons-jpulse`, so it layers and overrides like any plugin and proves the plugin layer end to end. |
+| D1 | Bundling | The Lucide base ships in framework core (`webapp/static/assets/jpulse-icons/`, build-generated). The curated jPulse set ships as a bundled plugin `icons-jpulse`, so it layers and overrides like any plugin and proves the plugin layer end to end. |
 | D2 | Public namespace | Reserved framework paths `/jpulse-icons/` (browser page) and `/assets/jpulse-icons/` (assets), parallel to `/jpulse-docs/` and `/assets/jpulse-docs/`. `/assets/icons/` stays free for sites. |
 | D3 | Same path in every layer | `webapp/static/assets/jpulse-icons/`, `plugins/<name>/webapp/static/assets/jpulse-icons/`, `site/webapp/static/assets/jpulse-icons/`. Each holds `svg/<name>.svg` and an optional input manifest. |
 | D4 | SVG precedence | File by file through the existing static fallback: site, then active plugins in reverse load order (later loads higher, per W-288), then framework. Same as every other static asset. |
@@ -82,8 +83,8 @@ The framework also ships:
 | D11 | Widget | `jPulse.UI.input.iconSelect`, schema `inputType: 'iconSelect'`. Looks like `jpSelect`, plus a preview. A thin wrapper over `jpSelect`. |
 | D12 | Preview hook | Keep the existing `jpSelect` option `onOptionPreview(value, label)`; `(null, null)` means highlight cleared. No new hook, no rename. |
 | D13 | Browser page | `/jpulse-icons/`, public, no navigation entry. Search names and tags, filter by source, copy names. |
-| D14 | Plugin enable/disable | `icons-jpulse` is a preinstalled plugin: `autoEnable: true`, `loadPriority: 1` (absolute floor, per W-288), and `preventDisable: true`. `preventDisable` is enforced in the plugin disable API (rejected with a clear message) and reflected in the admin UI (greyed-out button). Uninstall is not blocked; it is a destructive admin act outside the normal UI flow. |
-| D15 | Distribution | `icons-jpulse` is bundled with the framework: it lives in the framework repo `plugins/icons-jpulse/`, ships in the npm package via `files`, and is force-synced into sites by `npx jpulse-update` (install-or-refresh, resurrects if deleted). Its version stays in sync with the framework. The sync policy is data-driven, derived from `preventDisable` in each bundled plugin's plugin.json - no hardcoded plugin names in the update tool, no new setting (see the Plugin section). Sample plugins like `hello-world` follow the gentler sync-if-present policy; their first install happens in `configure`, never in `update`. |
+| D14 | Plugin enable/disable | `icons-jpulse` is a bundled infrastructure plugin: `autoEnable: true`, `loadPriority: 1` (absolute floor, per W-288), and `preventDisable: true`. `preventDisable` is enforced in the plugin disable API (rejected with a clear message) and reflected in the admin UI (greyed-out button). Uninstall is not blocked; it is a destructive admin act outside the normal UI flow. |
+| D15 | Distribution | `icons-jpulse` is bundled with the framework: it lives in the framework repo `plugins/icons-jpulse/`, ships in the npm package via `files`, is installed when missing by `npx jpulse configure` (never overwriting an existing directory), and is force-synced into sites by `npx jpulse update` (install-or-refresh, resurrects if deleted). Its version stays in sync with the framework. The sync policy is data-driven, derived from `preventDisable` in each bundled plugin's plugin.json - no hardcoded plugin names in the configure/update tools, no new setting (see the Plugin section). Sample plugins like `hello-world` follow the gentler sync-if-present policy, with install-if-missing in `configure` and never in `update`. |
 | D16 | Server-side helper | `{{icon "search"}}` renders inline SVG at the invocation point. One combined helper; no `.glyph`/`.sprite` split, no sprite-with-`<use>` variant. |
 
 ---
@@ -137,7 +138,7 @@ site/webapp/static/assets/jpulse-icons/         # site layer, hand-authored
 .jpulse/icons-manifest.json                     # merged manifest, written at app start
 ```
 
-`bin/jpulse-update.js` replaces the site's copy of `webapp/` wholesale and force-syncs bundled plugins (see §15), so new, changed, and removed framework and jPulse icons reach sites on update with no extra step.
+`bin/jpulse-update.js` replaces the site's copy of `webapp/` wholesale and force-syncs bundled infrastructure plugins (see §15), so new, changed, and removed framework and jPulse icons reach sites on update with no extra step.
 
 The static fallback in `webapp/routes.js` already resolves `static/assets/jpulse-icons/svg/<name>.svg` through `PathResolver.resolveModuleWithPlugins()`. No change is needed for SVG serving. nginx proxies `^~ /assets/` to Node, so the same holds in production, and its `gzip_types` already include `application/json`.
 
@@ -473,20 +474,23 @@ For reference; not part of W-300 deliverables.
     "autoEnable": true,
     "loadPriority": 1,
     "preventDisable": true,
-    "author": "Peter Thoeny",
-    "license": "BUSL-1.1"
+    "author": "Peter Thoeny"
 }
 ```
 
-**`preventDisable` implementation** (framework feature, small):
+**`preventDisable` framework behavior** (implemented in W-297, v2.0.30):
 
-- `PluginManager` reads `preventDisable` from plugin.json (boolean, default false)
-- the disable API endpoint rejects the call for such plugins with a clear i18n error: `plugin.icons-jpulse cannot be disabled (preventDisable)`
-- the admin plugins page greys out the disable button with a tooltip explaining why
+- `PluginManager` reads `preventDisable` from plugin.json (boolean, default false), warns on invalid non-boolean values, and exposes the flag in plugin metadata
+- the disable API endpoint rejects the call for such plugins with a clear i18n error naming the plugin and `preventDisable`
+- the admin plugins page disables/greys out the disable button with a tooltip explaining why
 - enable is unaffected; uninstall is out of scope for the flag
-- tests cover API rejection and registry behavior
+- existing framework tests cover parsing, invalid-value handling, registry metadata, controller rejection, and UI-facing data; W-300 only verifies the behavior for the real `icons-jpulse` plugin
 
-**Distribution and updates** (D15): `package.json` `files` gains `plugins/icons-jpulse/`. The update policy is data-driven: `bin/jpulse-update.js` scans `frameworkPath/plugins/` (the npm package ships only what `files` lists) and reads each bundled plugin's `plugin.json`. `preventDisable: true` means framework infrastructure: force-sync on every update, refreshing an existing copy and resurrecting a deleted one - deletion is never correct for infrastructure because overriding in the site layer is the designed path. Without the flag (samples like `hello-world`) the policy is sync-if-present: refresh an existing copy, skip a missing one, so admin deletion is respected. No new setting: the independent combinations are incoherent (a plugin that cannot be disabled but can be deleted, or one that resurrects but can be disabled, are both broken states), so `preventDisable` carries both meanings and is documented as such. First install of sample plugins moves to `bin/configure.js`, next to the hello examples copy - configure is onboarding, update is maintenance and never adds or resurrects sample content. This also fixes the current bug where update unconditionally reinstalls a deleted `hello-world` (unintentional, confirmed by the maintainer); that fix lands ahead of W-300 as its own small work item. The force-sync overwrite is intentional: the plugin is framework-managed like `webapp/`, and its README says so. Site-specific icons never go into the plugin folder; they go into the site layer, which is never touched by updates. Sites that never run `npx jpulse-update` keep a consistent old framework + old icons pair, which is fine. Version stays in sync with the framework through the normal bump-version release flow.
+**Distribution and updates** (D15): `package.json` `files` gains `plugins/icons-jpulse/`. The distribution policy is data-driven: `bin/configure.js` and `bin/jpulse-update.js` scan `frameworkPath/plugins/` (the npm package ships only what `files` lists) and read each bundled plugin's `plugin.json`. Configure installs missing bundled plugins without overwriting existing directories, so infrastructure plugins are present on fresh installs. During update, `preventDisable: true` means framework infrastructure: force-sync on every update, refreshing an existing copy and resurrecting a deleted one - deletion is never correct for infrastructure because overriding in the site layer is the designed path. Without the flag (samples like `hello-world`) the update policy is sync-if-present: refresh an existing copy, skip a missing one, so admin deletion is respected across updates. No new setting: the independent combinations are incoherent (a plugin that cannot be disabled but can be deleted, or one that resurrects but can be disabled, are both broken states), so `preventDisable` carries the related runtime and distribution meanings and is documented as such. Sample plugin installation moved to `bin/configure.js` in W-297, next to the hello examples copy - configure is onboarding, update is maintenance and never adds or resurrects sample content. This also fixed the former bug where update unconditionally reinstalled a deleted `hello-world` (unintentional, confirmed by the maintainer); that fix landed ahead of W-300 in W-297 (v2.0.30, 2026-12-15). The force-sync overwrite is intentional: the plugin is framework-managed like `webapp/`, and its README says so. Site-specific icons never go into the plugin folder; they go into the site layer, which is never touched by updates. Sites that never run `npx jpulse update` keep a consistent old framework + old icons pair, which is fine. Version stays in sync with the framework through the normal bump-version release flow.
+
+This closes the fresh-install gap: `icons-jpulse` ships with fresh sites immediately after onboarding, while update remains the maintenance path that refreshes it and resurrects it if deleted. The Lucide base ships in framework core and is available immediately on fresh installs.
+
+Update-path caveat found during the W-297 release: `npx jpulse update` executes the updater from the version installed before the npm update. A site jumping directly from v2.0.29 or older to the W-300 version uses an updater that does not know the data-driven policy, so `icons-jpulse` would arrive only on the next update unless a separate updater re-exec or migration path is added. Sites already on v2.0.30 or later use the new updater and receive it in the same update.
 
 ---
 
@@ -497,7 +501,6 @@ New keys in `webapp/translations/en.conf` and `de.conf`:
 - `controller.icon.*`: manifest error message
 - `view.jpulseIcons.*`: page title, search placeholder, source filter labels, counts, copy toast, detail labels, empty result
 - `view.ui.iconSelect.*` (or the existing widget key group): `emptyLabel`, preview label
-- plugin disable rejection message for `preventDisable`
 
 Icon names and tags stay English (TD-07).
 
@@ -513,7 +516,6 @@ Icon names and tags stay English (TD-07).
 - `controller/handlebar.test.js` (or a new icon helper test file): single icon render, variadic, wildcard expansion, comma-split, `size`/`class`/`title` output, unknown name renders HTML comment, slug validation rejects traversal, caching
 - `view/jpulse-icons-client.test.js` (jsdom): `slug()`, `url()`, `glyphHtml()` escaping, `sourceOf()` precedence, `search()`
 - `view/icon-select.test.js` (jsdom): options from a stubbed manifest, label with tags, unknown value kept, preview on `onOptionPreview` and restore on `(null, null)`, idempotent init, schema `inputType: 'iconSelect'` render and get/set
-- `utils/plugin-manager.test.js`: `preventDisable` parsing; disable API rejection
 - i18n audit picks up the new keys
 
 **Integration (`webapp/tests/integration/`):**
@@ -528,7 +530,8 @@ Icon names and tags stay English (TD-07).
 - `/jpulse-examples/forms.shtml`: `iconSelect` demo, keyboard and mouse preview
 - `{{icon}}` in a test view: single, wildcard, unknown name, injected name attempt
 - add a site SVG without a manifest row, restart, see it as Site in the page
-- `npx jpulse-update` in a test site: `plugins/icons-jpulse/` force-synced
+- `npx jpulse configure` in a fresh test site: `plugins/icons-jpulse/` installed; rerunning configure leaves an existing directory untouched
+- `npx jpulse update` in a test site: `plugins/icons-jpulse/` force-synced
 - PM2 cluster start: one artifact, no errors
 
 ---
@@ -540,11 +543,10 @@ Icon names and tags stay English (TD-07).
 - write `bin/build-icon-assets` wrapper and `bin/build-icon-assets.js`; generate and commit `webapp/static/assets/jpulse-icons/` (including LICENSE and attribution README.md in that tree)
 - create `plugins/icons-jpulse/` from BubbleMap's 44 generic custom icons and manifest rows, with plugin.json, LICENSE, README.md
 
-### Phase 2: plugin infrastructure
+### Phase 2: bundled plugin packaging
 
-- `preventDisable` in `PluginManager` + disable API rejection + admin UI greyed state
 - `package.json` `files` entry for `plugins/icons-jpulse/`
-- the data-driven bundled-plugin sync in `bin/jpulse-update.js` and the `configure` first-install move land ahead of W-300 as a separate small fix (hello-world resurrection bug); W-300 only verifies `icons-jpulse` rides it correctly
+- verify the completed W-297 infrastructure with the real plugin: `preventDisable` parsing/disable rejection/admin UI state, configure install-if-missing without overwriting an existing directory, and data-driven update sync resurrecting `icons-jpulse` without changing sample-plugin sticky deletion
 
 ### Phase 3: runtime merge and API
 
@@ -579,8 +581,6 @@ Icon names and tags stay English (TD-07).
     - bash wrapper: install `lucide-static@latest`, run node script
 - `bin/build-icon-assets.js` (new):
     - framework build: Lucide → `webapp/static/assets/jpulse-icons/`; skip-if-unchanged, `--force`, refuse downgrade
-- `bin/jpulse-update.js` (prerequisite fix, not W-300 code):
-    - data-driven bundled-plugin sync: scan framework package plugins, `preventDisable` → force-sync, else sync-if-present
 - `plugins/icons-jpulse/` (new):
     - `plugin.json` (`autoEnable`, `loadPriority: 1`, `preventDisable`), LICENSE, README.md, `webapp/static/assets/jpulse-icons/icons-jpulse-manifest.json`, `svg/*.svg` (44 icons)
 - `webapp/static/assets/jpulse-icons/` (new, generated):
@@ -589,10 +589,6 @@ Icon names and tags stay English (TD-07).
     - layer collection, jpulse source hack, merge, counts, precomputed responses, artifact, `lookup()`/`expandNames()` for the helper
 - `webapp/utils/bootstrap.js`:
     - step 7.6 `IconManager.initialize()`
-- `webapp/utils/plugin-manager.js`:
-    - `preventDisable` parsing; disable rejection in the API path
-- `webapp/view/admin/plugins.shtml` (or wherever the plugin list renders):
-    - greyed-out disable button with tooltip for `preventDisable` plugins
 - `webapp/controller/icon.js` (new):
     - `getManifest` (API) and `getManifestRaw` (asset URL)
 - `webapp/controller/handlebar.js`:
@@ -608,7 +604,7 @@ Icon names and tags stay English (TD-07).
 - `webapp/view/jpulse-examples/forms.shtml`:
     - `iconSelect` demo
 - `webapp/translations/en.conf`, `de.conf`:
-    - `controller.icon.*`, `view.jpulseIcons.*`, widget labels, preventDisable message
+    - `controller.icon.*`, `view.jpulseIcons.*`, widget labels
 - `plugins/hello-world/webapp/static/assets/jpulse-icons/` (new):
     - one sample icon and manifest row
 - `webapp/tests/unit/...`, `webapp/tests/integration/...`:
@@ -622,9 +618,7 @@ Icon names and tags stay English (TD-07).
 - `docs/handlebars-reference.md` (or the existing helper doc):
     - `{{icon}}` syntax and rules
 - `docs/site-customization.md`, `docs/plugins/creating-plugins.md`:
-    - icon layer sections; `preventDisable` in the plugin.json field list
-- `docs/plugins/plugin-architecture.md`:
-    - `preventDisable` alongside `loadPriority`
+    - icon layer sections for site and plugin authors (`preventDisable` itself is already documented by W-297)
 - `docs/README.md`:
     - index entry for `icons.md`
 - `docs/CHANGELOG.md`, `docs/dev/work-items.md` (W-300 text only):
@@ -649,6 +643,8 @@ Let a site or plugin add tags to an icon of a lower layer without supplying an S
 ### TD-04 — Use the library in framework views
 
 Replace inline Lucide SVGs in admin dashboard and demo pages, the `jpIcons.*` components where they duplicate library icons, and possibly `plugin.json` `icon` strings, with library names or `{{icon}}` calls.
+
+Possibly define a new syntax for app.conf, such as define the icon in view.jPulse.UI.headingAnchors.icon: 'svg:link', '🔗', '#'.
 
 ### TD-05 — Large dropdown performance
 
@@ -686,7 +682,7 @@ A test or CI check that the base manifest `lucideVersion` equals the installed `
 
 ## Resolved Questions
 
-All open questions resolved 2026-12-14:
+Original open questions resolved 2026-12-14; distribution wording updated 2026-12-16 for W-297:
 
 1. **Curated source location** — dissolved: the jPulse set lives directly in `plugins/icons-jpulse/webapp/static/assets/jpulse-icons/` as a served plugin layer; there is no separate source folder.
 2. **Unmanifested SVGs** — an SVG without a manifest row is an icon of its layer with empty tags, plus a warning log; the layer manifest is optional.
@@ -694,5 +690,5 @@ All open questions resolved 2026-12-14:
 4. **Client namespace** — `jPulse.icons` for helpers, `jPulse.UI.input.iconSelect` for the widget.
 5. **Version key** — `lucideVersion`, plus `builtAt` and `mergedAt`.
 6. **jpulse source reporting** — hardcoded by plugin name in `IconManager` only; no plugin.json field.
-7. **Distribution** — bundled plugin shipped in the npm package, force-synced into sites by `npx jpulse-update`; version in sync with framework; Lucide content updates only when the framework build runs. Sync policy is data-driven per bundled plugin: `preventDisable` implies force-sync-with-resurrection, absence implies sync-if-present with first install in `configure`; the unconditional `hello-world` reinstall in current update code was confirmed unintentional and is fixed ahead of W-300.
+7. **Distribution** — bundled plugin shipped in the npm package, installed when missing by `npx jpulse configure`, and force-synced into sites by `npx jpulse update`; version in sync with framework; Lucide content updates only when the framework build runs. Sync policy is data-driven per bundled plugin: `preventDisable` implies configure install-if-missing plus update force-sync-with-resurrection, absence implies update sync-if-present with sample install-if-missing in `configure`; the unconditional `hello-world` reinstall in older update code was confirmed unintentional and was fixed ahead of W-300 in W-297.
 8. **`preventDisable`** — API rejects the disable call; admin UI greys out the button; uninstall unaffected.

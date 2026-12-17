@@ -1,4 +1,4 @@
-# jPulse Docs / License, jPulse v2.0.30
+# jPulse Docs / License, jPulse v2.0.31
 
 ## Overview
 

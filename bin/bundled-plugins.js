@@ -3,8 +3,8 @@
  * @tagline         Data-driven sync policy for framework-bundled plugins
  * @description     Shared bundled-plugin discovery and copy helpers for configure and update
  * @file            bin/bundled-plugins.js
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -177,18 +177,19 @@ export function syncBundledPluginsOnUpdate(options = {}) {
 }
 
 /**
- * Install bundled sample plugins during configure/onboarding. Existing plugin
- * directories are never overwritten; infrastructure plugins are left to the
- * update-time force-sync policy.
+ * Install bundled plugins during configure/onboarding. Existing plugin
+ * directories are never overwritten. Samples and infrastructure plugins both
+ * use install-if-missing semantics here; refresh and resurrection policy is
+ * intentionally left to the update-time sync.
  *
  * @param {object} options
  * @param {string} options.frameworkRoot - Framework package root
  * @param {string} [options.siteRoot=process.cwd()] - Site project root
  * @returns {object} { results, installed, skipped }
  */
-export function installBundledSamplePlugins(options = {}) {
+export function installBundledPluginsOnConfigure(options = {}) {
     if (!options.frameworkRoot) {
-        throw new Error('installBundledSamplePlugins requires frameworkRoot.');
+        throw new Error('installBundledPluginsOnConfigure requires frameworkRoot.');
     }
     const frameworkRoot = path.resolve(options.frameworkRoot);
     const siteRoot = path.resolve(options.siteRoot || process.cwd());
@@ -196,15 +197,12 @@ export function installBundledSamplePlugins(options = {}) {
     const results = [];
 
     for (const plugin of listBundledPlugins(frameworkRoot)) {
-        if (plugin.preventDisable) {
-            continue;
-        }
         const destination = path.join(pluginsRoot, plugin.name);
         if (fs.existsSync(destination)) {
             results.push({
                 name: plugin.name,
                 action: 'skipped',
-                preventDisable: false
+                preventDisable: plugin.preventDisable
             });
             continue;
         }
@@ -214,7 +212,7 @@ export function installBundledSamplePlugins(options = {}) {
         results.push({
             name: plugin.name,
             action: 'installed',
-            preventDisable: false
+            preventDisable: plugin.preventDisable
         });
     }
 

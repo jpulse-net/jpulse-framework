@@ -3,8 +3,8 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -10996,8 +10996,13 @@ window.jPulse = {
             _config: {
                 enabled: true,
                 levels: [1, 2, 3, 4, 5, 6],
-                icon: '🔗'
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
             },
+            _floating: null,
+            _activeHeading: null,
+            _hideTimer: null,
+            _floatingSupportInitialized: false,
+            _contentObserver: null,
 
             /**
              * GitHub-style slug generation with Unicode support
@@ -11064,8 +11069,289 @@ window.jPulse = {
             },
 
             /**
-             * Add visible anchor links to headings
-             * Shows 🔗 on hover, copies link to clipboard on click
+             * Initialize global lifecycle listeners for the singleton floating anchor.
+             * @private
+             */
+            _initFloatingSupport: () => {
+                const self = jPulse.UI.headingAnchors;
+                if (self._floatingSupportInitialized) return;
+                self._floatingSupportInitialized = true;
+
+                document.addEventListener('scroll', () => self._hideFloating(), true);
+                window.addEventListener('resize', () => self._hideFloating());
+                window.addEventListener('popstate', () => self._hideFloating());
+                window.addEventListener('blur', () => self._hideFloating());
+
+                // Moving anywhere outside the active heading/floating pair hides the visual proxy.
+                // A short delay allows the pointer to cross the one-pixel overlap boundary cleanly.
+                const handlePointerMoveOutside = (e) => {
+                    const activeHeading = self._activeHeading;
+                    if (!activeHeading) return;
+                    const floating = self._floating;
+                    if (activeHeading.contains(e.target) || (floating && floating.contains(e.target))) {
+                        self._clearHideTimer();
+                    } else {
+                        self._scheduleHideFloating();
+                    }
+                };
+                document.addEventListener('mousemove', handlePointerMoveOutside, true);
+                document.addEventListener('touchstart', handlePointerMoveOutside, true);
+
+                // SPA/content replacement can remove the active heading without a mouse or scroll event.
+                if (window.MutationObserver && !self._contentObserver) {
+                    self._contentObserver = new MutationObserver(() => {
+                        if (self._activeHeading && !self._activeHeading.isConnected) {
+                            self._hideFloating();
+                        }
+                    });
+                    self._contentObserver.observe(document.body, { childList: true, subtree: true });
+                }
+            },
+
+            /**
+             * Lazily create/reuse the singleton visual copy anchor high in the DOM.
+             * The element is aria-hidden because the real per-heading link remains the
+             * keyboard/screen-reader control in DOM order.
+             * @private
+             */
+            _ensureFloating: () => {
+                const self = jPulse.UI.headingAnchors;
+
+                if (self._floating && !self._floating.isConnected) {
+                    self._floating = null;
+                }
+
+                if (!self._floating) {
+                    const floating = document.createElement('button');
+                    floating.type = 'button';
+                    floating.id = 'jp-heading-anchor-floating';
+                    floating.className = 'jp-heading-anchor-floating';
+                    floating.setAttribute('aria-hidden', 'true');
+                    floating.tabIndex = -1;
+
+                    floating.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const activeHeading = self._activeHeading;
+                        const anchor = activeHeading?.querySelector('.heading-anchor');
+                        if (anchor) {
+                            anchor.click();
+                        }
+                    });
+                    floating.addEventListener('mouseenter', () => self._clearHideTimer());
+                    floating.addEventListener('mouseleave', () => self._scheduleHideFloating());
+
+                    document.body.appendChild(floating);
+                    self._floating = floating;
+                }
+
+                return self._floating;
+            },
+
+            _clearHideTimer: () => {
+                const self = jPulse.UI.headingAnchors;
+                if (self._hideTimer) {
+                    clearTimeout(self._hideTimer);
+                    self._hideTimer = null;
+                }
+            },
+
+            _scheduleHideFloating: (delay = 120) => {
+                const self = jPulse.UI.headingAnchors;
+                self._clearHideTimer();
+                self._hideTimer = setTimeout(() => self._hideFloating(), delay);
+            },
+
+            /**
+             * Hide/deactivate the singleton without destroying it.
+             * @private
+             */
+            _hideFloating: () => {
+                const self = jPulse.UI.headingAnchors;
+                self._clearHideTimer();
+                self._activeHeading = null;
+                if (self._floating) {
+                    self._floating.classList.remove('jp-heading-anchor-floating-active');
+                    self._floating.removeAttribute('data-heading-id');
+                }
+            },
+
+            /**
+             * Get the first visual text line in a heading, excluding the hidden semantic anchor.
+             * DOM Range geometry tracks the actual text row more closely than the heading box,
+             * especially for wrapped headings and headings that start with an inline icon.
+             * @private
+             */
+            _getFirstTextLineRect: (heading) => {
+                if (!document.createRange || !document.createTreeWalker || !window.NodeFilter) {
+                    return null;
+                }
+
+                const walker = document.createTreeWalker(
+                    heading,
+                    window.NodeFilter.SHOW_TEXT,
+                    {
+                        acceptNode: (node) => {
+                            if (!node.textContent || !node.textContent.trim()) {
+                                return window.NodeFilter.FILTER_REJECT;
+                            }
+                            if (node.parentElement && node.parentElement.closest('.heading-anchor')) {
+                                return window.NodeFilter.FILTER_REJECT;
+                            }
+                            return window.NodeFilter.FILTER_ACCEPT;
+                        }
+                    }
+                );
+                const range = document.createRange();
+                try {
+                    if (!range.getClientRects) return null;
+                    let textNode;
+                    while ((textNode = walker.nextNode())) {
+                        range.selectNode(textNode);
+                        const rect = Array.from(range.getClientRects())
+                            .find(candidate => candidate.width > 0 && candidate.height > 0);
+                        if (rect) return rect;
+                    }
+                    return null;
+                } catch (err) {
+                    return null;
+                } finally {
+                    if (range.detach) range.detach();
+                }
+            },
+
+            /**
+             * Fallback for headings without text content: use the first visible content row
+             * after excluding the hidden semantic anchor.
+             * @private
+             */
+            _getFirstContentLineRect: (heading) => {
+                if (!document.createRange) return null;
+
+                const contentNodes = Array.from(heading.childNodes).filter(node => {
+                    return !(node.nodeType === 1 && node.classList.contains('heading-anchor'));
+                });
+                if (!contentNodes.length) return null;
+
+                const range = document.createRange();
+                try {
+                    range.setStartBefore(contentNodes[0]);
+                    range.setEndAfter(contentNodes[contentNodes.length - 1]);
+                    if (!range.getClientRects) return null;
+                    return Array.from(range.getClientRects())
+                        .find(rect => rect.width > 0 && rect.height > 0) || null;
+                } catch (err) {
+                    return null;
+                } finally {
+                    if (range.detach) range.detach();
+                }
+            },
+
+            /**
+             * Position and show the singleton next to a heading using viewport coordinates.
+             * @private
+             */
+            _showFloating: (heading) => {
+                const self = jPulse.UI.headingAnchors;
+                if (!heading || !heading.isConnected || !heading.id) return;
+                if (!heading.querySelector('.heading-anchor')) return;
+
+                self._clearHideTimer();
+                self._activeHeading = heading;
+
+                const floating = self._ensureFloating();
+                const sourceAnchor = heading.querySelector('.heading-anchor');
+                floating.innerHTML = self._config.icon;
+                floating.setAttribute('title', sourceAnchor.getAttribute('title') || '');
+                floating.setAttribute('data-heading-id', heading.id);
+
+                // Activate before measuring, but keep invisible until coordinates are set.
+                floating.style.visibility = 'hidden';
+                floating.classList.add('jp-heading-anchor-floating-active');
+
+                const rect = heading.getBoundingClientRect();
+                const floatingWidth = floating.offsetWidth || 28;
+                const floatingHeight = floating.offsetHeight || 24;
+                const horizontalGap = 4;
+
+                let left = rect.left - floatingWidth - horizontalGap;
+                left = Math.max(2, Math.min(left, window.innerWidth - floatingWidth - 2));
+
+                const firstLineRect = self._getFirstTextLineRect(heading) || self._getFirstContentLineRect(heading);
+                const verticalReference = firstLineRect || rect;
+                let top = verticalReference.top + ((verticalReference.height - floatingHeight) / 2);
+                top = Math.max(2, Math.min(top, window.innerHeight - floatingHeight - 2));
+
+                floating.style.left = `${Math.round(left)}px`;
+                floating.style.top = `${Math.round(top)}px`;
+                floating.style.visibility = '';
+            },
+
+            /**
+             * Bind hover/focus/touch activation once per heading.
+             * @private
+             */
+            _bindHeadingEvents: (heading) => {
+                const self = jPulse.UI.headingAnchors;
+                if (heading._jpHeadingAnchorEventsBound) return;
+                heading._jpHeadingAnchorEventsBound = true;
+
+                heading.addEventListener('mouseenter', () => self._showFloating(heading));
+                heading.addEventListener('mouseleave', () => self._scheduleHideFloating());
+                heading.addEventListener('focusin', (e) => {
+                    if (e.target?.classList?.contains('heading-anchor')) {
+                        self._showFloating(heading);
+                    }
+                });
+                heading.addEventListener('focusout', () => self._scheduleHideFloating());
+                heading.addEventListener('touchstart', () => self._showFloating(heading), { passive: true });
+            },
+
+            /**
+             * Copy the absolute heading URL, update the location hash, and scroll to the heading.
+             * @private
+             */
+            _copyHeadingLink: async (id) => {
+                // Update URL with hash using pushState (preserves SPA navigation)
+                const newUrl = `${window.location.pathname}${window.location.search}#${id}`;
+                history.pushState(null, '', newUrl);
+
+                // Scroll to heading (smooth scroll)
+                const headingEl = document.getElementById(id);
+                if (headingEl) {
+                    const offset = 80; // Account for header
+                    const targetPosition = headingEl.getBoundingClientRect().top + window.pageYOffset - offset;
+                    window.scrollTo({
+                        top: targetPosition,
+                        behavior: 'smooth'
+                    });
+                }
+
+                // Copy to clipboard
+                const url = `${window.location.origin}${newUrl}`;
+                try {
+                    await navigator.clipboard.writeText(url);
+
+                    // Show success feedback (i18n)
+                    if (jPulse.UI.toast) {
+                        // Try to get i18n message, fallback to English
+                        const message = '{{i18n.view.ui.headingAnchor.linkCopied}}' || 'Link copied to clipboard';
+                        jPulse.UI.toast.show(message, 'success', { duration: 2000 });
+                    }
+                } catch (err) {
+                    console.warn('- jPulse.UI.headingAnchor: Clipboard copy failed:', err);
+
+                    // Fallback: show URL in toast
+                    if (jPulse.UI.toast) {
+                        const message = '{{i18n.view.ui.headingAnchor.linkFailed}}' || 'Failed to copy link';
+                        jPulse.UI.toast.show(`${message}: ${url}`, 'info', { duration: 5000 });
+                    }
+                }
+            },
+
+            /**
+             * Add visually hidden semantic anchor links to headings and bind the
+             * singleton floating visual copy control.
              */
             _addLinks: () => {
                 const config = jPulse.UI.headingAnchors._config;
@@ -11088,7 +11374,7 @@ window.jPulse = {
                     const anchor = document.createElement('a');
                     anchor.className = 'heading-anchor';
                     anchor.href = `#${id}`;
-                    anchor.innerHTML = config.icon || '🔗';
+                    anchor.innerHTML = config.icon;
 
                     // Use i18n for aria-label with %SECTION% token expansion
                     const headingText = heading.textContent.trim();
@@ -11103,46 +11389,14 @@ window.jPulse = {
                     anchor.addEventListener('click', async (e) => {
                         e.preventDefault();
                         e.stopPropagation(); // Prevent docs navigation handler from interfering
-
-                        // Update URL with hash using pushState (preserves SPA navigation)
-                        const newUrl = `${window.location.pathname}${window.location.search}#${id}`;
-                        history.pushState(null, '', newUrl);
-
-                        // Scroll to heading (smooth scroll)
-                        const headingEl = document.getElementById(id);
-                        if (headingEl) {
-                            const offset = 80; // Account for header
-                            const targetPosition = headingEl.getBoundingClientRect().top + window.pageYOffset - offset;
-                            window.scrollTo({
-                                top: targetPosition,
-                                behavior: 'smooth'
-                            });
-                        }
-
-                        // Copy to clipboard
-                        const url = `${window.location.origin}${newUrl}`;
-                        try {
-                            await navigator.clipboard.writeText(url);
-
-                            // Show success feedback (i18n)
-                            if (jPulse.UI.toast) {
-                                // Try to get i18n message, fallback to English
-                                const message = '{{i18n.view.ui.headingAnchor.linkCopied}}' || 'Link copied to clipboard';
-                                jPulse.UI.toast.show(message, 'success', { duration: 2000 });
-                            }
-                        } catch (err) {
-                            console.warn('- jPulse.UI.headingAnchor: Clipboard copy failed:', err);
-
-                            // Fallback: show URL in toast
-                            if (jPulse.UI.toast) {
-                                const message = '{{i18n.view.ui.headingAnchor.linkFailed}}' || 'Failed to copy link';
-                                jPulse.UI.toast.show(`${message}: ${url}`, 'info', { duration: 5000 });
-                            }
-                        }
+                        await jPulse.UI.headingAnchors._copyHeadingLink(id);
                     });
 
-                    // Insert anchor before heading text
+                    // Insert anchor before heading text. CSS keeps it visually hidden while
+                    // preserving keyboard and screen-reader access in normal DOM order.
+                    heading.classList.add('jp-heading-anchored');
                     heading.insertBefore(anchor, heading.firstChild);
+                    jPulse.UI.headingAnchors._bindHeadingEvents(heading);
                 });
             },
 
@@ -11171,6 +11425,11 @@ window.jPulse = {
                 }
 
                 jPulse.UI.headingAnchors._initialized = true;
+                if (jPulse.UI.headingAnchors._config.enabled) {
+                    jPulse.UI.headingAnchors._initFloatingSupport();
+                } else {
+                    jPulse.UI.headingAnchors._hideFloating();
+                }
                 jPulse.UI.headingAnchors._ensureHeadingIds();
                 jPulse.UI.headingAnchors._addLinks();
             }
@@ -11200,6 +11459,9 @@ window.jPulse = {
             _isMobile: false,
             _mobileMediaQuery: null,
             _backdrop: null,
+            _emptyState: { left: false, right: false },
+            _emptyObservers: { left: null, right: null },
+            _emptyRefreshScheduled: { left: false, right: false },
             _getPaddingAndHeight(main) {
                 const cs = window.getComputedStyle(main);
                 // use captured base padding to avoid feedback from reflow adjustments
@@ -11223,6 +11485,284 @@ window.jPulse = {
                 main.style.setProperty('--jp-main-padding-left', `${this._basePaddingH}px`);
             },
 
+            /**
+             * Check whether an element or one of its ancestors up to root is logically hidden.
+             * Width-collapsed sidebars are still logically visible; this only considers actual
+             * hiding mechanisms and framework empty-component markers.
+             * @private
+             */
+            _isHiddenWithin(el, root) {
+                let current = el;
+                while (current && current.nodeType === 1) {
+                    // Stop before evaluating the component root itself: the root may currently be
+                    // hidden only because its empty marker is stale while content is being detected.
+                    // Root-level hiding is evaluated separately in _componentHasContent().
+                    if (current === root) break;
+                    if (current.hidden ||
+                        current.classList.contains('jp-hidden') ||
+                        current.classList.contains('jp-sidebar-component-empty') ||
+                        current.classList.contains('jp-sidebar-page-component-empty') ||
+                        current.getAttribute('aria-hidden') === 'true') {
+                        return true;
+                    }
+                    const style = window.getComputedStyle(current);
+                    if (style.display === 'none' || style.visibility === 'hidden') {
+                        return true;
+                    }
+                    current = current.parentElement;
+                }
+                return false;
+            },
+
+            /**
+             * Conservative visible-content fallback for sidebar components.
+             * Framework shell/helper elements do not count as meaningful content.
+             * @private
+             */
+            _hasMeaningfulSidebarContent(root) {
+                if (!root) return false;
+
+                const ignoredSelector = [
+                    '.jp-sidebar-empty',
+                    '.jp-sidebar-toc-empty',
+                    '.jp-sidebar-component-title',
+                    '.jp-sidebar-toc-top-link',
+                    'script',
+                    'style',
+                    'template',
+                    'noscript'
+                ].join(', ');
+
+                const isIgnored = (el) => !!(el && el.closest && el.closest(ignoredSelector));
+
+                // Visible text is the primary signal for meaningful content.
+                const textWalker = document.createTreeWalker(root, 4);
+                let textNode = textWalker.nextNode();
+                while (textNode) {
+                    if ((textNode.textContent || '').trim() !== '') {
+                        const parent = textNode.parentElement;
+                        if (parent && !isIgnored(parent) && !this._isHiddenWithin(parent, root)) {
+                            return true;
+                        }
+                    }
+                    textNode = textWalker.nextNode();
+                }
+
+                // Visual controls/media can be meaningful even when they contain no text.
+                const visualSelector = 'input, select, textarea, button, img, svg, video, audio, canvas, iframe, object, embed';
+                const visualElements = root.querySelectorAll(visualSelector);
+                for (const el of visualElements) {
+                    if (!isIgnored(el) && !this._isHiddenWithin(el, root)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            },
+
+            /**
+             * Sync the built-in page-component skeleton empty class with its actual content.
+             * @private
+             */
+            _syncPageComponentEmptyState(componentEl) {
+                if (!componentEl || !componentEl.classList.contains('jp-sidebar-page-component')) return;
+
+                const hasContent = this._hasMeaningfulSidebarContent(componentEl);
+                componentEl.classList.toggle('jp-sidebar-page-component-empty', !hasContent);
+                const emptyValue = hasContent ? 'false' : 'true';
+                if (componentEl.getAttribute('data-jp-sidebar-empty') !== emptyValue) {
+                    componentEl.setAttribute('data-jp-sidebar-empty', emptyValue);
+                }
+            },
+
+            /**
+             * Determine whether one component has meaningful content. Components may override
+             * the heuristic explicitly with data-jp-sidebar-empty="true|false".
+             * @private
+             */
+            _componentHasContent(componentEl) {
+                if (!componentEl) return false;
+
+                if (componentEl.classList.contains('jp-sidebar-page-component')) {
+                    this._syncPageComponentEmptyState(componentEl);
+                }
+
+                const explicit = componentEl.getAttribute('data-jp-sidebar-empty');
+                if (explicit === 'true') return false;
+                if (explicit === 'false') return true;
+
+                const componentStyle = window.getComputedStyle(componentEl);
+                if (componentEl.hidden ||
+                    componentEl.classList.contains('jp-hidden') ||
+                    componentEl.classList.contains('jp-sidebar-component-empty') ||
+                    componentEl.classList.contains('jp-sidebar-page-component-empty') ||
+                    componentEl.getAttribute('aria-hidden') === 'true' ||
+                    componentStyle.display === 'none' ||
+                    componentStyle.visibility === 'hidden') {
+                    return false;
+                }
+
+                return this._hasMeaningfulSidebarContent(componentEl);
+            },
+
+            /**
+             * Detect whether the complete sidebar has no meaningful component content.
+             * @private
+             */
+            _detectSidebarEmpty(side) {
+                const sidebarEl = document.getElementById(`jp-sidebar-${side}`);
+                if (!sidebarEl) return true;
+
+                const scrollEl = sidebarEl.querySelector('.jp-sidebar-content-scroll');
+                if (!scrollEl) return true;
+
+                const components = Array.from(scrollEl.querySelectorAll('.jp-sidebar-component'));
+                if (components.length === 0) {
+                    return true;
+                }
+
+                return !components.some(componentEl => this._componentHasContent(componentEl));
+            },
+
+            /**
+             * Whether this sidebar is currently unavailable because hideIfEmpty is active.
+             * @private
+             */
+            _isUnavailable(side) {
+                const cfg = this._config?.sidebar?.[side];
+                return !!(cfg?.enabled && cfg.hideIfEmpty === true && this._emptyState[side]);
+            },
+
+            /**
+             * Keep mobile backdrop/body affordances in sync with both open state and availability.
+             * Sidebar open classes themselves are intentionally preserved while unavailable.
+             * @private
+             */
+            _syncMobileAffordances() {
+                if (!this._isMobile) return;
+
+                let anyOpen = false;
+                ['left', 'right'].forEach(side => {
+                    const sidebarEl = document.getElementById(`jp-sidebar-${side}`);
+                    const isOpen = !!sidebarEl?.classList.contains('jp-sidebar-open') && !this._isUnavailable(side);
+                    document.body.classList.toggle(`jp-sidebar-${side}-open`, isOpen);
+                    anyOpen = anyOpen || isOpen;
+                });
+
+                if (this._backdrop) {
+                    this._backdrop.classList.toggle('jp-sidebar-backdrop-active', anyOpen);
+                }
+            },
+
+            /**
+             * Apply empty-state availability chrome without altering sidebar open/closed state.
+             * @private
+             */
+            _applyEmptyState(side, isEmpty) {
+                const cfg = this._config?.sidebar?.[side];
+                if (!cfg) return false;
+
+                const wasUnavailable = this._isUnavailable(side);
+                this._emptyState[side] = !!isEmpty;
+                const isUnavailable = this._isUnavailable(side);
+
+                const sidebarEl = document.getElementById(`jp-sidebar-${side}`);
+                const separatorEl = document.querySelector(`.jp-sidebar-separator-${side}`);
+                const hoverZoneEl = document.querySelector(`.jp-sidebar-hover-zone[data-sidebar="${side}"]`);
+                [sidebarEl, separatorEl, hoverZoneEl].forEach(el => {
+                    if (!el) return;
+                    el.classList.toggle('jp-sidebar-unavailable', isUnavailable);
+                    if (isUnavailable) {
+                        el.setAttribute('aria-hidden', 'true');
+                    } else {
+                        el.removeAttribute('aria-hidden');
+                    }
+                });
+
+                // Preserve the legacy empty-message affordance when hideIfEmpty is not enabled.
+                const emptyEl = document.getElementById(`jp-sidebar-empty-${side}`);
+                if (emptyEl) {
+                    emptyEl.style.display = (isEmpty && cfg.hideIfEmpty !== true) ? 'block' : 'none';
+                }
+
+                this._syncMobileAffordances();
+
+                const main = this._main || document.querySelector('.jp-main');
+                if (main) {
+                    this._updateMainLayout(main);
+                }
+
+                if (wasUnavailable !== isUnavailable) {
+                    this.layoutAll();
+                }
+
+                return isEmpty;
+            },
+
+            /**
+             * Refresh component-aware empty detection for one sidebar.
+             * @param {string} side - 'left' or 'right'
+             * @returns {boolean|Object} Empty state for the requested side, or both sides when omitted
+             */
+            refreshEmptyState(side) {
+                if (!this._config) return false;
+
+                if (!side) {
+                    return {
+                        left: this.refreshEmptyState('left'),
+                        right: this.refreshEmptyState('right')
+                    };
+                }
+
+                if (side !== 'left' && side !== 'right') return false;
+                const cfg = this._config.sidebar[side];
+                if (!cfg?.enabled) return false;
+
+                return this._applyEmptyState(side, this._detectSidebarEmpty(side));
+            },
+
+            /**
+             * Schedule a coalesced empty-state refresh after sidebar DOM mutations.
+             * @private
+             */
+            _scheduleRefreshEmptyState(side) {
+                if (this._emptyRefreshScheduled[side]) return;
+                this._emptyRefreshScheduled[side] = true;
+                setTimeout(() => {
+                    this._emptyRefreshScheduled[side] = false;
+                    this.refreshEmptyState(side);
+                }, 0);
+            },
+
+            /**
+             * Observe sidebar content mutations so availability reacts to client-side rendering
+             * and SPA navigation without pages needing to manage sidebar chrome themselves.
+             * @private
+             */
+            _initEmptyStateObservers() {
+                ['left', 'right'].forEach(side => {
+                    if (this._emptyObservers[side]) {
+                        this._emptyObservers[side].disconnect();
+                        this._emptyObservers[side] = null;
+                    }
+
+                    const cfg = this._config?.sidebar?.[side];
+                    const scrollEl = document.querySelector(`#jp-sidebar-${side} .jp-sidebar-content-scroll`);
+                    if (!cfg?.enabled || !scrollEl || !window.MutationObserver) return;
+
+                    this._emptyObservers[side] = new MutationObserver(() => {
+                        this._scheduleRefreshEmptyState(side);
+                    });
+                    this._emptyObservers[side].observe(scrollEl, {
+                        childList: true,
+                        subtree: true,
+                        characterData: true,
+                        attributes: true,
+                        attributeFilter: ['class', 'style', 'hidden', 'data-jp-sidebar-empty']
+                    });
+                });
+            },
+
             _updateMainLayout(main) {
                 if (!main) return;
 
@@ -11232,8 +11772,8 @@ window.jPulse = {
                 const leftEl = document.getElementById('jp-sidebar-left');
                 const rightEl = document.getElementById('jp-sidebar-right');
 
-                const leftEnabled = !!leftCfg?.enabled;
-                const rightEnabled = !!rightCfg?.enabled;
+                const leftEnabled = !!leftCfg?.enabled && !this._isUnavailable('left');
+                const rightEnabled = !!rightCfg?.enabled && !this._isUnavailable('right');
 
                 const leftOpen = leftEnabled && !!leftEl?.classList.contains('jp-sidebar-open');
                 const rightOpen = rightEnabled && !!rightEl?.classList.contains('jp-sidebar-open');
@@ -11553,7 +12093,7 @@ window.jPulse = {
                 }
 
                 const main = this._main || document.querySelector('.jp-main');
-                if (!main) return;
+                if (!main || !this._config?.sidebar) return;
                 ['left', 'right'].forEach(side => {
                     const cfg = this._config.sidebar[side];
                     if (!cfg || !cfg.enabled) return;
@@ -11604,6 +12144,7 @@ window.jPulse = {
 
                 this._layoutSide(main, side, 'open');
                 sessionStorage.setItem(`jpulse-sidebar-${side}-state`, 'open');
+                this._syncMobileAffordances();
 
                 // If we had a preferred state applied and this is NOT a programmatic call, mark that user manually toggled
                 if (this._preferredStateApplied[side] && !this._applyingPreferredState[side]) {
@@ -11624,6 +12165,7 @@ window.jPulse = {
 
                 this._layoutSide(main, side, 'closed');
                 sessionStorage.setItem(`jpulse-sidebar-${side}-state`, 'closed');
+                this._syncMobileAffordances();
 
                 // Mobile: Hide backdrop if no sidebars are open
                 if (this._isMobile && this._backdrop) {
@@ -11883,13 +12425,13 @@ window.jPulse = {
                     return null;
                 }
 
-                // Show the component (remove empty class)
-                componentEl.classList.remove('jp-sidebar-page-component-empty');
-
                 // Set content if provided
                 if (options.content) {
                     componentEl.innerHTML = options.content;
                 }
+
+                // Sync the skeleton empty marker with the actual initialized content
+                this._syncPageComponentEmptyState(componentEl);
 
                 // Store refresh callback on element for later use
                 if (options.refresh) {
@@ -11903,6 +12445,12 @@ window.jPulse = {
                     } catch (error) {
                         console.error(`- jPulse.UI.sidebars: Error in onLoad callback for '${componentName}':`, error);
                     }
+                }
+
+                // Content or callbacks may have changed component availability
+                this._syncPageComponentEmptyState(componentEl);
+                if (this._initialized) {
+                    this._scheduleRefreshEmptyState(side);
                 }
 
                 // Return handle object
@@ -11932,6 +12480,10 @@ window.jPulse = {
                      */
                     setContent: (newContent) => {
                         componentEl.innerHTML = newContent;
+                        jPulse.UI.sidebars._syncPageComponentEmptyState(componentEl);
+                        if (jPulse.UI.sidebars._initialized) {
+                            jPulse.UI.sidebars._scheduleRefreshEmptyState(side);
+                        }
                     },
 
                     /**
@@ -11967,11 +12519,7 @@ window.jPulse = {
                     // Check if any sidebars are already open on page load (mobile only)
                     if (this._isMobile) {
                         setTimeout(() => {
-                            const leftOpen = document.getElementById('jp-sidebar-left')?.classList.contains('jp-sidebar-open');
-                            const rightOpen = document.getElementById('jp-sidebar-right')?.classList.contains('jp-sidebar-open');
-                            if (leftOpen || rightOpen) {
-                                this._backdrop.classList.add('jp-sidebar-backdrop-active');
-                            }
+                            this._syncMobileAffordances();
                         }, 0);
                     }
                 }
@@ -12128,7 +12676,7 @@ window.jPulse = {
                         // Left edge - check if left sidebar exists and is closed
                         const leftCfg = this._config?.sidebar?.left;
                         const leftEl = document.getElementById('jp-sidebar-left');
-                        if (leftCfg?.enabled && leftEl && !leftEl.classList.contains('jp-sidebar-open')) {
+                        if (leftCfg?.enabled && leftEl && !this._isUnavailable('left') && !leftEl.classList.contains('jp-sidebar-open')) {
                             isSwiping = true;
                             swipeSide = 'left';
                         }
@@ -12136,7 +12684,7 @@ window.jPulse = {
                         // Right edge - check if right sidebar exists and is closed
                         const rightCfg = this._config?.sidebar?.right;
                         const rightEl = document.getElementById('jp-sidebar-right');
-                        if (rightCfg?.enabled && rightEl && !rightEl.classList.contains('jp-sidebar-open')) {
+                        if (rightCfg?.enabled && rightEl && !this._isUnavailable('right') && !rightEl.classList.contains('jp-sidebar-open')) {
                             isSwiping = true;
                             swipeSide = 'right';
                         }
@@ -12280,6 +12828,7 @@ window.jPulse = {
                 // Create STATIC hover zone (Option A: never moves, always at edge)
                 const hoverZone = document.createElement('div');
                 hoverZone.className = 'jp-sidebar-hover-zone';
+                hoverZone.dataset.sidebar = side;
                 hoverZone.style.width = `${hoverZoneWidth}px`;
                 hoverZone.style.zIndex = '894'; // Under float panels, so a panel keeps this edge
                 hoverZone.style.pointerEvents = 'auto';
@@ -12767,6 +13316,14 @@ window.jPulse = {
                     this._bindControls(side);
                 });
 
+                // First-class component-aware empty detection and dynamic availability
+                this._initEmptyStateObservers();
+                ['left', 'right'].forEach(side => {
+                    const cfg = this._config.sidebar[side];
+                    if (!cfg || !cfg.enabled) return;
+                    this.refreshEmptyState(side);
+                });
+
                 // FIX: For sticky sidebars (hover/overlay mode), set initial closed position
                 // This ensures animations start/end at the correct edge on first interaction
                 ['left', 'right'].forEach(side => {
@@ -12860,7 +13417,7 @@ window.jPulse = {
 
                     ['left', 'right'].forEach(side => {
                         if (this._shouldUseSticky(side)) {
-                            const hoverZone = document.querySelector('.jp-sidebar-hover-zone.jp-sidebar-hover-zone-sticky');
+                            const hoverZone = document.querySelector(`.jp-sidebar-hover-zone[data-sidebar="${side}"].jp-sidebar-hover-zone-sticky`);
                             if (hoverZone) {
                                 const mainRect = main.getBoundingClientRect();
                                 const HOVER_MARGIN = 20;  // Must match _initHoverMode value

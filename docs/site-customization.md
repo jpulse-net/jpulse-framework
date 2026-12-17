@@ -1,4 +1,4 @@
-# jPulse Docs / Site Customization Guide v2.0.30
+# jPulse Docs / Site Customization Guide v2.0.31
 
 This guide covers jPulse's powerful site override architecture for creating custom sites while maintaining clean framework updates.
 
@@ -211,24 +211,34 @@ A bootstrap safety check automatically prevents `'disabled'` from locking everyo
 
 #### Heading Anchor Links
 
-Configure heading anchor links (GitHub-style deep linking) in `view.headingAnchors`:
+Configure heading anchor links (GitHub-style deep linking) in `view.jPulse.UI.headingAnchors`:
 
 ```javascript
 // webapp/app.conf or site/webapp/app.conf
 view: {
-    headingAnchors: {
-        enabled: true,                  // Enable/disable feature
-        levels: [1, 2, 3, 4, 5, 6],     // Which heading levels
-        icon: '🔗'                      // Link icon
+    jPulse: {
+        UI: {
+            headingAnchors: {
+                enabled: true,                  // Enable/disable feature
+                levels: [1, 2, 3, 4, 5, 6],     // Which heading levels
+                // icon omitted: default is a flat SVG link icon using currentColor
+            }
+        }
     }
 }
 ```
 
+Heading text remains flush-left. The visible copy control is a singleton fixed-position element shown just outside the active heading with a 4px horizontal gap, vertically aligned to the first line of heading text; visually hidden per-heading links preserve keyboard and screen-reader access. Because the visual control is high in the DOM, it is not clipped by cards or panels with `overflow: hidden`.
+
 **Disable Feature:**
 ```javascript
 view: {
-    headingAnchors: {
-        enabled: false
+    jPulse: {
+        UI: {
+            headingAnchors: {
+                enabled: false
+            }
+        }
     }
 }
 ```
@@ -236,8 +246,12 @@ view: {
 **Only Process h1-h3:**
 ```javascript
 view: {
-    headingAnchors: {
-        levels: [1, 2, 3]
+    jPulse: {
+        UI: {
+            headingAnchors: {
+                levels: [1, 2, 3]
+            }
+        }
     }
 }
 ```
@@ -245,8 +259,12 @@ view: {
 **Custom Icon:**
 ```javascript
 view: {
-    headingAnchors: {
-        icon: '#'  // Use # instead of 🔗
+    jPulse: {
+        UI: {
+            headingAnchors: {
+                icon: '#'  // Use # instead of the default SVG icon
+            }
+        }
     }
 }
 ```
@@ -594,9 +612,10 @@ view: {
         sidebar: {
             left: {
                 enabled: true,
-                mode: 'always',           // 'toggle' or 'always'
+                mode: 'always',           // 'toggle', 'always', or 'hover'
                 width: 250,
                 behavior: 'reflow',       // 'reflow' or 'overlay'
+                hideIfEmpty: true,        // Hide complete sidebar chrome when empty
                 components: [
                     'sidebar.siteNav',    // Site navigation
                     'sidebar.customWidget' // Your custom component
@@ -608,6 +627,7 @@ view: {
                 initState: 'closed',
                 width: 300,
                 behavior: 'overlay',
+                hideIfEmpty: true,
                 components: ['sidebar.toc']
             }
         }
@@ -972,7 +992,7 @@ of them are present. `npx jpulse update` never runs this command.
 
 A new site also receives the bundled `hello-world` sample plugin during `npx jpulse configure`. It is onboarding sample content rather than framework infrastructure: `npx jpulse update` refreshes it only while it is present, so deleting `plugins/hello-world/` is sticky across updates. Running configure again treats the sample as a first-time install and restores it when missing.
 
-Framework infrastructure plugins use the reserved `preventDisable` flag instead: update refreshes or restores them, and the normal disable action is rejected. See [Plugin Architecture](plugins/plugin-architecture.md#preventdisable-infrastructure-plugins).
+Framework infrastructure plugins use the reserved `preventDisable` flag instead: configure installs them when missing without overwriting existing plugin directories, update refreshes or restores them, and the normal disable action is rejected. See [Plugin Architecture](plugins/plugin-architecture.md#preventdisable-infrastructure-plugins).
 
 The HelloTodo example also ships with starter tests. See [Site Testing](site-testing.md).
 

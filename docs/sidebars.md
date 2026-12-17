@@ -1,4 +1,4 @@
-# jPulse Docs / Sidebars Guide v2.0.30
+# jPulse Docs / Sidebars Guide v2.0.31
 
 Complete guide to using and configuring sidebars in the jPulse Framework for desktop and mobile.
 
@@ -6,6 +6,7 @@ Complete guide to using and configuring sidebars in the jPulse Framework for des
 
 **💡 Quick Links:**
 - [Configuration (app.conf)](#configuration-appconf)
+- [Hide Empty Sidebars](#hide-empty-sidebars)
 - [Disable sidebars per page](#disable-sidebars-per-page)
 - [Sidebar Modes](#sidebar-modes)
 - [Built-in Components](#built-in-components)
@@ -23,6 +24,7 @@ The jPulse Framework provides a flexible, responsive sidebar system that support
 
 - **Left and Right Sidebars**: Support for both left and right sidebars with independent configuration
 - **Multiple Display Modes**: 'toggle' (user controls), 'always' (always visible), and 'hover' (desktop hover-to-open)
+- **Conditional Availability**: Optional `hideIfEmpty` support hides the complete sidebar affordance when no meaningful content exists
 - **Component-Based**: Mix and match reusable sidebar components (site nav, TOC, page content, custom)
 - **Responsive Design**: Optimized layouts for desktop (reflow/overlay) and mobile (fixed overlay)
 - **User Preferences**: Customizable widths and programmatic toggle control (stored in localStorage)
@@ -67,6 +69,7 @@ view: {
                 autoCloseOnClick: false,    // Close on link click/outside click (optional)
                 width: 250,                 // Default width in pixels
                 behavior: 'reflow',         // 'reflow' | 'overlay'
+                hideIfEmpty: true,          // Hide complete sidebar chrome when empty
                 components: [               // Component list in order
                     'sidebar.pageComponentLeft'
                 ]
@@ -78,6 +81,7 @@ view: {
                 autoCloseOnClick: true,
                 width: 300,
                 behavior: 'overlay',
+                hideIfEmpty: true,
                 components: [
                     'sidebar.pageComponentRight',
                     'sidebar.toc'
@@ -111,6 +115,7 @@ view: {
 | `autoCloseOnClick` | boolean | `false` | If true, close on sidebar link click and outside click (desktop and mobile) |
 | `width` | number | `250` | Default width in pixels (desktop) |
 | `behavior` | string | `'reflow'` | Layout behavior: `'reflow'` (content wraps) or `'overlay'` (content behind) |
+| `hideIfEmpty` | boolean | `false` | If true, hide/deactivate the complete sidebar affordance when no meaningful component content exists |
 | `components` | array | `[]` | List of component names to render in order |
 
 #### Global Mobile Settings
@@ -126,6 +131,59 @@ view: {
 #### Component-Specific Settings
 
 Component settings are defined under `sidebar.components.<componentName>`. See [Built-in Components](#built-in-components) for details.
+
+---
+
+## Hide Empty Sidebars
+
+`hideIfEmpty` controls sidebar availability independently from `mode`. Use it when a sidebar is enabled globally but only some pages provide meaningful content for it.
+
+```javascript
+left: {
+    enabled: true,
+    mode: 'toggle',
+    hideIfEmpty: true,
+    components: ['sidebar.pageComponentLeft']
+}
+```
+
+### Behavior
+
+When `hideIfEmpty: true` and the sidebar has no meaningful content, the framework hides and deactivates the complete sidebar affordance:
+
+- sidebar panel
+- separator bar and toggle button
+- desktop hover zone
+- mobile swipe-open affordance
+- open/reflow layout impact
+
+This is an availability state, not a close action. The user's saved open/closed state and custom width are preserved. When content appears, the sidebar becomes available again with the same configured mode and prior state.
+
+`enabled: false` still means the sidebar is not enabled at all. `hideIfEmpty` only applies to an enabled sidebar.
+
+### What counts as empty
+
+Empty detection is component-aware rather than a raw text check:
+
+- unpopulated `sidebar.pageComponentLeft` and `sidebar.pageComponentRight` skeletons are empty
+- `sidebar.toc` is empty when it has no heading items, even though its title and “back to top” shell exist
+- `sidebar.siteNav` is empty when it renders no navigation items
+- framework empty/help shell elements such as `.jp-sidebar-empty`, `.jp-sidebar-toc-empty`, `.jp-sidebar-component-title`, and `.jp-sidebar-toc-top-link` do not count as content
+- custom components can explicitly set `data-jp-sidebar-empty="true"` or `"false"`; otherwise a conservative visible-content fallback is used
+
+### Dynamic updates
+
+Sidebar content is observed after rendering. Content added or removed by a page or SPA automatically re-evaluates availability. For unusual asynchronous flows that mutate content outside the sidebar component DOM, call:
+
+```javascript
+jPulse.UI.sidebars.refreshEmptyState('left');
+jPulse.UI.sidebars.refreshEmptyState('right');
+
+// Or refresh both sides; returns { left: boolean, right: boolean }
+const emptyState = jPulse.UI.sidebars.refreshEmptyState();
+```
+
+The framework default configuration enables `hideIfEmpty` for both sidebars. The fallback for an omitted setting is `false`.
 
 ---
 
@@ -419,6 +477,23 @@ function loadRoute(path) {
 
 **Note:** The sidebar system automatically observes `.jp-main` size changes via ResizeObserver. Manual `layoutAll()` calls are only needed when the container's min-height prevents natural resizing or when content changes don't trigger observation.
 
+### Empty-State Availability
+
+#### `refreshEmptyState(side)`
+Re-evaluate whether a sidebar has meaningful component content and apply `hideIfEmpty` availability.
+
+```javascript
+const leftIsEmpty = jPulse.UI.sidebars.refreshEmptyState('left');
+const rightIsEmpty = jPulse.UI.sidebars.refreshEmptyState('right');
+
+// Omit the side to refresh both. Returns an object keyed by side.
+const states = jPulse.UI.sidebars.refreshEmptyState();
+```
+
+Sidebar content mutations are normally detected automatically. Use this API only for unusual asynchronous rendering flows that do not mutate the sidebar component DOM. The refresh preserves the user's saved open/closed state and width.
+
+See [Hide Empty Sidebars](#hide-empty-sidebars) for component-aware empty semantics.
+
 ### Page Preferred State
 
 Pages can request a preferred sidebar state (e.g., docs pages prefer left sidebar open). Users can disable programmatic toggle in localStorage.
@@ -689,6 +764,7 @@ sidebar: {
         initState: 'closed',
         width: 250,
         behavior: 'reflow',
+        hideIfEmpty: true,
         components: ['sidebar.pageComponentLeft']
     },
     right: {
@@ -697,6 +773,7 @@ sidebar: {
         initState: 'closed',
         width: 300,
         behavior: 'overlay',
+        hideIfEmpty: true,
         components: ['sidebar.toc']
     }
 }

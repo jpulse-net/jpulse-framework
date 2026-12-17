@@ -3,8 +3,8 @@
  * @tagline         Sidebar component library
  * @description     Reusable sidebar components for left and right sidebars - W-068
  * @file            webapp/view/components/jpulse-sidebars.tmpl
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -13,7 +13,7 @@
 --}}
 
 {{#component "sidebar.siteNav"}}
-    <nav class="jp-sidebar-component jp-sidebar-nav" id="jp-sidebar-site-nav">
+    <nav class="jp-sidebar-component jp-sidebar-nav" id="jp-sidebar-site-nav" data-jp-sidebar-empty="true">
         <div class="jp-sidebar-component-title">{{i18n.view.pageDecoration.sidebar.components.siteNav.title}}</div>
         {{!-- Site navigation structure populated by JavaScript --}}
     </nav>
@@ -22,9 +22,14 @@
         const navEl = document.getElementById('jp-sidebar-site-nav');
         if (!navEl) return;
 
+        const setEmptyState = (isEmpty) => {
+            navEl.setAttribute('data-jp-sidebar-empty', isEmpty ? 'true' : 'false');
+        };
+
         // Get navigation structure and current context
         const navStructure = window.jPulseNavigation?.site;
         if (!navStructure || Object.keys(navStructure).length === 0) {
+            setEmptyState(true);
             const titleEl = navEl.querySelector('.jp-sidebar-component-title');
             if (titleEl) {
                 titleEl.insertAdjacentHTML('afterend', `<div class="jp-sidebar-empty">{{i18n.view.pageDecoration.sidebar.components.siteNav.noNavigation}}</div>`);
@@ -135,12 +140,11 @@
                 });
             }
 
-            // Render all navigation items
-            let navHTML = '<ul class="jp-sidebar-nav-list">';
-            Object.entries(mergedNavStructure).forEach(([key, item]) => {
-                navHTML += renderNavItem(item, key);
-            });
-            navHTML += '</ul>';
+            // Render all navigation items; role/hidden filtering can produce empty strings
+            const navItems = Object.entries(mergedNavStructure)
+                .map(([key, item]) => renderNavItem(item, key))
+                .filter(itemHTML => itemHTML.trim() !== '');
+            const navHTML = '<ul class="jp-sidebar-nav-list">' + navItems.join('') + '</ul>';
 
             // Remove existing nav list if present
             const existingNav = navEl.querySelector('.jp-sidebar-nav-list');
@@ -148,14 +152,17 @@
                 existingNav.remove();
             }
 
-            // Insert nav after title (title already exists in DOM from template)
+            // Insert nav after title only when at least one visible item rendered
             const titleEl = navEl.querySelector('.jp-sidebar-component-title');
-            if (titleEl) {
-                titleEl.insertAdjacentHTML('afterend', navHTML);
-            } else {
-                // Fallback: if title not found, insert at beginning
-                navEl.insertAdjacentHTML('afterbegin', navHTML);
+            if (navItems.length > 0) {
+                if (titleEl) {
+                    titleEl.insertAdjacentHTML('afterend', navHTML);
+                } else {
+                    // Fallback: if title not found, insert at beginning
+                    navEl.insertAdjacentHTML('afterbegin', navHTML);
+                }
             }
+            setEmptyState(navItems.length === 0);
         };
 
         // Initial render
@@ -195,9 +202,9 @@
 
 {{#component "sidebar.toc"}}
     {{#if appConfig.view.pageDecoration.sidebar.components.toc.selector}}
-    <div class="jp-sidebar-component jp-sidebar-toc" id="jp-sidebar-toc" data-selector="{{appConfig.view.pageDecoration.sidebar.components.toc.selector}}">
+    <div class="jp-sidebar-component jp-sidebar-toc" id="jp-sidebar-toc" data-selector="{{appConfig.view.pageDecoration.sidebar.components.toc.selector}}" data-jp-sidebar-empty="true">
     {{else}}
-    <div class="jp-sidebar-component jp-sidebar-toc" id="jp-sidebar-toc">
+    <div class="jp-sidebar-component jp-sidebar-toc" id="jp-sidebar-toc" data-jp-sidebar-empty="true">
     {{/if}}
         {{!-- Always show the "Table of Contents" heading --}}
         <div class="jp-sidebar-component-title">{{i18n.view.pageDecoration.sidebar.components.toc.title}}</div>
@@ -222,6 +229,10 @@
         // Exclude headings inside explicitly ignored containers.
         // Use this for heading-based demos where headings must exist (for anchor demo) but should not appear in the TOC.
         const ignoreSelector = '.jp-toc-ignore, [data-toc-ignore="true"]';
+
+        const setEmptyState = (isEmpty) => {
+            tocEl.setAttribute('data-jp-sidebar-empty', isEmpty ? 'true' : 'false');
+        };
 
         // Function to generate TOC
         const generateToc = () => {
@@ -257,10 +268,15 @@
             const emptyEl = tocEl.querySelector('#jp-sidebar-toc-empty');
 
             if (headings.length === 0) {
-                // Show empty message
+                // Show empty message and remove any stale TOC from previous content
+                const staleNav = tocEl.querySelector('.jp-sidebar-toc-nav');
+                if (staleNav) {
+                    staleNav.remove();
+                }
                 if (emptyEl) {
                     emptyEl.classList.remove('jp-hidden');
                 }
+                setEmptyState(true);
                 return;
             }
 
@@ -403,6 +419,7 @@
                 // Fallback: if title not found, insert at beginning
                 tocEl.insertAdjacentHTML('afterbegin', tocHTML);
             }
+            setEmptyState(false);
 
             // Store headings array for scroll tracking (use original headings, not normalized)
             const headingsArray = normalizedHeadings.map(item => item.heading);
@@ -506,7 +523,7 @@
 {{/component}}
 
 {{#component "sidebar.pageComponentLeft"}}
-    <div class="jp-sidebar-component jp-sidebar-page-component jp-sidebar-page-component-left jp-sidebar-page-component-empty" data-sidebar-component="pageComponent" id="jp-sidebar-page-component-left">
+    <div class="jp-sidebar-component jp-sidebar-page-component jp-sidebar-page-component-left jp-sidebar-page-component-empty" data-sidebar-component="pageComponent" data-jp-sidebar-empty="true" id="jp-sidebar-page-component-left">
         {{!-- Skeleton - provides real estate for page/SPA to populate the left sidebar --}}
         {{!-- Can be initialized via jPulse.UI.sidebars.initComponent() --}}
         {{!-- Hidden by default (via CSS class), shown when content is added --}}
@@ -514,7 +531,7 @@
 {{/component}}
 
 {{#component "sidebar.pageComponentRight"}}
-    <div class="jp-sidebar-component jp-sidebar-page-component jp-sidebar-page-component-right jp-sidebar-page-component-empty" data-sidebar-component="pageComponent" id="jp-sidebar-page-component-right">
+    <div class="jp-sidebar-component jp-sidebar-page-component jp-sidebar-page-component-right jp-sidebar-page-component-empty" data-sidebar-component="pageComponent" data-jp-sidebar-empty="true" id="jp-sidebar-page-component-right">
         {{!-- Skeleton - provides real estate for page/SPA to populate the right sidebar --}}
         {{!-- Can be initialized via jPulse.UI.sidebars.initComponent() --}}
         {{!-- Hidden by default (via CSS class), shown when content is added --}}

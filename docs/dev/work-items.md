@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.30
+# jPulse Docs / Dev / Work Items v2.0.31
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -13621,15 +13621,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 - notes:
   - plugin tests (`npm test` in `plugins/edit-markdown`) before publish; rebuild the bundle with `bash bin/build-assets` if sources changed
 
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-297, v2.0.30, 2026-12-15: plugins: preventDisable runtime enforcement; bundled plugin sync policy
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - fix `npx jpulse update` reinstalling admin-deleted bundled sample plugins
@@ -13677,11 +13670,106 @@ This is the doc to track jPulse Framework work items, arranged in three sections
 
 
 
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-298, v2.0.31, 2026-12-16: view: sidebar hideIfEmpty; headings with floating copy anchors
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - hide sidebars automatically when they have no meaningful content, so pages without page-specific sidebar content do not show unusable sidebar chrome
+  - keep sidebar interaction mode independent from content availability: `hideIfEmpty` must compose with `toggle`, `always`, and `hover` modes
+  - align heading text flush left by removing framework-added heading indentation
+  - keep heading copy anchors usable when headings are inside cards, panels, or nested containers with `overflow: hidden`
+- prerequisits:
+  - W-068: sidebar system
+  - W-118: heading anchor links
+  - W-123: sidebar hover mode and auto-close behavior
+  - W-159: per-page sidebar disable support
+- rationale:
+  - `sidebar.pageComponentLeft` and `sidebar.pageComponentRight` are intentional empty skeletons on pages that do not populate them; showing toggle/hover affordances for those empty skeletons creates noise and implies nonexistent functionality
+  - sidebar `mode` describes interaction behavior, while content availability is an orthogonal concern; a boolean per-sidebar setting is better DX than a new mode or a hybrid string value for `enabled`
+  - the current heading anchor implementation compensates for the absolutely positioned icon with `padding-left` on all headings plus several markdown-specific negative-left overrides, causing visible misalignment and fragile positioning
+  - an absolutely positioned anchor child cannot escape clipping by `overflow: hidden` ancestors; nested clipping containers make this worse
+  - because only one heading anchor is active at a time, a singleton fixed-position visual element high in the DOM can overlay enclosing containers without being clipped
+- features:
+  - sidebar configuration:
+    - add per-sidebar boolean `hideIfEmpty` for left and right sidebars
+    - `enabled` remains a strict boolean; `enabled: false` wins over all conditional visibility behavior
+    - when `hideIfEmpty` is true and no meaningful content exists, hide or deactivate the complete sidebar affordance: panel, separator, toggle button, hover zone, mobile swipe-open behavior, and layout/reflow impact
+    - unavailable sidebar chrome uses `display: none` rather than inherited `visibility: hidden`, avoiding circular visibility-based empty detection when content later appears
+    - when meaningful content exists, behavior is exactly the configured `mode`; do not alter the user's stored open/closed state
+    - framework default config opts in with `hideIfEmpty: true` for both the left and right sidebars
+    - omitted-setting fallback remains `false`
+  - sidebar empty detection:
+    - use component-aware emptiness detection rather than naive `textContent` checks
+    - empty page component skeletons do not count as content
+    - a TOC shell with no heading items does not count as content
+    - site navigation with no rendered navigation items does not count as content
+    - custom components can use the same `data-jp-sidebar-empty` marker/convention; unknown components use a conservative visible-content fallback
+    - re-evaluate dynamically with a MutationObserver because sidebar content is populated client-side and can change during SPA navigation
+    - provide the public refresh API `jPulse.UI.sidebars.refreshEmptyState(side)` for pages with unusual asynchronous content flows
+    - moving in/out of the empty state must not erase the user's saved sidebar width or open/closed state
+  - heading layout and copy anchors:
+    - remove framework-added `padding-left` from `h1`-`h6` and markdown headings; do not globally reset page-specific margins
+    - preserve the existing copy-link behavior: update URL hash, smooth-scroll to the heading, copy the absolute link to the clipboard, and show the existing i18n toast feedback
+    - preserve visually hidden per-heading anchor links in DOM order for keyboard and screen-reader access
+    - when a heading is hovered or its semantic anchor receives focus, position a singleton visual copy anchor near the heading using the heading's viewport rectangle
+    - the singleton visual anchor is appended high in the DOM and uses `position: fixed`, allowing it to overlap enclosing cards/panels without being clipped by nested `overflow: hidden` containers
+    - only one visual anchor can be active at a time
+    - align the visual anchor outside the left boundary/gutter of the heading row with a 4px horizontal gap; centered headings keep the anchor at the left end of the heading row
+    - align the visual anchor vertically with the first visual line of heading text, measured through DOM Range geometry so wrapped headings do not center the control across the whole heading box
+    - use a flat Lucide-style inline SVG link icon with `stroke="currentColor"` as the framework default; `app.conf` intentionally omits the icon key so the client default is single-sourced, while sites can override it with text or trusted HTML/SVG
+    - use tab-aligned hover/focus colors: normal theme secondary text, primary text and border, and tertiary background on hover/focus
+    - use a z-index around 890 so the visual anchor is above ordinary content/cards but below sidebar chrome, menus, dropdowns, floating panels, and dialogs
+    - hide/deactivate the singleton on pointer leave, focus loss, mouse/touch movement elsewhere, window or nested-scroll-container scroll, resize, window blur, page navigation, or content replacement; reuse the singleton element rather than repeatedly destroying it
+    - delegate activation from the singleton visual proxy to the real per-heading semantic anchor so copy, hash, scroll, and toast behavior remain single-sourced
+    - continue excluding headings inside `.jp-dialog`, `.jp-float-panel`, and `[contenteditable="true"]`
+    - preserve Unicode-safe heading ID generation and conflict handling
+    - support touch activation and outside-touch cleanup; clamp floating-anchor positioning inside the viewport for narrow screens
+- deliverables:
+  - `webapp/app.conf`:
+    - documented `hideIfEmpty` sidebar settings, enabled for left and right in the framework default config
+    - heading-anchor icon intentionally omitted so the client-side flat SVG default applies
+  - `webapp/view/jpulse-common.js`:
+    - sidebar availability/empty-state detection, mutation handling, control gating, and public refresh API
+    - heading-anchor singleton lifecycle, positioning, copy behavior, keyboard/focus integration, scroll/resize cleanup, and SPA reinitialization support
+  - `webapp/view/jpulse-common.css`:
+    - hidden/deactivated sidebar chrome styles
+    - removal of heading padding and obsolete hard-coded negative-left anchor offsets
+    - visually hidden semantic heading anchors and fixed singleton visual anchor styling/z-index
+  - `webapp/view/jpulse-footer.tmpl`:
+    - remove or replace the current ad hoc empty-sidebar check with the sidebar system's first-class availability handling
+  - `webapp/view/components/jpulse-sidebars.tmpl`:
+    - component-aware empty-state markers/behavior for page components, TOC, and site navigation
+  - `webapp/tests/unit/utils/jpulse-ui-sidebars.test.js`:
+    - sidebar empty detection, markers, dynamic mutation handling, mode compatibility, control/layout gating, state preservation, custom component semantics, and `hideIfEmpty: false` coverage
+  - `webapp/tests/unit/utils/jpulse-ui-heading-anchors.test.js`:
+    - heading-anchor singleton lifecycle, first-line and 4px-gap positioning, flat SVG default, copy delegation, keyboard focus, clipping-safe positioning inputs, scroll/mouse/touch/window cleanup, content replacement, and CSS regression coverage
+  - `webapp/view/jpulse-examples/ui-widgets.shtml`:
+    - corrected heading-anchor configuration example and flat-SVG default note
+  - `docs/sidebars.md`:
+    - document `hideIfEmpty`, empty semantics, dynamic behavior, and interaction with modes/mobile
+  - `docs/jpulse-ui-reference.md`, `docs/sidebar-components.md`, `docs/style-reference.md`, and `docs/site-customization.md`:
+    - document the sidebar API addition, empty marker contract, updated heading-anchor behavior, default SVG icon, positioning, and visual highlight treatment
+  - `docs/CHANGELOG.md`:
+    - user-facing feature description, with release/version tokens left to the release flow
+- notes:
+  - do not introduce `mode: 'auto-hide'`; content availability and interaction mode are orthogonal
+  - do not make `enabled` a boolean/string hybrid; keep it boolean and add `hideIfEmpty`
+  - do not wrap headings in extra structural divs; that can break child/sibling selectors, markdown structure, and margin behavior
+  - targeted CSS may still override clipping in simple cases, but the singleton overlay is the architectural fix for nested `overflow: hidden` containers
+  - verification completed: focused sidebar/heading suites pass 54/54; full `npm test` passes 4641/4642 with 1 skipped; browser verification covered docs pages with sidebar content, simple pages with an empty hidden left sidebar, dynamic empty/non-empty sidebar transitions, flush-left and wrapped headings, first-line anchor alignment, clipping card boundaries, copy/hash behavior, keyboard focus, scroll hiding, and window blur/focus cleanup
+
+
+
+
+
 ### Pending
 
 - sidebar: auto-hide left sidebar if not used (only show in doc pages & other pages that have left sidebar content; no change in on/off toggle when sidebar has content)
 - headings: left align (no left margin), show on-hover anchor copy over enclosing div
-- lucide icons: as plugin or in core; needs custom set for jpulse, and site
+- W-300 lucide icons: as plugin or in core; needs custom set for jpulse, and site
 - user model: exclude secrets like TOTP secret, mfa backup codes, etc from log
 
 ai pending:
@@ -13706,9 +13794,9 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-297, v2.0.30, 2026-12-15
+- assume W-298, v2.0.31, 2026-12-16
 - review tt-git-diff.txt for accuracy and completness of work item
-- if needed, update features & deliverables in work item to document work done (don't change status, don't make any other changes to this file)
+- if needed, update this work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
 - update commit-message.txt, following the same format (don't commit)
 - append to ai-log.txt
@@ -13727,12 +13815,12 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.30 2026-12-15
+node bin/bump-version.js 2.0.31 2026-12-16
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.30; git push origin main --tags
+git tag v2.0.31; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown

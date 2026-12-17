@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Plugin Architecture v2.0.30
+# jPulse Docs / Plugins / Plugin Architecture v2.0.31
 
 Understanding how the jPulse plugin system works under the hood.
 
@@ -278,7 +278,7 @@ This precedence applies to file and directory resolution only. Concatenated file
 The flag has two coordinated meanings:
 
 - Runtime protection: the disable API rejects the plugin with a clear error, and the admin plugins page greys out its disable button. Enable is unaffected. Uninstall or manual deletion outside the normal UI is a destructive admin act and is not blocked by the flag.
-- Update ownership: for a plugin bundled with the framework package, the same flag marks it as framework-managed infrastructure subject to update-time force-sync. The update command owns the detailed synchronization policy.
+- Distribution ownership: for a plugin bundled with the framework package, the same flag marks it as framework-managed infrastructure. Configure installs it when missing without overwriting an existing directory; update force-syncs it, refreshing present copies and restoring missing ones.
 
 Site-specific overrides belong in `site/webapp/`; they are never written to framework-managed plugin directories.
 

@@ -1,4 +1,4 @@
-# jPulse Docs / Sidebar Components Guide v2.0.30
+# jPulse Docs / Sidebar Components Guide v2.0.31
 
 Guide to creating custom sidebar components for the jPulse Framework.
 
@@ -116,6 +116,41 @@ site/webapp/view/components/site-sidebars.tmpl.tmpl
 4. **Execution** (browser loads page):
    - `<script>` tags in component execute
    - `jPulse.dom.ready()` callbacks fire after DOM ready
+
+---
+
+## Empty-State Integration
+
+Sidebars configured with `hideIfEmpty: true` use component-aware empty detection. A component can explicitly report whether it has meaningful content with `data-jp-sidebar-empty`:
+
+```html
+<div class="jp-sidebar-component site-sidebar-example"
+     data-jp-sidebar-empty="true">
+```
+
+- `"true"`: the component is empty and does not make the sidebar available
+- `"false"`: the component has meaningful content and makes the sidebar available
+- omitted: the framework uses a conservative visible-content fallback
+
+The fallback ignores framework shell/help elements such as `.jp-sidebar-component-title`, `.jp-sidebar-empty`, `.jp-sidebar-toc-empty`, and `.jp-sidebar-toc-top-link`. Visible text, controls, images, and other meaningful rendered content count as content.
+
+For asynchronous components, update the marker whenever rendering completes:
+
+```javascript
+const setEmptyState = (isEmpty) => {
+    container.setAttribute('data-jp-sidebar-empty', isEmpty ? 'true' : 'false');
+};
+
+setEmptyState(true);
+const response = await fetch('/api/example/items');
+const data = await response.json();
+listEl.innerHTML = renderItems(data.items);
+setEmptyState(!data.items || data.items.length === 0);
+```
+
+The sidebar system observes component DOM mutations and normally refreshes availability automatically. If content is rendered through an unusual external flow, call `jPulse.UI.sidebars.refreshEmptyState('left')` or `refreshEmptyState('right')` after the update.
+
+The built-in page component skeletons synchronize this marker automatically when populated through `jPulse.UI.sidebars.initComponent()` or the returned component handle.
 
 ---
 

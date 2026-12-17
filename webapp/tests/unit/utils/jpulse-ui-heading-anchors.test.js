@@ -3,8 +3,8 @@
  * @tagline         Unit Tests for jPulse.UI.headingAnchors (W-118)
  * @description     Tests for heading anchor links feature: slugify, ID generation, link creation
  * @file            webapp/tests/unit/utils/jpulse-ui-heading-anchors.test.js
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -83,6 +83,8 @@ if (window.jPulse?.UI?.toast) {
     window.jPulse.UI.toast.show = jest.fn();
 }
 
+const defaultHeadingAnchorIcon = window.jPulse.UI.headingAnchors._config.icon;
+
 describe('jPulse.UI.headingAnchors (W-118)', () => {
 
     beforeEach(() => {
@@ -106,7 +108,7 @@ describe('jPulse.UI.headingAnchors (W-118)', () => {
         window.jPulse.UI.headingAnchors._config = {
             enabled: true,
             levels: [1, 2, 3, 4, 5, 6],
-            icon: '🔗'
+            icon: defaultHeadingAnchorIcon
         };
         window.jPulse.UI.headingAnchors._initialized = false;
     });
@@ -238,16 +240,19 @@ describe('jPulse.UI.headingAnchors (W-118)', () => {
     });
 
     describe('Anchor link creation (_addLinks)', () => {
-        test('should create anchor links for headings with IDs', () => {
+        test('should create anchor links with the default flat SVG icon', () => {
             document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
 
-            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1], icon: '🔗' });
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
 
             const anchor = document.querySelector('.heading-anchor');
             expect(anchor).toBeTruthy();
             // In JSDOM, href resolves to full URL, so check getAttribute instead
             expect(anchor.getAttribute('href')).toBe('#test-heading');
-            expect(anchor.innerHTML).toBe('🔗');
+            const svg = anchor.querySelector('svg');
+            expect(svg).toBeTruthy();
+            expect(svg.getAttribute('stroke')).toBe('currentColor');
+            expect(svg.getAttribute('aria-hidden')).toBe('true');
         });
 
         test('should use custom icon from config', () => {
@@ -429,6 +434,203 @@ describe('jPulse.UI.headingAnchors (W-118)', () => {
             const h2 = document.querySelector('h2');
             expect(h1.id).toBe('test');
             expect(h2.id).toBe(''); // h2 not in levels
+        });
+    });
+
+
+    describe('Singleton floating visual anchor', () => {
+        const showHeading = (heading, rect = {}) => {
+            heading.getBoundingClientRect = jest.fn().mockReturnValue({
+                left: 100,
+                top: 50,
+                width: 400,
+                height: 32,
+                right: 500,
+                bottom: 82,
+                ...rect
+            });
+            heading.dispatchEvent(new window.MouseEvent('mouseenter', { bubbles: false }));
+        };
+
+        test('creates the singleton lazily on heading hover with accessibility proxy attributes', () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            expect(document.getElementById('jp-heading-anchor-floating')).toBeNull();
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+
+            const floating = document.getElementById('jp-heading-anchor-floating');
+            expect(floating).toBeTruthy();
+            expect(floating.tagName).toBe('BUTTON');
+            expect(floating.getAttribute('aria-hidden')).toBe('true');
+            expect(floating.tabIndex).toBe(-1);
+            expect(floating.classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+            expect(floating.getAttribute('data-heading-id')).toBe('test-heading');
+            expect(floating.querySelector('svg')).toBeTruthy();
+            expect(floating.querySelector('svg').getAttribute('stroke')).toBe('currentColor');
+            expect(floating.style.left).toBe('68px'); // 100 - fallback width 28 - 4px gap
+            expect(floating.style.top).toBe('54px');  // heading-box fallback center when jsdom has no layout
+        });
+
+        test('uses a small horizontal gap and aligns to the first text line', () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            const headingTextNode = Array.from(heading.childNodes)
+                .find(node => node.nodeType === 3 && node.textContent.trim());
+            const range = {
+                selectNode: jest.fn(),
+                getClientRects: jest.fn().mockReturnValue([{
+                    left: 100,
+                    top: 58,
+                    width: 180,
+                    height: 20,
+                    right: 280,
+                    bottom: 78
+                }]),
+                detach: jest.fn()
+            };
+            const createRangeSpy = jest.spyOn(document, 'createRange').mockReturnValue(range);
+
+            try {
+                showHeading(heading, { height: 80 });
+
+                const floating = document.getElementById('jp-heading-anchor-floating');
+                expect(range.selectNode).toHaveBeenCalledWith(headingTextNode);
+                expect(floating.style.left).toBe('68px');
+                expect(floating.style.top).toBe('56px'); // 58 + (20 - 24) / 2, not the full wrapped-box center
+            } finally {
+                createRangeSpy.mockRestore();
+            }
+        });
+
+        test('only one heading is active at a time', () => {
+            document.body.innerHTML = '<h1 id="first">First</h1><h2 id="second">Second</h2>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1, 2] });
+
+            const first = document.querySelector('h1');
+            const second = document.querySelector('h2');
+            showHeading(first);
+            showHeading(second, { left: 140, top: 120 });
+
+            const floating = document.getElementById('jp-heading-anchor-floating');
+            expect(document.querySelectorAll('#jp-heading-anchor-floating').length).toBe(1);
+            expect(floating.getAttribute('data-heading-id')).toBe('second');
+        });
+
+        test('clicking the singleton proxies to the real semantic anchor copy behavior', async () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+
+            const floating = document.getElementById('jp-heading-anchor-floating');
+            floating.click();
+            await new Promise(resolve => setTimeout(resolve, 10));
+
+            expect(navigator.clipboard.writeText).toHaveBeenCalledWith('http://localhost:8080/#test-heading');
+        });
+
+        test('keyboard focus on the semantic anchor shows the visual proxy', () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const anchor = document.querySelector('.heading-anchor');
+            anchor.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+
+            const floating = document.getElementById('jp-heading-anchor-floating');
+            expect(floating.classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+            expect(floating.getAttribute('data-heading-id')).toBe('test-heading');
+        });
+
+        test('capture-phase scroll hides the singleton', () => {
+            document.body.innerHTML = '<div class="scroll-container"><h1 id="test-heading">Test Heading</h1></div>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+
+            document.querySelector('.scroll-container').dispatchEvent(new window.Event('scroll'));
+
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(false);
+        });
+
+        test('mouse movement outside the active heading hides the singleton', async () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1><p>Elsewhere</p>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+
+            document.querySelector('p').dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true }));
+            await new Promise(resolve => setTimeout(resolve, 150));
+
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(false);
+        });
+
+        test('touch outside the active heading hides the singleton', async () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1><p>Elsewhere</p>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+
+            document.querySelector('p').dispatchEvent(new window.TouchEvent('touchstart', { bubbles: true }));
+            await new Promise(resolve => setTimeout(resolve, 150));
+
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(false);
+        });
+
+        test('window blur hides the singleton', () => {
+            document.body.innerHTML = '<h1 id="test-heading">Test Heading</h1>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+
+            window.dispatchEvent(new window.Event('blur'));
+
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(false);
+        });
+
+        test('content replacement hides the singleton when the active heading is removed', async () => {
+            document.body.innerHTML = '<div id="content"><h1 id="test-heading">Test Heading</h1></div>';
+            window.jPulse.UI.headingAnchors.init({ enabled: true, levels: [1] });
+
+            const heading = document.querySelector('h1');
+            showHeading(heading);
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(true);
+
+            document.getElementById('content').innerHTML = '<p>Replacement</p>';
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            expect(document.getElementById('jp-heading-anchor-floating').classList.contains('jp-heading-anchor-floating-active')).toBe(false);
+        });
+
+        test('heading anchor CSS is flush-left and the floating layer stays below sidebar chrome', () => {
+            const cssPath = path.join(process.cwd(), 'webapp/view/jpulse-common.css');
+            const css = fs.readFileSync(cssPath, 'utf8');
+            const start = css.indexOf('W-118: Heading Anchor Links');
+            const end = css.indexOf('W-068: Sidebar System', start);
+            const block = css.slice(start, end);
+
+            expect(block).not.toContain('padding-left: 0.5em');
+            expect(block).not.toContain('padding-left: 0.1em');
+            expect(block).not.toContain('left: -0.8em');
+            expect(block).not.toContain('left: -1.5em');
+            expect(block).toMatch(/z-index:\s*890/);
+            expect(block).toContain('clip-path: inset(50%)');
+            expect(block).toContain('.jp-heading-anchor-floating svg');
+            expect(block).toContain('color: var(--jp-theme-text-secondary, #666)');
+            expect(block).toContain('color: var(--jp-theme-color-primary, #007acc)');
         });
     });
 

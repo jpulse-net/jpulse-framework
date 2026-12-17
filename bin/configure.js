@@ -4,8 +4,8 @@
  * @tagline         Interactive site configuration and deployment setup CLI tool
  * @description     Creates and configures jPulse sites with smart detection (W-054)
  * @file            bin/configure.js
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'url';
 import { CONFIG_REGISTRY, buildCompleteConfig, expandAllVariables } from './config-registry.js';
 import { ensureSiteGitignore } from './site-gitignore.js';
 import { copySiteExamples } from './site-examples-init.js';
-import { installBundledSamplePlugins } from './bundled-plugins.js';
+import { installBundledPluginsOnConfigure } from './bundled-plugins.js';
 import { initializeSiteTests, wireSiteTestPackage } from './site-test-init.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -907,16 +907,22 @@ function copySiteTemplates(config, frameworkVersion, deploymentType) {
         expand: expandAllVariables
     });
 
-    // Install bundled sample plugins once; existing plugin directories are left alone
-    const samplePluginResult = installBundledSamplePlugins({
+    // Install bundled plugins once; existing plugin directories are left alone
+    const bundledPluginResult = installBundledPluginsOnConfigure({
         frameworkRoot: packageRoot,
         siteRoot: process.cwd()
     });
-    const installedSamples = samplePluginResult.results
-        .filter(result => result.action === 'installed')
+    const installedSamples = bundledPluginResult.results
+        .filter(result => result.action === 'installed' && !result.preventDisable)
+        .map(result => result.name);
+    const installedInfrastructure = bundledPluginResult.results
+        .filter(result => result.action === 'installed' && result.preventDisable)
         .map(result => result.name);
     if (installedSamples.length > 0) {
         console.log(`🔌 Installed bundled sample plugin(s): ${installedSamples.join(', ')}`);
+    }
+    if (installedInfrastructure.length > 0) {
+        console.log(`🔌 Installed bundled infrastructure plugin(s): ${installedInfrastructure.join(', ')}`);
     }
 
     // Copy jpulse-common templates (W-098 append mode)

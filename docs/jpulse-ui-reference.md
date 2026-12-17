@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.30
+# jPulse Docs / jPulse.UI Widget Reference v2.0.31
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -516,7 +516,7 @@ Where a panel is painted and where the keyboard goes are separate. A click on a 
 - **N-panel stack**: adding a third panel needs no new code
 - **Mobile sheet**: 4px plus left/right safe-area, `heightRatio` of the safe viewport, lifted by `safe-area-inset-bottom`; group-scoped `exclusive` also holds on viewport resize (front-most survives)
 - **Keyboard**: a click or Tab raises the panel that received it. A field keeps the caret. Blank chrome focuses the panel root so the arrow keys can nudge it. Escape closes the panel that contains focus. An open menu inside the panel takes the first Escape. Focus outside every panel leaves Escape alone. An open dialog still takes Escape
-- **Accessibility**: consumer supplies `role="dialog"` and a label; the widget sets the close-button and resize-handle labels from i18n. Headings inside `.jp-float-panel` and `.jp-dialog` do not get heading-anchor 🔗 icons
+- **Accessibility**: consumer supplies `role="dialog"` and a label; the widget sets the close-button and resize-handle labels from i18n. Headings inside `.jp-float-panel` and `.jp-dialog` do not get heading-anchor copy icons
 
 ---
 
@@ -1700,8 +1700,10 @@ GitHub-style anchor links automatically added to all headings (h1-h6) across all
 - **Automatic**: Works on all pages (Markdown docs, Handlebars templates, dynamic content)
 - **GitHub-Compatible**: Follows GitHub's heading anchor algorithm
 - **Unicode Support**: Preserves non-English characters (Japanese, Chinese, etc.)
-- **Configurable**: Enable/disable, customize heading levels, change icon
-- **Accessible**: ARIA labels, keyboard navigable, screen reader friendly
+- **Configurable**: Enable/disable, customize heading levels, replace the default flat SVG link icon
+- **Flush-Left Headings**: Heading text keeps its natural alignment; no framework-added left indentation
+- **Clipping-Safe Visual Control**: The visible copy button is a singleton fixed-position element that can overlap cards and panels without being clipped by nested `overflow: hidden` containers
+- **Accessible**: Visually hidden per-heading links preserve keyboard and screen-reader access
 
 ### Basic Usage
 
@@ -1711,10 +1713,12 @@ The feature is **automatic** - no code required! Just use headings in your conte
 <h2>My Section Title</h2>
 ```
 
-Users will see a 🔗 icon on hover that:
+Users will see a flat link copy control just outside the left boundary of the heading on hover, with a 4px gap and vertically centered on the first line of heading text. The icon inherits the control color, so it changes to the theme primary color when the button is highlighted. Clicking it:
 - Updates the URL with the anchor link
 - Copies the full URL to clipboard
 - Shows a success toast notification
+
+Only one visual copy control is active at a time. For wrapped headings, it remains aligned with the first text row rather than the vertical center of the whole heading box. It hides when the pointer or focus leaves the heading, when scrolling occurs in the page or a nested scroll container, on resize/navigation, and when the underlying content is replaced. The real per-heading anchor links remain in DOM order as visually hidden semantic controls, so keyboard and screen-reader users can still activate the same copy behavior.
 
 ![Heading anchor link in action](./images/anchor-link-on-hover-700.png)
 
@@ -1746,7 +1750,7 @@ view: {
             headingAnchors: {
                 enabled: true,                  // Enable/disable feature
                 levels: [1, 2, 3, 4, 5, 6],     // Which heading levels (all by default)
-                icon: '🔗'                      // Link icon (default: 🔗)
+                // icon omitted: default is a flat SVG link icon using currentColor
             }
         }
     }
@@ -1785,7 +1789,7 @@ view: {
     jPulse: {
         UI: {
             headingAnchors: {
-                icon: '#'  // Use # instead of 🔗
+                icon: '#'  // Use # instead of the default SVG icon
             }
         }
     }
@@ -1802,9 +1806,9 @@ Manually initialize heading anchors (usually automatic).
 - `options` (object): Configuration options
   - `enabled` (boolean): Enable/disable feature (default: `true`)
   - `levels` (number[]): Heading levels to process (default: `[1,2,3,4,5,6]`)
-  - `icon` (string): Icon to display (default: `'🔗'`)
+  - `icon` (string): Trusted text or HTML/SVG markup to display (default: flat SVG link icon)
 
-Headings inside `.jp-float-panel` and `.jp-dialog` are skipped — a panel or dialog title is not a document section.
+Headings inside `.jp-float-panel`, `.jp-dialog`, and `[contenteditable="true"]` content are skipped — a panel or dialog title is not a document section, and editor content must not be mutated by the framework.
 
 **Example:**
 ```javascript
@@ -1818,9 +1822,9 @@ jPulse.UI.headingAnchors.init({ levels: [1, 2] });
 ### Accessibility
 
 - **ARIA Labels**: Descriptive labels for screen readers (`Link to [heading text]`)
-- **Keyboard Navigation**: Anchor links are focusable
-- **Visual Feedback**: Hover states and target highlighting (yellow flash on navigation)
-- **Screen Reader Friendly**: Semantic HTML structure
+- **Keyboard Navigation**: Visually hidden semantic anchor links remain focusable in normal DOM order; focusing one shows the visual copy control for that heading
+- **Visual Feedback**: Singleton copy control on hover/focus and target highlighting (yellow flash on navigation)
+- **Screen Reader Friendly**: Semantic per-heading links remain part of the document structure
 
 ### Browser Support
 
@@ -1862,7 +1866,8 @@ The sidebar system provides left/right sidebars with multiple display modes, com
 
 **Features:**
 - Left and right sidebar support
-- Two display modes: 'toggle' (user controls) and 'always' (always visible)
+- Display modes: 'toggle' (user controls), 'always' (always visible), and 'hover' (desktop hover-to-open)
+- Optional `hideIfEmpty` availability for pages without meaningful sidebar content
 - Built-in components: site navigation, table of contents, page-specific content
 - Responsive design (desktop reflow/overlay, mobile fixed overlay)
 - User preferences (custom widths, programmatic toggle control)
@@ -1888,7 +1893,13 @@ const state = jPulse.UI.sidebars.getState('left');  // Returns 'open' or 'closed
 // Force layout recalculation
 jPulse.UI.sidebars.layoutAll();                     // Clears cache by default
 jPulse.UI.sidebars.layoutAll({ useCache: true });   // Reuse cache (performance optimization)
+
+// Re-evaluate hideIfEmpty availability after unusual async content flows
+jPulse.UI.sidebars.refreshEmptyState('left');       // Returns boolean empty state
+jPulse.UI.sidebars.refreshEmptyState();             // Refreshes both; returns { left, right }
 ```
+
+Sidebar content mutations are observed automatically, so `refreshEmptyState()` is rarely needed. When `hideIfEmpty` hides a sidebar, the user's saved width and open/closed state are preserved for when meaningful content appears.
 
 #### Page Preferred State
 

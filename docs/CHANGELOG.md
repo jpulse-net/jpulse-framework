@@ -1,6 +1,48 @@
-# jPulse Docs / Version History v2.0.30
+# jPulse Docs / Version History v2.0.31
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.31, W-298, 2026-12-16
+
+**Commit:** `W-298, v2.0.31, 2026-12-16: view: sidebar hideIfEmpty; headings with floating copy anchors`
+
+**FEATURE/BUGFIX RELEASE**: Sidebars can now hide themselves when they have no meaningful content, and heading copy anchors use a clipping-safe singleton visual control while heading text returns to natural flush-left alignment. A ride-along correction completes the v2.0.30 bundled-plugin policy so fresh sites receive missing infrastructure plugins during configure.
+
+**Objective**: Pages that do not populate sidebar page components previously exposed empty panels, separators, hover strips, and swipe affordances that implied unavailable functionality. Heading anchors also required framework-added left padding and hard-coded negative offsets, and absolutely positioned icons could be clipped by cards or panels with `overflow: hidden`. Separately, the v2.0.30 bundled-plugin policy still skipped infrastructure plugins during configure, so a fresh site would not receive a future infrastructure plugin such as `icons-jpulse` until its first framework update.
+
+**Key features**:
+- New per-sidebar `hideIfEmpty` boolean, orthogonal to `enabled` and `mode`. When active and empty, the complete sidebar affordance is hidden/deactivated: panel, separator/toggle, hover zone, mobile swipe-open behavior, and layout/reflow impact. The framework default configuration opts in for left and right sidebars; an omitted setting falls back to `false`
+- Component-aware empty detection distinguishes unpopulated page-component skeletons, a TOC shell without heading items, site navigation without rendered items, and custom component content. Framework shell/title/empty-message elements do not count as meaningful content
+- Sidebar availability updates dynamically as content changes in the browser or during SPA navigation. `jPulse.UI.sidebars.refreshEmptyState(side)` is available for unusual asynchronous rendering flows. Saved sidebar width and open/closed state are preserved across empty/non-empty transitions
+- Heading text is no longer indented by the anchor implementation. Per-heading anchor links remain in DOM order as visually hidden semantic controls for keyboard and screen-reader users
+- The visible heading copy control is one singleton fixed-position element high in the DOM, positioned just outside the active heading with a 4px horizontal gap and vertically aligned to the first line of heading text. Its default flat SVG link icon uses `currentColor`, with hover/focus colors aligned to tab highlighting. It can overlap enclosing cards/panels without being clipped by nested `overflow: hidden` containers, uses z-index 890 below sidebar chrome/menus/dialogs, copies the absolute heading URL, updates the hash, smooth-scrolls, and shows the existing toast feedback
+- The singleton hides on pointer or focus departure, page or nested-container scrolling, resize/navigation, window blur, and content replacement. Headings inside dialogs, float panels, and contenteditable regions remain excluded
+- Ride-along bundled-plugin correction: `npx jpulse configure` now installs missing `preventDisable` infrastructure plugins in addition to sample plugins. Configure still never overwrites an existing plugin directory; update remains the maintenance path that refreshes or restores infrastructure plugins, while sample deletion remains sticky across updates
+
+**Documentation**: `docs/sidebars.md`, `docs/sidebar-components.md`, `docs/jpulse-ui-reference.md`, `docs/style-reference.md`, `docs/site-customization.md`, `docs/plugins/plugin-architecture.md`, `docs/plugins/creating-plugins.md`
+
+**Files changed**:
+- `webapp/app.conf`: documented `hideIfEmpty` defaults for left and right sidebars; heading-anchor icon is omitted so the client-side flat SVG default applies
+- `webapp/view/jpulse-common.js`: sidebar empty-state detection, mutation-driven availability, public refresh API, mobile/layout gating, and singleton heading-anchor lifecycle/positioning
+- `webapp/view/jpulse-common.css`: unavailable sidebar chrome, flush-left heading anchors, visually hidden semantic links, fixed singleton styling, SVG sizing, and tab-aligned highlight colors
+- `webapp/view/jpulse-footer.tmpl`: first-class sidebar initialization without the legacy ad hoc empty check
+- `webapp/view/components/jpulse-sidebars.tmpl`: empty-state markers for page components, TOC, and site navigation
+- `webapp/tests/unit/utils/jpulse-ui-heading-anchors.test.js`: singleton lifecycle, first-line/gap positioning, default SVG icon rendering, click proxying, keyboard focus, scroll/mouse/touch/window cleanup, content replacement, and CSS regression coverage
+- `webapp/tests/unit/utils/jpulse-ui-sidebars.test.js`: empty detection, dynamic state preservation, toggle/hover/always compatibility, custom component semantics, and `hideIfEmpty: false` coverage
+- `webapp/view/jpulse-examples/ui-widgets.shtml`: corrected heading-anchor configuration example and flat-SVG default note
+- `bin/bundled-plugins.js`, `bin/configure.js`: configure-time install-if-missing handling for bundled infrastructure plugins, with separate sample/infrastructure output messaging
+- `webapp/tests/unit/bin/bundled-plugins.test.js`: configure installs missing infrastructure plugins and never overwrites existing infrastructure plugin directories, while sample behavior remains unchanged
+- `docs/sidebars.md`, `docs/sidebar-components.md`, `docs/jpulse-ui-reference.md`, `docs/style-reference.md`: sidebar and heading-anchor behavior documentation
+- `docs/site-customization.md`, `docs/plugins/plugin-architecture.md`, `docs/plugins/creating-plugins.md`: site customization and corrected configure/update ownership semantics for infrastructure plugins
+- `docs/dev/design/W-300-icon-library.md`: distribution design aligned with configure-time infrastructure installation
+- `docs/dev/work-items.md`: W-298
+- `docs/CHANGELOG.md`: this section
+
+**Release**:
+- Work Item: W-298
+- Version: v2.0.31
+- Release Date: 2026-12-16
 
 ________________________________________________
 ## v2.0.30, W-297, 2026-12-15

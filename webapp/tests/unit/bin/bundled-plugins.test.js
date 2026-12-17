@@ -3,8 +3,8 @@
  * @tagline         Tests data-driven bundled plugin install and update policy
  * @description     Uses isolated temporary framework and site roots; never changes the live site
  * @file            webapp/tests/unit/bin/bundled-plugins.test.js
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/webapp/tests/unit/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -17,7 +17,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-    installBundledSamplePlugins,
+    installBundledPluginsOnConfigure,
     listBundledPlugins,
     syncBundledPluginsOnUpdate
 } from '../../../../bin/bundled-plugins.js';
@@ -153,7 +153,7 @@ describe('bundled plugin sync policy', () => {
     });
 });
 
-describe('bundled sample plugin install during configure', () => {
+describe('bundled plugin install during configure', () => {
     let tempRoot;
     let frameworkRoot;
     let siteRoot;
@@ -175,7 +175,7 @@ describe('bundled sample plugin install during configure', () => {
         writeFrameworkPlugin(frameworkRoot, 'sample-two', { preventDisable: false });
         writeSitePlugin(siteRoot, 'sample-two', 'site-custom\n');
 
-        const result = installBundledSamplePlugins({ frameworkRoot, siteRoot });
+        const result = installBundledPluginsOnConfigure({ frameworkRoot, siteRoot });
         const byName = Object.fromEntries(result.results.map(entry => [entry.name, entry.action]));
 
         expect(byName).toEqual({
@@ -187,13 +187,37 @@ describe('bundled sample plugin install during configure', () => {
             .toBe('site-custom\n');
     });
 
-    test('does not install infrastructure plugins during configure', () => {
+    test('installs a missing infrastructure plugin during configure', () => {
         writeFrameworkPlugin(frameworkRoot, 'icons-jpulse', { preventDisable: true });
 
-        const result = installBundledSamplePlugins({ frameworkRoot, siteRoot });
+        const result = installBundledPluginsOnConfigure({ frameworkRoot, siteRoot });
+        const pluginDir = path.join(siteRoot, 'plugins', 'icons-jpulse');
 
-        expect(result.results).toEqual([]);
-        expect(fs.existsSync(path.join(siteRoot, 'plugins', 'icons-jpulse'))).toBe(false);
+        expect(result.installed).toBe(1);
+        expect(result.results).toEqual([
+            expect.objectContaining({ name: 'icons-jpulse', action: 'installed', preventDisable: true })
+        ]);
+        expect(fs.readFileSync(path.join(pluginDir, 'webapp', 'marker.txt'), 'utf8'))
+            .toBe('icons-jpulse-framework\n');
+    });
+
+    test('does not overwrite an existing infrastructure plugin during configure', () => {
+        writeFrameworkPlugin(frameworkRoot, 'icons-jpulse', {
+            preventDisable: true,
+            marker: 'framework-new\n'
+        });
+        writeSitePlugin(siteRoot, 'icons-jpulse', 'site-custom\n');
+
+        const result = installBundledPluginsOnConfigure({ frameworkRoot, siteRoot });
+        const pluginDir = path.join(siteRoot, 'plugins', 'icons-jpulse');
+
+        expect(result.installed).toBe(0);
+        expect(result.skipped).toBe(1);
+        expect(result.results).toEqual([
+            expect.objectContaining({ name: 'icons-jpulse', action: 'skipped', preventDisable: true })
+        ]);
+        expect(fs.readFileSync(path.join(pluginDir, 'webapp', 'marker.txt'), 'utf8')).toBe('site-custom\n');
+        expect(fs.existsSync(path.join(pluginDir, 'stale.txt'))).toBe(true);
     });
 });
 

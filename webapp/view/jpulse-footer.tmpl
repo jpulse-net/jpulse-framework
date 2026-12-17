@@ -4,8 +4,8 @@
  * @tagline         Footer template for jPulse pages
  * @description     Footer included in all jPulse pages to provide a consistent page layout
  * @file            webapp/view/jpulse-footer.tmpl
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -223,40 +223,6 @@ jPulse.dom.ready(() => {
             left: JSON.parse('{{appConfig.view.pageDecoration.sidebar.left}}'),
             right: JSON.parse('{{appConfig.view.pageDecoration.sidebar.right}}'),
             mobile: JSON.parse('{{appConfig.view.pageDecoration.sidebar.mobile}}')
-        });
-
-        // Check for empty sidebar content and show empty message if needed
-        ['left', 'right'].forEach(side => {
-            const sidebarEl = document.getElementById(`jp-sidebar-${side}`);
-            const emptyEl = document.getElementById(`jp-sidebar-empty-${side}`);
-            if (sidebarEl && emptyEl) {
-                const checkEmpty = () => {
-                    const content = sidebarEl.querySelector('.jp-sidebar-content');
-                    if (content) {
-                        // Check if content is empty (only whitespace or only the empty message itself)
-                        const children = Array.from(content.children).filter(child =>
-                            child.id !== `jp-sidebar-empty-${side}` &&
-                            child.textContent.trim() !== ''
-                        );
-                        if (children.length === 0) {
-                            emptyEl.style.display = 'block';
-                        } else {
-                            emptyEl.style.display = 'none';
-                        }
-                    }
-                };
-                // Check immediately and after a short delay (for async component loading)
-                checkEmpty();
-                setTimeout(checkEmpty, 100);
-                // Also check when sidebar content changes (for SPA navigation)
-                if (window.MutationObserver) {
-                    const observer = new MutationObserver(checkEmpty);
-                    const content = sidebarEl.querySelector('.jp-sidebar-content');
-                    if (content) {
-                        observer.observe(content, { childList: true, subtree: true });
-                    }
-                }
-            }
         });
     }
 

@@ -1,4 +1,4 @@
-# jPulse Docs / Style Reference v2.0.30
+# jPulse Docs / Style Reference v2.0.31
 
 Comprehensive CSS framework documentation for the jPulse `jp-*` styling system, providing consistent, responsive, and enterprise-ready components for web applications.
 
@@ -541,80 +541,73 @@ GitHub-style anchor links automatically added to all headings for deep linking a
 #### Anchor Link Styling
 
 ```css
+/* Visually hidden semantic anchor link inside each heading.
+   It remains focusable in DOM order for keyboard and screen-reader users. */
 .heading-anchor {
     position: absolute;
-    left: -0.3em;
-    padding: 2px 4px;
-    text-decoration: none;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
     opacity: 0;
-    transition: opacity 0.2s ease-in-out, background-color 0.2s ease-in-out, border 0.2s ease-in-out;
-    font-size: 0.9em;
-    vertical-align: middle;
-    color: var(--jp-link-color, #0066cc);
-    border-radius: 4px;
-    border: 1px solid transparent;
-    display: inline-block;
-}
-
-.heading-anchor:hover {
     text-decoration: none;
-    background-color: rgba(0, 102, 204, 0.1);
-    border-color: rgba(0, 102, 204, 0.3);
 }
 
-/* Show anchor on heading hover */
-h1:hover .heading-anchor,
-h2:hover .heading-anchor,
-h3:hover .heading-anchor,
-h4:hover .heading-anchor,
-h5:hover .heading-anchor,
-h6:hover .heading-anchor,
-.heading-anchor:hover,
-.heading-anchor:focus {
-    opacity: 1;
-}
-
-/* Adjust h1 icon vertical alignment */
-h1 .heading-anchor {
-    vertical-align: baseline;
-    transform: translateY(0.1em);
-    left: -0.8em;
-}
-
-/* Ensure headings have room for the anchor */
-h1, h2, h3, h4, h5, h6 {
+/* Anchored headings do not receive framework-added left indentation. */
+.jp-heading-anchored {
     position: relative;
-    padding-left: 0.5em;
+    z-index: 0;
 }
 
-h2 .heading-anchor,
-h3 .heading-anchor,
-h4 .heading-anchor,
-h5 .heading-anchor,
-h6 .heading-anchor {
-    left: -0.9em;
+/* Singleton fixed-position visual copy control. JavaScript positions it
+   just outside the active heading's left boundary and aligns it with the
+   first line of heading text; z-index 890 keeps it above cards/content and
+   below sidebar chrome, menus, panels, and dialogs. */
+.jp-heading-anchor-floating {
+    position: fixed;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 24px;
+    height: 24px;
+    padding: 2px 4px;
+    z-index: 890;
+    border: 1px solid var(--jp-theme-border-dark, #cccccc);
+    border-radius: 4px;
+    background: var(--jp-theme-bg-primary, #ffffff);
+    color: var(--jp-theme-text-secondary, #666);
+    box-shadow: var(--jp-theme-shadow-sm, 0 1px 3px rgba(0,0,0,0.1));
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.2s ease-in-out, color 0.2s ease-in-out, background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
 }
 
-/* Markdown-specific spacing */
-.jp-markdown-content h1,
-.jp-markdown-content h2,
-.jp-markdown-content h3,
-.jp-markdown-content h4,
-.jp-markdown-content h5,
-.jp-markdown-content h6 {
-    padding-left: 0.1em;
+.jp-heading-anchor-floating.jp-heading-anchor-floating-active {
+    display: inline-flex;
 }
 
-.jp-markdown-content h1 .heading-anchor {
-    left: -1.1em;
+.jp-heading-anchor-floating svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
 }
 
-.jp-markdown-content h2 .heading-anchor,
-.jp-markdown-content h3 .heading-anchor,
-.jp-markdown-content h4 .heading-anchor,
-.jp-markdown-content h5 .heading-anchor,
-.jp-markdown-content h6 .heading-anchor {
-    left: -1.5em;
+.jp-heading-anchor-floating:hover,
+.jp-heading-anchor-floating:focus {
+    color: var(--jp-theme-color-primary, #007acc);
+    background: var(--jp-theme-bg-tertiary, #e9ecef);
+    border-color: var(--jp-theme-color-primary, #007acc);
+    outline: none;
 }
 
 /* Target highlighting animation */
@@ -636,25 +629,19 @@ h6:target {
         background-color: rgba(255, 255, 0, 0.2);
     }
 }
-
-/* Mobile: Make anchor slightly more visible */
-@media (max-width: 768px) {
-    .heading-anchor {
-        opacity: 0.3;
-    }
-}
 ```
 
 **Features:**
 - **Automatic**: Works on all pages (Markdown docs, Handlebars templates)
-- **Hover State**: Icon appears on heading hover with jPulse button-style highlight
-- **Icon Highlight**: Background and border appear only when hovering directly over the icon
+- **Flush-Left Headings**: No framework-added heading indentation or hard-coded negative offsets
+- **Singleton Visual Control**: One fixed-position copy control is shown just outside the active heading with a 4px gap, aligned to the first text line
+- **Clipping Safe**: The visual control is high in the DOM, so nested cards or panels with `overflow: hidden` do not clip it
+- **Theme-Aligned Highlight**: The flat SVG icon uses `currentColor`; hover/focus matches tab highlighting with the theme primary color
+- **Keyboard Accessible**: Visually hidden per-heading links remain focusable in DOM order
 - **Target Highlighting**: Yellow flash animation when navigating to anchor
-- **Responsive**: Slightly more visible on mobile devices
-- **Markdown-Specific**: Adjusted spacing for markdown content areas
 
 **Customization:**
-Override these styles in your site CSS to customize appearance, positioning, or colors.
+Override these styles in your site CSS to customize visual appearance or colors. JavaScript computes the fixed position dynamically, so prefer not to override positioning properties.
 
 > **See Also:** [jPulse.UI Widget Reference](jpulse-ui-reference.md#heading-anchor-links) for complete JavaScript API and configuration documentation.
 

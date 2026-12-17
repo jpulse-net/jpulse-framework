@@ -4,8 +4,8 @@
  * @tagline         Interactive UI widget examples and demonstrations
  * @description     Comprehensive examples of jPulse UI widgets including dialogs, accordions, tabs
  * @file            webapp/view/jpulse-examples/ui-widgets.shtml
- * @version         2.0.30
- * @release         2026-12-15
+ * @version         2.0.31
+ * @release         2026-12-16
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -1329,7 +1329,7 @@ jPulse.UI.infoDialog('&lt;pre&gt;' + JSON.stringify(data, null, 2) + '&lt;/pre&g
         </div>
         <div id="heading-anchors-demo-tabs" class="jp-tabs"></div>
         <div id="heading-anchors-example-panel" class="jp-panel jp-toc-ignore">
-            <p>Hover over any heading below to see the anchor link icon (🔗). Click it to copy the URL to your clipboard!</p>
+            <p>Hover over any heading below to see the anchor link icon. Click it to copy the URL to your clipboard!</p>
 
             <h1>Example H1 Heading</h1>
             <p>This is a level 1 heading. Hover over it to see the anchor link icon.</p>
@@ -1356,7 +1356,7 @@ jPulse.UI.infoDialog('&lt;pre&gt;' + JSON.stringify(data, null, 2) + '&lt;/pre&g
                 <h4>Try It Out:</h4>
                 <ol>
                     <li>Hover over any heading above</li>
-                    <li>Click the 🔗 icon that appears</li>
+                    <li>Click the link icon that appears</li>
                     <li>Check your clipboard - the full URL with anchor is copied!</li>
                     <li>Notice the URL in your browser updates with the anchor</li>
                     <li>Share the link - it will jump directly to that heading</li>
@@ -1373,10 +1373,14 @@ jPulse.UI.infoDialog('&lt;pre&gt;' + JSON.stringify(data, null, 2) + '&lt;/pre&g
             <div class="jp-source-code" data-lang="javascript">
 // Configuration (optional) in site/webapp/app.conf file:
 view: {
-    headingAnchors: {
-        enabled: true,                  // Enable/disable
-        levels: [1, 2, 3, 4, 5, 6],     // Which heading levels
-        icon: '🔗'                      // Link icon
+    jPulse: {
+        UI: {
+            headingAnchors: {
+                enabled: true,              // Enable/disable
+                levels: [1, 2, 3, 4, 5, 6], // Which heading levels
+                // icon omitted: default is a flat SVG link icon
+            }
+        }
     }
 }
 

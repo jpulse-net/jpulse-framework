@@ -1,4 +1,4 @@
-# jPulse Docs / Handlebars Templating v2.0.31
+# jPulse Docs / Handlebars Templating v2.0.32
 
 The jPulse Framework uses server-side Handlebars templating to create dynamic web pages. This document provides a comprehensive guide to using Handlebars in your jPulse applications.
 
@@ -689,14 +689,14 @@ Formats a date value to a specified string format. Defaults to UTC timezone if n
 {{date.format}}               <!-- Current time in ISO (UTC): "2026-01-10T14:35:12.000Z" -->
 {{date.format vars.chatTime}} <!-- ISO format (default, UTC): "2026-01-10T14:35:12.000Z" -->
 {{date.format vars.chatTime format="%DATE%"}}     <!-- Date only (UTC): "2026-01-10" -->
-{{date.format vars.chatTime format="%TIME%"}}     <!-- Time only (UTC): "14:35:12" -->
-{{date.format vars.chatTime format="%DATETIME%"}} <!-- Date + Time (UTC): "2026-01-10 14:35:12" -->
+{{date.format vars.chatTime format="%TIME%"}}     <!-- Time only (UTC): "14:35" -->
+{{date.format vars.chatTime format="%DATETIME%"}} <!-- Date + Time (UTC): "2026-01-10 14:35" -->
 {{date.format vars.chatTime format="%TIME%" timezone="server"}}
-                              <!-- Time at server: "2026-01-10 05:35:12" -->
+                              <!-- Time at server: "05:35" -->
 {{date.format vars.chatTime format="%TIME%" timezone="browser"}}
-                              <!-- Time in user's browser: "2026-01-10 05:35:12" -->
+                              <!-- Time in user's browser: "05:35" -->
 {{date.format vars.chatTime format="%TIME%" timezone="America/Los_Angeles"}}
-                              <!-- Time in America/Los_Angeles: "2026-01-10 05:35:12" -->
+                              <!-- Time in America/Los_Angeles: "05:35" -->
 ```
 
 **Format Tokens:**
@@ -705,8 +705,8 @@ Formats a date value to a specified string format. Defaults to UTC timezone if n
 |-------|-------------|----------------|
 | `%ISO%` | ISO 8601 format (default) | `2026-01-10T14:35:12.000Z` |
 | `%DATE%` | Date only (YYYY-MM-DD) | `2026-01-10` |
-| `%TIME%` | Time only (HH:MM:SS) | `14:35:12` |
-| `%DATETIME%` | Date + Time (YYYY-MM-DD HH:MM:SS) | `2026-01-10 14:35:12` |
+| `%TIME%` | Time only (HH:MM - add `%SEC%` for seconds) | `14:35` |
+| `%DATETIME%` | Date + Time (YYYY-MM-DD HH:MM) | `2026-01-10 14:35` |
 | `%Y%` | Year (4 digits) | `2026` |
 | `%M%` | Month (01-12) | `01` |
 | `%D%` | Day (01-31) | `10` |
@@ -722,7 +722,7 @@ Formats a date value to a specified string format. Defaults to UTC timezone if n
 {{date.format vars.chatTime format="%D%/%M%/%Y%"}}
                               <!-- "10/01/2026" -->
 {{date.format vars.chatTime format="Updated: %DATE% at %TIME%"}}
-                              <!-- "Updated: 2026-01-10 at 14:35:12" -->
+                              <!-- "Updated: 2026-01-10 at 14:35" -->
 ```
 
 **Supported input types:**
@@ -765,19 +765,19 @@ The browser timezone is automatically detected on page load and stored in a cook
 ```handlebars
 <!-- Server timezone -->
 {{date.format vars.chatTime timezone="server" format="%DATETIME%"}}
-                    <!-- "2026-01-10 09:35:12" (if server is EST) -->
+                    <!-- "2026-01-10 09:35" (if server is EST) -->
 
 <!-- Browser timezone -->
 {{date.format vars.chatTime timezone="browser" format="%DATETIME%"}}
-                    <!-- "2026-01-10 14:35:12" (user's local time) -->
+                    <!-- "2026-01-10 14:35" (user's local time) -->
 
 <!-- Specific timezone -->
 {{date.format vars.chatTime timezone="America/Los_Angeles" format="%DATETIME%"}}
-                    <!-- "2026-01-10 06:35:12" (PST) -->
+                    <!-- "2026-01-10 06:35" (PST) -->
 
 <!-- UTC (default) -->
 {{date.format vars.chatTime format="%DATETIME%"}}
-                    <!-- "2026-01-10 14:35:12" (UTC) -->
+                    <!-- "2026-01-10 14:35" (UTC) -->
 ```
 
 **Use cases:**
@@ -867,6 +867,62 @@ for 2 hours, starting {{date.fromNow vars.downtimeStart format="long 2"}}.
 Results in a broadcast message showing the actual local time in the user's browser:
 
 ![Scheduled downtime broadcast message](./images/scheduled-downtime-700.png)
+
+#### `{{date.add}}` - Add time to a date
+
+Adds time units to a date and returns the result as a Unix timestamp in milliseconds. If no date is provided, uses the current time. Negative values subtract. Uses UTC arithmetic internally, so results are free of DST/timezone-offset contamination.
+
+```handlebars
+{{date.add (date.now) value=7 unit="days"}}        <!-- timestamp: one week from now -->
+{{date.add (date.now) value=-7 unit="days"}}       <!-- timestamp: one week ago -->
+{{date.add vars.startDate value=3 unit="months"}}  <!-- timestamp: 3 months after startDate -->
+
+<!-- Typical use: compute a date once, then format or compare it -->
+{{let nextWeek=(date.add (date.now) value=7 unit="days")}}
+{{date.format vars.nextWeek format="%DATE%"}}      <!-- "2026-01-17" -->
+{{date.fromNow vars.nextWeek}}                     <!-- "in 7 days" -->
+```
+
+**Parameters:**
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| date (positional) | no | Date object, ISO string, or timestamp; default: current time |
+| `value` | yes | Number of units to add; negative to subtract |
+| `unit` | yes | `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `milliseconds` |
+
+**Use cases:**
+- Compute relative dates for `date.format` / `date.fromNow` (expiry, countdown, scheduling)
+- Date-range filters: `(date.add (date.now) value=-30 unit="days")` for "last 30 days"
+
+#### `{{date.diff}}` - Difference between two dates
+
+Calculates the difference between two dates as **second date minus first date** - think of it as the time elapsed *from* the first date *to* the second. The result is positive when the second date is later, negative when it is earlier. If the second date is omitted, the current time is used.
+
+```handlebars
+{{date.diff vars.startDate vars.endDate unit="days"}}
+                                        <!-- positive: duration from start to end -->
+{{date.diff vars.endDate vars.startDate unit="days"}}
+                                        <!-- negative: same span, opposite direction -->
+{{date.diff vars.lastLogin unit="hours"}}
+                                        <!-- hours since lastLogin (now minus lastLogin) -->
+{{date.diff vars.startDate vars.endDate}}  <!-- difference in milliseconds (default unit) -->
+```
+
+**Parameters:**
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| date1 (positional) | yes | Start date - Date object, ISO string, or timestamp |
+| date2 (positional) | no | End date; default: current time |
+| `unit` | no | `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `milliseconds` (default) |
+
+Non-millisecond units are rounded to two decimals; `years` (365.25 days) and `months` (30.44 days) are averages.
+
+**Use cases:**
+- Durations: "session lasted {{date.diff vars.loginTime vars.logoutTime unit="minutes"}} minutes"
+- Age/ staleness checks: `{{#if (gt (date.diff vars.verifiedAt unit="hours") 24)}}please re-verify{{/if}}`
+- Countdown math combined with `date.add`
 
 ### String Helpers
 
@@ -2290,7 +2346,7 @@ export default class MyPluginController {
 }
 ```
 
-**See Also**: [Creating Plugins - Step 3.5: Add Handlebars Helpers](../plugins/creating-plugins.md#step-35-add-handlebars-helpers-optional) for detailed plugin integration guide.
+**See Also**: [Creating Plugins - Step 3.5: Add Handlebars Helpers](plugins/creating-plugins.md#step-35-add-handlebars-helpers-optional) for detailed plugin integration guide.
 
 ## Comments
 

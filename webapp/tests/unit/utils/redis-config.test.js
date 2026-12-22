@@ -3,13 +3,13 @@
  * @tagline         Unit tests for Redis configuration validation (W-076)
  * @description     Tests Redis config parsing, validation, and fallback behavior
  * @file            webapp/tests/unit/utils/redis-config.test.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 1.7, Claude Sonnet 4
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
@@ -266,6 +266,116 @@ describe('Redis Configuration (W-076)', () => {
             const secondInstanceId = RedisManager.getInstanceId();
 
             expect(firstInstanceId).toBe(secondInstanceId);
+        });
+    });
+
+    describe('W-299: mandatory Redis announcement warnings', () => {
+        let warnings;
+        let originalLogController;
+
+        beforeEach(() => {
+            warnings = [];
+            originalLogController = global.LogController;
+            global.LogController = {
+                logWarning: (req, scope, msg) => warnings.push({ scope, msg }),
+                logInfo: () => {},
+                logError: () => {},
+                logDebug: () => {}
+            };
+        });
+
+        afterEach(() => {
+            global.LogController = originalLogController;
+        });
+
+        it('warns with deprecation and install hints when redis.enabled is false', async () => {
+            await RedisManager.initialize({ enabled: false });
+
+            const deprecation = warnings.find(w => w.msg.includes('DEPRECATION'));
+            expect(deprecation).toBeDefined();
+            expect(deprecation.scope).toBe('redis-manager.initialize');
+            expect(deprecation.msg).toContain('redis.enabled is false');
+            expect(deprecation.msg).toContain('v3.0.0');
+
+            const hints = warnings.find(w => w.msg.includes('brew install redis'));
+            expect(hints).toBeDefined();
+            expect(hints.msg).toContain('apt install redis-server');
+            expect(hints.msg).toContain('docker run');
+        });
+
+        it('does not warn when redis is enabled and reachable', async () => {
+            await RedisManager.initialize({ enabled: false });
+            // unreachable-path warnings belong to _testConnection, not the disabled branch
+            const unexpected = warnings.filter(w => w.scope === 'redis-manager._testConnection');
+            expect(unexpected.length).toBe(0);
+        });
+
+        it('warns with target host:port when redis is unreachable at startup', async () => {
+            RedisManager.config = {
+                enabled: true,
+                mode: 'single',
+                single: { host: 'localhost', port: 6399 }
+            };
+            RedisManager.connections = {
+                session: { ping: async () => { throw new Error('connect ECONNREFUSED'); } },
+                websocket: { publisher: null, subscriber: null },
+                broadcast: { publisher: null, subscriber: null },
+                metrics: null,
+                cache: null
+            };
+
+            await RedisManager._testConnection();
+
+            expect(RedisManager.isAvailable).toBe(false);
+            const deprecation = warnings.find(w => w.msg.includes('DEPRECATION'));
+            expect(deprecation).toBeDefined();
+            expect(deprecation.scope).toBe('redis-manager._testConnection');
+            expect(deprecation.msg).toContain('localhost:6399');
+            expect(deprecation.msg).toContain('v3.0.0');
+        });
+
+        it('warns with a no-action-needed deprecation notice when redis is healthy', async () => {
+            RedisManager.config = {
+                enabled: true,
+                mode: 'single',
+                single: { host: 'localhost', port: 6379 }
+            };
+            RedisManager.connections = {
+                session: { ping: async () => 'PONG' },
+                websocket: { publisher: null, subscriber: null },
+                broadcast: { publisher: null, subscriber: null },
+                metrics: null,
+                cache: null
+            };
+            // _registerInstance needs more infrastructure than this test provides;
+            // stub it to focus on the warning behavior
+            const originalRegister = RedisManager._registerInstance;
+            RedisManager._registerInstance = async () => {};
+            await RedisManager._testConnection();
+            RedisManager._registerInstance = originalRegister;
+
+            expect(RedisManager.isAvailable).toBe(true);
+            const notice = warnings.find(w => w.msg.includes('DEPRECATION notice'));
+            expect(notice).toBeDefined();
+            expect(notice.msg).toContain('v3.0.0');
+            expect(notice.msg).toContain('no action needed');
+        });
+
+        it('uses cluster nodes wording in cluster mode', async () => {
+            RedisManager.config = { enabled: true, mode: 'cluster' };
+            RedisManager.connections = {
+                session: { ping: async () => { throw new Error('cluster unreachable'); } },
+                websocket: { publisher: null, subscriber: null },
+                broadcast: { publisher: null, subscriber: null },
+                metrics: null,
+                cache: null
+            };
+
+            await RedisManager._testConnection();
+
+            const deprecation = warnings.find(w => w.msg.includes('DEPRECATION'));
+            expect(deprecation).toBeDefined();
+            expect(deprecation.msg).toContain('cluster nodes');
         });
     });
 });

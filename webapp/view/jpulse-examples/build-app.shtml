@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<!--
+ * @name            jPulse Framework / WebApp / View / jPulse Examples / Build an App
+ * @tagline         End-to-end MVC walkthrough for building a jPulse feature
+ * @description     Step-by-step guide to building a complete feature with the jPulse MVC pattern
+ * @file            webapp/view/jpulse-examples/build-app.shtml
+ * @version         2.0.32
+ * @release         2026-12-22
+ * @repository      https://github.com/jpulse-net/jpulse-framework
+ * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
+ * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           60%, Devin, SWE-2.1
+-->
+<html {{appConfig.system.htmlAttrs}}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Build an App Examples - {{app.jPulse.shortName}}</title>
+    {{file.include "jpulse-header.tmpl"}}
+    <style>
+        .local-heading-2 {
+            margin-top: 2rem;
+        }
+        .local-mvc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+        .local-step-number {
+            display: inline-block;
+            background: var(--jp-theme-button-primary-bg, #007acc);
+            color: var(--jp-theme-button-primary-text, white);
+            border-radius: 50%;
+            width: 1.6em;
+            height: 1.6em;
+            line-height: 1.6em;
+            text-align: center;
+            font-weight: bold;
+            margin-right: 0.4em;
+        }
+    </style>
+</head>
+<body>
+    {{#component "exampleCards.buildApp" order=10}}
+        {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
+        <a href="/jpulse-examples/build-app.shtml" class="jp-card-dashboard jp-icon-btn">
+            <div class="jp-icon-container">{{components.jpIcons.wrenchSvg size="64"}}</div>
+            <h3 class="jp-card-title">Build an App</h3>
+            <p class="jp-card-description">End-to-end MVC walkthrough: model, controller, view, and learning examples.</p>
+        </a>
+    {{/component}}
+
+    <div class="jp-main">
+        <!-- Navigation Tabs -->
+        <div id="jpulse-docs-examples-tabs" class="jp-tabs"></div>
+        <div id="jpulse-examples-sub-tabs" class="jp-tabs"></div>
+
+        <h1 class="jp-title">{{components.jpIcons.wrenchSvg size="26"}} Build an App</h1>
+
+        <div class="jp-info-box">
+            <p>Learn how a complete jPulse feature is built end to end: a <strong>Model</strong> on the server, a <strong>Controller</strong> exposing REST endpoints, and a <strong>View</strong> whose logic lives in the browser.</p>
+            <p><strong>📖 Documentation:</strong> <a href="/jpulse-docs/front-end-development">Front-End Development</a> and <a href="/jpulse-docs/api-reference">REST API Reference</a> - the complete guides behind this walkthrough.</p>
+        </div>
+
+        <!-- Big Picture -->
+        <h2 class="local-heading-2">1. The Big Picture: API-First MVC</h2>
+        <div class="jp-info-box">
+            <p>jPulse uses a <strong>hybrid MPA approach</strong>. The server renders the initial page skeleton; all data operations then flow through <code>/api/1/*</code> REST endpoints called by client-side JavaScript. The View logic lives in the browser.</p>
+        </div>
+        <div class="local-mvc-grid">
+            <div class="jp-card">
+                <h3>🗄️ Model <small>(server)</small></h3>
+                <p><code>site/webapp/model/note.js</code></p>
+                <ul>
+                    <li>Schema definition</li>
+                    <li>CRUD operations with MongoDB</li>
+                    <li>Validation and business logic</li>
+                </ul>
+            </div>
+            <div class="jp-card">
+                <h3>🎛️ Controller <small>(server)</small></h3>
+                <p><code>site/webapp/controller/note.js</code></p>
+                <ul>
+                    <li>REST endpoints, auto-discovered</li>
+                    <li>Returns JSON, not rendered HTML</li>
+                    <li>Logging of every user-facing action</li>
+                </ul>
+            </div>
+            <div class="jp-card">
+                <h3>🖥️ View <small>(browser)</small></h3>
+                <p><code>site/webapp/view/note/index.shtml</code></p>
+                <ul>
+                    <li>Server renders the skeleton HTML once</li>
+                    <li>JavaScript calls the API and renders data into the DOM</li>
+                    <li>Interactivity, formatting, widget wiring</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- MPA or SPA decision guide -->
+        <div class="jp-info-box">
+            <p><strong>MPA or SPA?</strong> The hybrid MPA pattern above is the jPulse default and covers most applications: each page is its own URL, server-rendered once, then driven by API calls. Choose a full <strong>Single Page Application</strong> instead when you need client-side routing - navigation without page reloads, such as document viewers, dashboards with deep linking, or highly stateful flows. The trade-offs and architecture diagrams are in <a href="/jpulse-docs/mpa-vs-spa">MPA vs. SPA: Architecture Comparison</a>.
+            {{#if (file.exists "hello-vue/index.shtml")}}
+            See <a href="/hello-vue/">hello-vue</a> for a working SPA with Vue.js 3 and client-side URL routing - and note that the <a href="/jpulse-docs/">jPulse docs viewer</a> itself is a framework-built SPA you use every day.
+            {{else}}
+            For a working SPA reference install the hello apps with <code>npx jpulse examples-init</code>: hello-vue demonstrates Vue.js 3 with client-side URL routing. The <a href="/jpulse-docs/">jPulse docs viewer</a> itself is a framework-built SPA you use every day.
+            {{/if}}
+            There is no framework SPA routing service - an SPA is an architectural pattern you build with the browser's History API or a library like Vue or React, backed by the same <code>/api/1/*</code> endpoints.</p>
+        </div>
+
+        <!-- Anatomy -->
+        <h2 class="local-heading-2">2. Anatomy of a Feature</h2>
+        <div class="jp-info-box">
+            <p>A feature is a small set of files in predictable locations. Site code lives in <code>site/webapp/</code> - never modify framework files in <code>webapp/</code>.</p>
+        </div>
+        <div class="jp-source-code" data-lang="text">
+site/
+└── webapp/
+    ├── model/note.js              # data layer (MongoDB)
+    ├── controller/note.js         # REST endpoints at /api/1/note
+    ├── view/note/index.shtml      # the page at /note/
+    └── translations/en.conf       # i18n strings (optional)
+        </div>
+        <div class="jp-output jp-output-info">
+            <p><strong>File resolution priority</strong> (automatic): <code>site/webapp/[path]</code> wins over <code>plugins/[name]/webapp/[path]</code>, which wins over <code>webapp/[path]</code>. Anything in the framework can be overridden by the site using the same path.</p>
+        </div>
+
+        <!-- Step by Step -->
+        <h2 class="local-heading-2">3. Step by Step: a Minimal Feature</h2>
+
+        <h3><span class="local-step-number">1</span> The Model</h3>
+        <div class="jp-info-box">
+            <p>Models wrap MongoDB collections. Study the reference implementation at <code>site/webapp/model/helloTodo.js</code> (when examples are installed).</p>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// site/webapp/model/note.js
+
+// Access global database instance
+const database = global.Database;
+
+class NoteModel {
+    static schema = {
+        _id:       { type: 'objectId', auto: true },
+        text:      { type: 'string', required: true },
+        createdAt: { type: 'date', auto: true }
+    };
+
+    static getCollection() {
+        const db = database.getDb();
+        if (!db) {
+            throw new Error('Database connection not available');
+        }
+        return db.collection('notes');
+    }
+
+    static async findAll() {
+        return this.getCollection().find({}).sort({ createdAt: -1 }).toArray();
+    }
+
+    static async create(data) {
+        const doc = { text: data.text, createdAt: new Date() };
+        const result = await this.getCollection().insertOne(doc);
+        return { ...doc, _id: result.insertedId };
+    }
+}
+export default NoteModel;
+        </div>
+
+        <h3><span class="local-step-number">2</span> The Controller (auto-discovered endpoints)</h3>
+        <div class="jp-info-box">
+            <p>Controllers auto-register via <code>static async api*()</code> methods - the method name determines the HTTP method and endpoint. Never edit <code>routes.js</code> manually.</p>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// site/webapp/controller/note.js
+import NoteModel from '../model/note.js';
+
+const LogController = global.LogController;
+const CommonUtils = global.CommonUtils;
+
+class NoteController {
+    // GET /api/1/note - list all notes
+    static async api(req, res) {
+        try {
+            LogController.logRequest(req, 'note.api', '');
+            const notes = await NoteModel.findAll();
+            res.json({ success: true, data: notes });
+            LogController.logInfo(req, 'note.api', `success: ${notes.length} docs found`);
+        } catch (error) {
+            LogController.logError(req, 'note.api', `error: ${error.message}`);
+            return CommonUtils.sendError(req, res, 500, 'Failed to retrieve notes', 'NOTE_RETRIEVE_ERROR');
+        }
+    }
+
+    // POST /api/1/note - create a note
+    static async apiCreate(req, res) {
+        try {
+            LogController.logRequest(req, 'note.apiCreate', '');
+            const note = await NoteModel.create(req.body);
+            res.json({ success: true, data: note });
+            LogController.logInfo(req, 'note.apiCreate', 'success: note created');
+        } catch (error) {
+            LogController.logError(req, 'note.apiCreate', `error: ${error.message}`);
+            return CommonUtils.sendError(req, res, 500, 'Failed to create note', 'NOTE_CREATE_ERROR');
+        }
+    }
+}
+export default NoteController;
+        </div>
+        <div class="jp-output jp-output-info">
+            <p><strong>Naming conventions:</strong> <code>api</code> → GET /api/1/note &bullet; <code>apiCreate</code> → POST /api/1/note &bullet; <code>apiUpdate</code> → PUT /api/1/note/:id &bullet; <code>apiDelete</code> → DELETE /api/1/note/:id &bullet; <code>apiToggle</code> → PUT /api/1/note/:id/toggle &bullet; <code>apiStats</code> → GET /api/1/note/stats.</p>
+        </div>
+        <div class="jp-info-box">
+            <p><strong>Special cases - <code>static routes</code>:</strong> when name inference is not enough, declare a <code>static routes</code> array on the controller to register routing behavior explicitly. This covers a custom path outside the naming conventions, a specific auth level (<code>none</code>/<code>user</code>/<code>admin</code>), a per-route body size limit (<code>bodyLimit</code>), and streaming uploads (<code>bodyMode: 'stream'</code>). See <a href="/jpulse-docs/api-reference#custom-routes-static-routes">Custom Routes in the API Reference</a>.</p>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+static routes = [
+    { method: 'GET',  path: '/api/1/note/export', handler: 'apiExport', auth: 'admin' },
+    { method: 'POST', path: '/api/1/note/import', handler: 'apiImport', auth: 'user', bodyLimit: '25mb' }
+];
+        </div>
+
+        <h3><span class="local-step-number">3</span> The View (server-rendered skeleton)</h3>
+        <div class="jp-info-box">
+            <p>The server renders the page structure once. Include the framework header and footer templates, and use <code>jPulse.dom.ready()</code> instead of <code>DOMContentLoaded</code>.</p>
+        </div>
+        <div class="jp-source-code" data-lang="html">
+&lt;html &#123;&#123;appConfig.system.htmlAttrs&#125;&#125;&gt;
+&lt;head&gt;
+    &lt;title&gt;Notes&lt;/title&gt;
+    &#123;&#123;file.include "jpulse-header.tmpl"&#125;&#125;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;div class="jp-main"&gt;
+        &lt;h1 class="jp-title"&gt;Notes&lt;/h1&gt;
+        &lt;ul id="noteList"&gt;&lt;/ul&gt;
+    &lt;/div&gt;
+
+    &lt;script&gt;
+        // Step 4: client-side data loading happens here
+    &lt;/script&gt;
+
+    &#123;&#123;file.include "jpulse-footer.tmpl"&#125;&#125;
+&lt;/body&gt;
+&lt;/html&gt;
+        </div>
+
+        <h3><span class="local-step-number">4</span> Client-side rendering</h3>
+        <div class="jp-info-box">
+            <p>The browser fetches data from the API and renders it into the DOM. Escape user-controlled text with <code>jPulse.string.escapeHtml()</code> and format dates with <code>jPulse.date.formatLocalDate()</code> (ISO YYYY-MM-DD).</p>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+jPulse.dom.ready(async () =&gt; {
+    const result = await jPulse.api.get('/api/1/note');
+    if (!result.success) {
+        return jPulse.UI.toast.error('Failed to load notes');
+    }
+    const html = result.data.map(note =&gt;
+        `&lt;li&gt;${jPulse.string.escapeHtml(note.text)}
+            &lt;small&gt;${jPulse.date.formatLocalDate(note.createdAt)}&lt;/small&gt;&lt;/li&gt;`
+    ).join('');
+    document.getElementById('noteList').innerHTML = html;
+});
+        </div>
+
+        <h3><span class="local-step-number">5</span> Test it</h3>
+        <div class="jp-info-box">
+            <p>Restart the server, watch the startup log for the auto-registered endpoints (<code>Registered: GET /api/1/note → note.api</code>), then open <code>/note/</code> in your browser.</p>
+        </div>
+
+        <!-- Learn by Example -->
+        <h2 class="local-heading-2">4. Learn by Example: the Hello Apps</h2>
+        {{#if (file.exists "hello-todo/index.shtml")}}
+        <div class="jp-info-box">
+            <p>The site ships working reference applications - study them end to end, they are the fastest way to learn the patterns:</p>
+        </div>
+        <div class="jp-grid-auto-200 jp-mt-15">
+            <a href="/hello-todo/" class="jp-card jp-link-card">
+                <h4>✅ To-Do MVC Demo</h4>
+                <p>The complete MVC walkthrough: working app, annotated code examples, and architecture pages. Start here.</p>
+            </a>
+            {{#if (file.exists "hello/index.shtml")}}
+            <a href="/hello/" class="jp-card jp-link-card">
+                <h4>🌐 Hello World Site Demos</h4>
+                <p>How the site override system works: override any framework file by placing your own at the same site path.</p>
+            </a>
+            {{/if}}
+            {{#if (file.exists "hello-vue/index.shtml")}}
+            <a href="/hello-vue/" class="jp-card jp-link-card">
+                <h4>🖖 Vue.js SPA Demo</h4>
+                <p>A Single Page Application with client-side routing, for comparison with the hybrid MPA approach.</p>
+            </a>
+            {{/if}}
+            {{#if (file.exists "hello-websocket/index.shtml")}}
+            <a href="/hello-websocket/" class="jp-card jp-link-card">
+                <h4>⚡ WebSocket Demos</h4>
+                <p>Real-time communication: emoji cursor tracking and a collaborative to-do list.</p>
+            </a>
+            {{/if}}
+            {{#if (file.exists "hello-app-cluster/index.shtml")}}
+            <a href="/hello-app-cluster/" class="jp-card jp-link-card">
+                <h4>🖧 App Cluster Demos</h4>
+                <p>Multi-server coordination with Redis broadcasting: global notifications and shared state.</p>
+            </a>
+            {{/if}}
+            {{#if (file.exists "hello-fetch/index.shtml")}}
+            <a href="/hello-fetch/" class="jp-card jp-link-card">
+                <h4>🌐 URL Fetch Playground</h4>
+                <p>Admin-only demo of the hardened server-side URL fetch utility with rejection codes.</p>
+            </a>
+            {{/if}}
+        </div>
+        {{else}}
+        <div class="jp-output jp-output-warning">
+            <p><strong>The Hello example apps are not installed on this site.</strong> They are working reference implementations - a to-do MVC app, a Vue.js SPA, real-time WebSocket demos, app-cluster coordination, and site-override examples - each with annotated code and architecture pages.</p>
+            <p>Install or restore them with:</p>
+        </div>
+        <div class="jp-source-code" data-lang="bash">
+npx jpulse examples-init
+        </div>
+        <div class="jp-info-box">
+            <p>Then restart the server and revisit this page - links to the installed apps appear here automatically. Until then, the step-by-step walkthrough in section 3 above is fully self-contained: the Model, Controller, and View snippets form a complete, working feature when created under <code>site/webapp/</code>.</p>
+        </div>
+        {{/if}}
+
+        <!-- Next Steps -->
+        <h2 class="local-heading-2">5. Where to Go Next</h2>
+        <div class="jp-grid-auto-200 jp-mt-15">
+            <a href="/jpulse-docs/front-end-development" class="jp-card jp-link-card">
+                <h4>🎨 Front-End Development</h4>
+                <p>The complete guide to building pages the jPulse way</p>
+            </a>
+            <a href="/jpulse-docs/api-reference" class="jp-card jp-link-card">
+                <h4>🔌 REST API Reference</h4>
+                <p>Endpoint conventions, auto-discovery rules, auth levels</p>
+            </a>
+            <a href="/jpulse-docs/genai-instructions" class="jp-card jp-link-card">
+                <h4>🤖 Gen-AI Instructions</h4>
+                <p>Point your AI coding assistant at this file - it encodes all framework patterns</p>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Initialize when DOM is ready
+        jPulse.dom.ready(async () => {
+            // Initialize main navigation tab row
+            jPulse.UI.tabs.register(
+                'jpulse-docs-examples-tabs',
+                window.jPulseNavigation.tabs.jPulseDocsExamplesTabs
+            );
+            // Initialize examples navigation tab row
+            jPulse.UI.tabs.register(
+                'jpulse-examples-sub-tabs',
+                window.jPulseNavigation.tabs.jPulseExamplesSubTabs
+            );
+        });
+    </script>
+
+    {{file.include "jpulse-footer.tmpl"}}
+</body>
+</html>

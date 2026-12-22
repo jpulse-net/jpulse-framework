@@ -4,13 +4,13 @@
  * @tagline         Interactive UI widget examples and demonstrations
  * @description     Comprehensive examples of jPulse UI widgets including dialogs, accordions, tabs
  * @file            webapp/view/jpulse-examples/ui-widgets.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -106,7 +106,7 @@
     </style>
 </head>
 <body>
-    {{#component "exampleCards.uiWidgets" order=40}}
+    {{#component "exampleCards.uiWidgets" order=50}}
         {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
         <a href="/jpulse-examples/ui-widgets.shtml" class="jp-card-dashboard jp-icon-btn">
             <div class="jp-icon-container">{{components.jpIcons.uiWidgetsSvg size="64"}}</div>
@@ -402,6 +402,90 @@ jPulse.dom.ready(() =&gt; {
     document.getElementById('toggleBtn').addEventListener('click', () =&gt; {
         demoCollapsible.toggle();
     });
+});
+&lt;/script&gt;
+            </div>
+        </div>
+
+        <!-- Cursor-Based Pagination -->
+        <h3 class="local-heading-3">1.4 Cursor-Based Pagination &bullet; jPulse.UI.pagination</h3>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> How to paginate API results with cursor-based navigation: centralized state management, range display, and prev/next buttons wired up with a single helper call.</p>
+            <p><strong>Behind the scenes:</strong> <code>jPulse.UI.pagination</code> centralizes cursor state (<code>createState</code> / <code>updateState</code> / <code>resetState</code>), range text (<code>formatRange</code>), button state (<code>updateButtons</code>), and event wiring (<code>setupButtons</code>). Cursors are opaque tokens issued by the API - the client never calculates offsets. See <a href="/jpulse-docs/api-reference#search-users">API Reference &rarr; Search Users &rarr; Pagination</a> for the server side, and <code>webapp/view/admin/logs.shtml</code> for a production example.</p>
+        </div>
+        <div id="pagination-demo-tabs" class="jp-tabs"></div>
+        <div id="pagination-example-panel" class="jp-panel">
+            <p>Browse a simulated dataset of 47 items, 10 per page. In production the data comes from a <code>jPulse.api.get()</code> call - here a local function simulates the API response shape:</p>
+
+            <table class="jp-table">
+                <thead>
+                    <tr><th style="width: 4rem;">#</th><th>Item</th></tr>
+                </thead>
+                <tbody id="demoItemRows"></tbody>
+            </table>
+
+            <div class="jp-pagination" id="demoPagination">
+                <button id="demoPrevPage" class="jp-btn jp-btn-outline" disabled>&larr; Previous</button>
+                <span id="demoPageInfo"></span>
+                <button id="demoNextPage" class="jp-btn jp-btn-outline" disabled>Next &rarr;</button>
+            </div>
+        </div>
+        <div id="pagination-source-panel" class="jp-panel">
+            <div class="jp-source-code" data-lang="html">
+&lt;!-- HTML: table body placeholder + pagination controls --&gt;
+&lt;table class="jp-table"&gt;
+    &lt;tbody id="demoItemRows"&gt;&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;div class="jp-pagination"&gt;
+    &lt;button id="demoPrevPage" class="jp-btn jp-btn-outline" disabled&gt;Previous&lt;/button&gt;
+    &lt;span id="demoPageInfo"&gt;&lt;/span&gt;
+    &lt;button id="demoNextPage" class="jp-btn jp-btn-outline" disabled&gt;Next&lt;/button&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+jPulse.dom.ready(() =&gt; {
+    // 1. Create centralized cursor state
+    const state = jPulse.UI.pagination.createState();
+    const pageSize = 10;
+
+    // 2. Load function: fetch a page, update state, render, refresh controls.
+    //    In production the cursor comes from/goes to the API - it is an opaque
+    //    token, the client never inspects or calculates it.
+    function loadItems(filters, cursor) {
+        // const result = await jPulse.api.get('/api/1/item/search?...&cursor=' + cursor);
+        const result = fakeApiSearch(cursor, pageSize);   // simulated API, see live script
+
+        jPulse.UI.pagination.updateState(state, result.pagination);
+
+        document.getElementById('demoItemRows').innerHTML = result.data
+            .map(item =&gt; '&lt;tr&gt;&lt;td&gt;' + item.id + '&lt;/td&gt;&lt;td&gt;' + item.name + '&lt;/td&gt;&lt;/tr&gt;')
+            .join('');
+
+        // 3. Range text with i18n-friendly template
+        document.getElementById('demoPageInfo').textContent =
+            jPulse.UI.pagination.formatRange(state, result.data.length,
+                'Showing %START%-%END% of %TOTAL% items');
+
+        // 4. Enable/disable prev/next according to cursor availability
+        jPulse.UI.pagination.updateButtons(state, 'demoPrevPage', 'demoNextPage');
+    }
+
+    // 5. Wire buttons once - goNext/goPrev handle cursor and position math
+    jPulse.UI.pagination.setupButtons({
+        state: state,
+        prevBtn: 'demoPrevPage',
+        nextBtn: 'demoNextPage',
+        loadFn: loadItems,
+        getFilters: () =&gt; ({}),                        // your current filter values
+        getCount: () =&gt; document.getElementById('demoItemRows').childElementCount,
+        pageSize: pageSize
+    });
+
+    loadItems({});   // initial page
+
+    // Tip: when the user changes filters or page size, start over with
+    // jPulse.UI.pagination.resetState(state) before reloading - cursors are
+    // only valid for the exact query they were issued for.
 });
 &lt;/script&gt;
             </div>
@@ -1707,6 +1791,14 @@ jPulse.UI.sourceCode.initAll();
                 slideAnimation: true
             }, 'collapsible-example-tab');
 
+            jPulse.UI.tabs.register('pagination-demo-tabs', {
+                tabs: [
+                    { id: 'pagination-example-tab', label: 'Example', panelId: 'pagination-example-panel' },
+                    { id: 'pagination-source-tab', label: 'Source Code', panelId: 'pagination-source-panel' }
+                ],
+                slideAnimation: true
+            }, 'pagination-example-tab');
+
             jPulse.UI.tabs.register('content-boxes-demo-tabs', {
                 tabs: [
                     { id: 'content-boxes-example-tab', label: 'Example', panelId: 'content-boxes-example-panel' },
@@ -2216,6 +2308,54 @@ jPulse.UI.sourceCode.initAll();
                     }
                 });
             }
+
+            // 1.4 Cursor-based pagination demo - simulated API over a local dataset.
+            // In production fakeApiSearch is a jPulse.api.get() call; response shape matches.
+            const demoDataset = Array.from({ length: 47 }, (_, i) => ({
+                id: i + 1,
+                name: 'Item ' + (i + 1)
+            }));
+            const demoPageState = jPulse.UI.pagination.createState();
+            const demoPageSize = 10;
+
+            function fakeApiSearch(cursor, limit) {
+                // Real API cursors are opaque tokens; base64-encoded offset mimics that shape
+                const start = cursor ? parseInt(atob(cursor), 10) : 0;
+                const data = demoDataset.slice(start, start + limit);
+                const end = start + data.length;
+                return {
+                    data: data,
+                    pagination: {
+                        total: demoDataset.length,
+                        hasMore: end < demoDataset.length,
+                        nextCursor: end < demoDataset.length ? btoa(String(end)) : null,
+                        prevCursor: start > 0 ? btoa(String(Math.max(0, start - limit))) : null
+                    }
+                };
+            }
+
+            function loadDemoItems(filters, cursor) {
+                const result = fakeApiSearch(cursor, demoPageSize);
+                jPulse.UI.pagination.updateState(demoPageState, result.pagination);
+                document.getElementById('demoItemRows').innerHTML = result.data
+                    .map(item => '<tr><td>' + item.id + '</td><td>' + item.name + '</td></tr>')
+                    .join('');
+                document.getElementById('demoPageInfo').textContent =
+                    jPulse.UI.pagination.formatRange(demoPageState, result.data.length,
+                        'Showing %START%-%END% of %TOTAL% items');
+                jPulse.UI.pagination.updateButtons(demoPageState, 'demoPrevPage', 'demoNextPage');
+            }
+
+            jPulse.UI.pagination.setupButtons({
+                state: demoPageState,
+                prevBtn: 'demoPrevPage',
+                nextBtn: 'demoNextPage',
+                loadFn: loadDemoItems,
+                getFilters: () => ({}),
+                getCount: () => document.getElementById('demoItemRows').childElementCount,
+                pageSize: demoPageSize
+            });
+            loadDemoItems({});
 
             // Initialize demo collapsible
             const demoCollapsible = jPulse.UI.collapsible.register('demo-collapsible', {

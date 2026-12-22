@@ -3,8 +3,8 @@
  * @tagline         Common JavaScript utilities for the jPulse Framework
  * @description     This is the common JavaScript utilities for the jPulse Framework
  * @file            webapp/view/jpulse-common.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -773,7 +773,17 @@ window.jPulse = {
                         }
                         const keepAttrs = strictAllowed[tag];
                         Array.from(node.attributes).forEach((attr) => {
-                            if (keepAttrs.indexOf(attr.name.toLowerCase()) === -1) node.removeAttribute(attr.name);
+                            const name = attr.name.toLowerCase();
+                            if (keepAttrs.indexOf(name) === -1) {
+                                node.removeAttribute(attr.name);
+                                return;
+                            }
+                            // A whitelisted attribute name must not whitelist dangerous values:
+                            // a javascript: href executes on click even in strict mode
+                            const val = (attr.value || '').trim().toLowerCase();
+                            if ((name === 'href' || name === 'src') && (val.startsWith('javascript:') || val.startsWith('data:'))) {
+                                node.removeAttribute(attr.name);
+                            }
                         });
                         strictWhitelist(node);
                     }
@@ -789,6 +799,27 @@ window.jPulse = {
         },
 
         capitalize: (str) => str ? str.charAt(0).toUpperCase() + str.slice(1) : str,
+
+        // Client-side mirror of the server-side {{string.titlecase}} handlebars helper:
+        // smart English title case - small words stay lowercase, first/last word always capitalized
+        titleCase: (str) => {
+            if (!str) return str;
+            const smallWords = /^(a|an|and|as|at|but|by|for|in|nor|of|on|or|so|the|to|up|yet)$/i;
+            const splitRegex = /([ \.:\/'"\(\[\<]+)/;
+            return str
+                .toLowerCase()
+                .split(splitRegex)
+                .map((word, index, array) => {
+                    if (splitRegex.test(word)) {
+                        return word;
+                    }
+                    if (index === 0 || index === array.length - 1 || !smallWords.test(word)) {
+                        return word.charAt(0).toUpperCase() + word.slice(1);
+                    }
+                    return word;
+                })
+                .join('');
+        },
 
         slugify: (str) => str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     },

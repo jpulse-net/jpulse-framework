@@ -3,13 +3,13 @@
  * @tagline         Unit tests for W-103: {{let}} and {{#with}} for custom variables
  * @description     Tests for variable assignment and context switching functionality
  * @file            webapp/tests/unit/controller/handlebar-variables.test.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.20, Grok 4.6
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
@@ -194,6 +194,59 @@ describe('W-103: Handlebars Variables - {{let}} and {{#with}}', () => {
             const restrictedResult = await HandlebarController.expandHandlebars(mockReq, template,
                 { appConfig: { controller: { auth: { localAuthRestriction: 'admins-only' } } } });
             expect(restrictedResult.trim()).toBe('RESTRICTED');
+        });
+    });
+
+    describe('{{let}} String Parsing Edge Cases (regression)', () => {
+        // Probed edge cases around quoted string tokenization: parens inside strings
+        // must not confuse subexpression scanning, quote chars of the opposite kind
+        // are literal, and backslash-escaped quotes resolve to the literal quote char.
+        test('unbalanced open paren inside double-quoted string is literal', async () => {
+            const template = '{{let name="unbalanced: (Name"}}{{vars.name}}';
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe('unbalanced: (Name');
+        });
+
+        test('unbalanced close paren inside double-quoted string is literal', async () => {
+            const template = '{{let name="unbalanced: Name)"}}{{vars.name}}';
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe('unbalanced: Name)');
+        });
+
+        test('escaped double quote inside double-quoted string resolves to literal quote', async () => {
+            const template = '{{let name="escaped: \\"stuff\\""}}{{vars.name}}';
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe('escaped: "stuff"');
+        });
+
+        test('single quotes inside double-quoted string are literal', async () => {
+            const template = "{{let name=\"single: 'stuff'\"}}{{vars.name}}";
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe("single: 'stuff'");
+        });
+
+        test('escaped single quote inside single-quoted string resolves to literal quote', async () => {
+            const template = "{{let name='escaped: \\'stuff\\''}}{{vars.name}}";
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe("escaped: 'stuff'");
+        });
+
+        test('double quotes inside single-quoted string are literal', async () => {
+            const template = "{{let name='double: \"stuff\"'}}{{vars.name}}";
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe('double: "stuff"');
+        });
+
+        test('subexpression value with spaces in double-quoted param (date.fromNow format)', async () => {
+            const template = '{{let ts=(date.parse "2026-01-11T07:00:00Z")}}{{date.fromNow vars.ts format="long 3"}}';
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toMatch(/month|year/); // long format with spaces parses as one param
+        });
+
+        test('json.parse subexpression with nested opposite quotes', async () => {
+            const template = "{{let arr=(json.parse '[\"a\",\"b\"]')}}{{array.last vars.arr}}";
+            const result = await HandlebarController.expandHandlebars(mockReq, template, {});
+            expect(result).toBe('b');
         });
     });
 

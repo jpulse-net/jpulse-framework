@@ -3,8 +3,8 @@
  * @tagline         Tests data-driven bundled plugin install and update policy
  * @description     Uses isolated temporary framework and site roots; never changes the live site
  * @file            webapp/tests/unit/bin/bundled-plugins.test.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework/tree/main/webapp/tests/unit/bin
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

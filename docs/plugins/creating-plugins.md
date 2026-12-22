@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Plugins v2.0.31
+# jPulse Docs / Plugins / Creating Plugins v2.0.32
 
 A step-by-step guide to creating your first jPulse plugin.
 
@@ -23,6 +23,8 @@ plugins/your-plugin/
     ├── view/
     │   ├── jpulse-plugins/
     │   │   └── your-plugin.shtml    # Optional: Plugin overview page (with dashboard card)
+    │   ├── jpulse-examples/
+    │   │   └── your-plugin.shtml    # Optional: Drop-in page in the Examples section (see Step 6)
     │   ├── your-plugin/
     │   │   └── index.shtml          # Optional: Application page
     │   ├── jpulse-common.css        # Optional: Global CSS (auto-loaded)
@@ -415,7 +417,7 @@ static handlebarHelperName(args, context) {
 **JSDoc Extraction**:
 - **`@description`**: Extracted and displayed in helper documentation tables
 - **`@example`**: Extracted and displayed in helper documentation tables
-- Both are automatically included in the [Handlebars Helpers documentation](../../handlebars.md#summary-of-block-and-regular-handlebars) via dynamic content generation
+- Both are automatically included in the [Handlebars Helpers documentation](../handlebars.md#summary-of-block-and-regular-handlebars) via dynamic content generation
 - Examples should show the actual template syntax (e.g., `{{uppercase "text"}}`)
 
 **Best Practices**:
@@ -454,7 +456,7 @@ static handlebarHelperName(args, context) {
 {{/repeat}}
 ```
 
-**See Also**: [Handlebars Documentation - Custom Helpers](../../handlebars.md#custom-handlebars-helpers-v1317) for complete reference.
+**See Also**: [Handlebars Documentation - Custom Helpers](../handlebars.md#custom-handlebars-helpers-v1317) for complete reference.
 
 ## Step 4: Create Model (Optional)
 
@@ -650,6 +652,33 @@ export default class YourPluginController {
 </html>
 ```
 
+### Drop-in Pages for Framework Sections
+
+Plugins are not limited to their own page namespace: any framework or site section that discovers its content by globbing picks up plugin pages automatically. The canonical example is the **jPulse Examples** section - the edit-markdown plugin ships a working drop-in page at `plugins/edit-markdown/webapp/view/jpulse-examples/edit-markdown.shtml`, a good reference implementation.
+
+Three pieces make a first-class drop-in page:
+
+**1. The page** lives at `plugins/your-plugin/webapp/view/jpulse-examples/your-plugin.shtml` and follows the structure of the framework example pages. It appears at `/jpulse-examples/your-plugin.shtml` with zero framework changes.
+
+**2. The dashboard card.** The examples dashboard renders its cards with `{{file.includeComponents "jpulse-examples/*.shtml" component="exampleCards.*"}}`, which scans site, then plugins, then framework. Define the component inside your page and the card appears automatically - use `order` spacing of 10 so other pages can interleave (framework pages occupy 10-80 as of v2.0.32; check the existing pages and pick the next free multiple):
+
+```html
+{{#component "exampleCards.yourPlugin" order=90}}
+    {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
+    <a href="/jpulse-examples/your-plugin.shtml" class="jp-card-dashboard jp-icon-btn">
+        <div class="jp-icon-container">🔌</div>
+        <h3 class="jp-card-title">Your Plugin</h3>
+        <p class="jp-card-description">What developers learn on this page.</p>
+    </a>
+{{/component}}
+```
+
+The same mechanism applies wherever a dashboard uses `file.includeComponents` with a component glob - the plugin overview page above is itself an instance (`pluginCards.*`).
+
+**3. Menu, breadcrumb, and sub-tab registration** in your append-mode `jpulse-navigation.js` (see Navigation Integration below).
+
+**Zero cleanup on disable**: view resolution and append-mode concatenation both iterate *active* plugins only, so disabling the plugin removes the page (404), the dashboard card, the menu entries, and the tabs in one step - re-enabling restores them. No conditional cleanup code is needed in the plugin.
+
 ## Step 7: Add CSS and JavaScript (Optional)
 
 ### Global CSS
@@ -740,6 +769,47 @@ if (window.jPulseNavigation && window.jPulseNavigation.site) {
 
 // EOF plugins/your-plugin/webapp/view/jpulse-navigation.js
 ```
+
+**Breadcrumbs** derive from the same registration: the bottom-up search first matches the section (`/jpulse-examples/`, `/your-plugin/`), then the exact page URL. A registered page renders a proper trail with its label and icon (`Home ❯ jPulse Examples ❯ Your Plugin`); an unregistered page still gets a trail, but the leaf label is derived from the filename and has no icon. Registration is what upgrades the breadcrumb to an exact match.
+
+**i18n in labels**: navigation files are template-expanded server-side, so handlebars markup works in labels - including your own plugin translation keys (e.g. `{{i18n.plugin.yourPlugin.navLabel}}` if you namespace under `plugin.*`, or your `view.ui.*` keys per the translations section) and icon components like `{{components.jpIcons.pluginSvg size="24" _inline=true}}`. Plain strings are fine too; the framework simply has no ready-made keys for plugin concepts.
+
+**Tab bars** live in a separate `window.jPulseNavigation.tabs` namespace. Each group is shaped as `{ tabs: [{ id, label, url }, ...], linkActiveTab: true }` - with `linkActiveTab` the active tab follows the current URL automatically. Contribute to an existing tab bar by appending to its array, or create your own group for a multi-page plugin:
+
+```javascript
+// Option 4: Contribute to an existing tab bar (examples sub-tabs)
+if (window.jPulseNavigation?.tabs?.jPulseExamplesSubTabs?.tabs) {
+    window.jPulseNavigation.tabs.jPulseExamplesSubTabs.tabs.push({
+        id:    'jp-tab-your-plugin',
+        label: 'Your Plugin',
+        url:   '/jpulse-examples/your-plugin.shtml'
+    });
+}
+
+// Option 5: Create your own tab group for a multi-page plugin
+if (window.jPulseNavigation?.tabs) {
+    window.jPulseNavigation.tabs.yourPluginTabs = {
+        tabs: [
+            { id: 'jp-tab-your-plugin-overview', label: 'Overview', url: '/your-plugin/' },
+            { id: 'jp-tab-your-plugin-details',  label: 'Details',  url: '/your-plugin/details.shtml' }
+        ],
+        linkActiveTab: true
+    };
+}
+```
+
+Pages render a tab bar by registering the shared object against a container div:
+
+```html
+<div id="your-plugin-tabs" class="jp-tabs"></div>
+<script>
+jPulse.dom.ready(() => {
+    jPulse.UI.tabs.register('your-plugin-tabs', window.jPulseNavigation.tabs.yourPluginTabs);
+});
+</script>
+```
+
+Because every page in a section registers the same shared object, a tab you append appears across the whole section - not just on your own page.
 
 **Available Navigation Sections** (check `webapp/view/jpulse-navigation.js`):
 - `admin` - Admin pages (role: admin)

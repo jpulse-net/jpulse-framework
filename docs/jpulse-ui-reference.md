@@ -1,4 +1,4 @@
-# jPulse Docs / jPulse.UI Widget Reference v2.0.31
+# jPulse Docs / jPulse.UI Widget Reference v2.0.32
 
 Complete reference documentation for all `jPulse.UI.*` widgets available in the jPulse Framework front-end JavaScript library.
 
@@ -1334,7 +1334,7 @@ When `pluginSchemaToBlocks` adapts a flat plugin.json schema, it normalizes lega
 | `multiselect` | `array` + `inputType: 'multiselect'` (alias rewritten to `jpSelect`+`multiple` by renderer) |
 | `checkbox-group` / `checkboxGroup` | `array` + `inputType: 'checkboxGroup'` |
 | `tagInput` | `array` + `inputType: 'tagInput'` |
-| `custom` | `custom` + `inputType: 'custom'` — plugin-supplied renderer, see [Custom Field Renderers](../plugins/creating-plugins.md#custom-field-renderers) |
+| `custom` | `custom` + `inputType: 'custom'` — plugin-supplied renderer, see [Custom Field Renderers](plugins/creating-plugins.md#custom-field-renderers) |
 | `help` / `separator` | `inputType: <same>` (no data type — non-field) |
 | `hidden` | **Skipped** (not rendered) |
 

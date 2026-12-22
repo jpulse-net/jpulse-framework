@@ -1,6 +1,8 @@
-# jPulse Docs / Examples & Use Cases v2.0.31
+# jPulse Docs / Examples & Use Cases v2.0.32
 
 Real-world examples of building applications with the jPulse Framework, targeting enterprise and government scenarios.
+
+**🎯 Interactive examples:** The [jPulse Examples](/jpulse-examples/) section of every site offers live, interactive demos of framework features with source code - start with the [Build an App](/jpulse-examples/build-app.shtml) walkthrough, which also links the hello apps below when they are installed.
 
 ## Hello To-Do MVC Learning Example
 

@@ -3,8 +3,8 @@
  * @tagline         Unit Tests for jPulse Common Client-Side Utilities
  * @description     Tests for client-side JavaScript utilities in jpulse-common.js
  * @file            webapp/tests/unit/utils/jpulse-common.test.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
@@ -514,6 +514,17 @@ describe('jPulse Client-Side Utilities', () => {
             expect(result).not.toContain('<script');
         });
 
+        test('strict: strips javascript: and data: URLs from whitelisted href attributes', () => {
+            // Strict mode whitelists href on <a>, but a whitelisted attribute name must not
+            // whitelist dangerous values - a javascript: link executes on click.
+            expect(window.jPulse.string.sanitizeHtml('<a href="javascript:alert(1)">click</a>', true)).toBe('<a>click</a>');
+            expect(window.jPulse.string.sanitizeHtml('<a href="data:text/html,x">click</a>', true)).toBe('<a>click</a>');
+            expect(window.jPulse.string.sanitizeHtml('<a href="JavaScript:alert(1)">click</a>', true)).toBe('<a>click</a>');
+            expect(window.jPulse.string.sanitizeHtml('<a href="/safe">click</a>', true)).toBe('<a href="/safe">click</a>');
+            expect(window.jPulse.string.sanitizeHtml('<a href="https://example.com/" target="_blank">click</a>', true))
+                .toBe('<a href="https://example.com/" target="_blank">click</a>');
+        });
+
         test('strict: neutralizes SVG content (not whitelisted, collapsed to inert text)', () => {
             const result = window.jPulse.string.sanitizeHtml('<svg><script>alert(1)</script></svg>', true);
             expect(result.toLowerCase()).not.toContain('<svg');
@@ -524,6 +535,35 @@ describe('jPulse Client-Side Utilities', () => {
             expect(window.jPulse.string.sanitizeHtml('')).toBe('');
             expect(window.jPulse.string.sanitizeHtml(null)).toBe('');
             expect(window.jPulse.string.sanitizeHtml(undefined)).toBe('');
+        });
+    });
+
+    describe('jPulse.string.titleCase (client mirror of handlebars string.titlecase)', () => {
+        test('capitalizes each word, lowercasing the rest', () => {
+            expect(window.jPulse.string.titleCase('hello WORLD')).toBe('Hello World');
+            expect(window.jPulse.string.titleCase('the lord of the rings')).toBe('The Lord of the Rings');
+        });
+
+        test('keeps small words lowercase in the middle', () => {
+            expect(window.jPulse.string.titleCase('a tale of two cities')).toBe('A Tale of Two Cities');
+            expect(window.jPulse.string.titleCase('war and peace')).toBe('War and Peace');
+            expect(window.jPulse.string.titleCase('the cat in the hat')).toBe('The Cat in the Hat');
+        });
+
+        test('always capitalizes first and last word, even small ones', () => {
+            expect(window.jPulse.string.titleCase('the end of')).toBe('The End Of');
+            expect(window.jPulse.string.titleCase('of mice and men')).toBe('Of Mice and Men');
+        });
+
+        test('handles separators like server version (space, dot, colon, slash, quotes, parens)', () => {
+            expect(window.jPulse.string.titleCase('the hobbit: an unexpected journey')).toBe('The Hobbit: an Unexpected Journey');
+            expect(window.jPulse.string.titleCase('back to the future/the empire strikes back')).toBe('Back to the Future/the Empire Strikes Back');
+        });
+
+        test('handles empty/falsy input gracefully', () => {
+            expect(window.jPulse.string.titleCase('')).toBe('');
+            expect(window.jPulse.string.titleCase(null)).toBe(null);
+            expect(window.jPulse.string.titleCase(undefined)).toBe(undefined);
         });
     });
 

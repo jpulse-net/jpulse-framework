@@ -4,13 +4,13 @@
  * @tagline         Responsive layout examples and CSS patterns
  * @description     Comprehensive examples of responsive layouts and CSS utility classes in jPulse
  * @file            webapp/view/jpulse-examples/layout.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 2.2, Claude Sonnet 4.5
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -20,7 +20,7 @@
     {{file.include "jpulse-header.tmpl"}}
 </head>
 <body>
-    {{#component "exampleCards.layout" order=50}}
+    {{#component "exampleCards.layout" order=60}}
         {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
         <a href="/jpulse-examples/layout.shtml" class="jp-card-dashboard jp-icon-btn">
             <div class="jp-icon-container">{{components.jpIcons.layoutSvg size="64"}}</div>

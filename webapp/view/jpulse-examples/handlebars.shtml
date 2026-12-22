@@ -4,13 +4,13 @@
  * @tagline         Comprehensive Handlebars templating examples
  * @description     Interactive examples and source code for Handlebars templating in jPulse
  * @file            webapp/view/jpulse-examples/handlebars.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 2.2, Claude Sonnet 4.5
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -51,7 +51,7 @@
     </style>
 </head>
 <body>
-    {{#component "exampleCards.handlebars" order=20}}
+    {{#component "exampleCards.handlebars" order=30}}
         {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
         <a href="/jpulse-examples/handlebars.shtml" class="jp-card-dashboard jp-icon-btn">
             <div class="jp-icon-container">{{components.jpIcons.handlebarsSvg size="64"}}</div>
@@ -69,7 +69,7 @@
 
         <div class="jp-info-box">
             <p>jPulse uses Handlebars for server-side templating. These examples show you how to use variables, conditionals, loops, and advanced features.</p>
-            <p><strong>📖 Documentation:</strong> <a href="/jpulse-docs/handlebars">Complete Handlebars Guide</a> - Comprehensive documentation with syntax reference and best practices.</p>
+            <p><strong>📖 Documentation:</strong> <a href="/jpulse-docs/handlebars">Complete Handlebars Guide</a> - comprehensive documentation with syntax reference and best practices; <a href="/jpulse-docs/template-reference">Template Reference</a> - template variables, file operations, security, and performance patterns.</p>
         </div>
 
         <!-- Interactive Handlebar Form -->
@@ -603,7 +603,7 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
             </div>
 
             <div class="jp-warning-box">
-                <h4>Subexpressions in {{#if}}</h4>
+                <h4>Subexpressions in &#123;&#123;#if&#125;&#125;</h4>
                 {{#if (and user.isAdmin user.isActive)}}
                     <p>✅ Active admin (using subexpression)</p>
                 {{/if}}
@@ -649,7 +649,7 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
 &#123;&#123;eq user.role "admin"&#125;&#125;
 &#123;&#123;gt user.count 3&#125;&#125;
 
-&lt;!-- Subexpressions in {{#if}} --&gt;
+&lt;!-- Subexpressions in &#123;&#123;#if&#125;&#125; --&gt;
 &#123;&#123;#if (and user.isAdmin user.isActive)&#125;&#125;
     &lt;p&gt;✅ Active admin&lt;/p&gt;
 &#123;&#123;/if&#125;&#125;
@@ -1367,6 +1367,111 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
 &#123;&#123;/if&#125;&#125;
             </div>
         </div>
+
+        <!-- Date & Time Helpers -->
+        <h2 class="local-heading-2">17. Date &amp; Time Helpers</h2>
+        <!-- Tab interface for example/source -->
+        <div id="date-tabs" class="jp-tabs"></div>
+        <div id="date-example-panel" class="jp-panel">
+            {{let demoTime=(date.parse "2026-01-10T14:35:12Z")}}
+            {{let inTwoDays=(date.add (date.now) value=2 unit="days")}}
+            {{let futureDemo=(date.add (date.now) value=50 unit="hours")}}
+            {{let twoHoursAgo=(date.add (date.now) value=-2 unit="hours")}}
+            <div class="jp-info-box">
+                <h4>Timestamps: &#123;&#123;date.now&#125;&#125; and &#123;&#123;date.parse "string"&#125;&#125;</h4>
+                <ul>
+                    <li><strong>Now (unix ms):</strong> {{date.now}}</li>
+                    <li><strong>Parsed "2026-01-10T14:35:12Z":</strong> {{date.parse "2026-01-10T14:35:12Z"}}</li>
+                </ul>
+            </div>
+
+            <div class="jp-warning-box">
+                <h4>Formatting: &#123;&#123;date.format "..." format="..."&#125;&#125;</h4>
+                <ul>
+                    <li><strong>Default (ISO, UTC):</strong> {{date.format vars.demoTime}}</li>
+                    <li><strong>%DATE%:</strong> {{date.format vars.demoTime format="%DATE%"}}</li>
+                    <li><strong>%TIME%:</strong> {{date.format vars.demoTime format="%TIME%"}}</li>
+                    <li><strong>%DATETIME%:</strong> {{date.format vars.demoTime format="%DATETIME%"}}</li>
+                    <li><strong>Custom "%D%/%M%/%Y%":</strong> {{date.format vars.demoTime format="%D%/%M%/%Y%"}}</li>
+                    <li><strong>Custom text:</strong> {{date.format vars.demoTime format="Updated: %DATE% at %TIME%"}}</li>
+                </ul>
+            </div>
+
+            <div class="jp-info-box">
+                <h4>Formatting with timezones: &#123;&#123;date.format "..." format="..." timezone="..."&#125;&#125;</h4>
+                <ul>
+                    <li><strong>UTC (default):</strong> {{date.format vars.demoTime format="%DATETIME%"}}</li>
+                    <li><strong>Server:</strong> {{date.format vars.demoTime format="%DATETIME%" timezone="server"}}</li>
+                    <li><strong>Your browser:</strong> {{date.format vars.demoTime format="%DATETIME%" timezone="browser"}}</li>
+                    <li><strong>America/Los_Angeles:</strong> {{date.format vars.demoTime format="%DATETIME%" timezone="America/Los_Angeles"}}</li>
+                </ul>
+                <p><em>The browser timezone is detected automatically and stored in a cookie - <code>timezone="browser"</code> renders times in the user's own timezone.</em></p>
+            </div>
+
+            <div class="jp-warning-box">
+                <h4>Relative time: &#123;&#123;date.fromNow "..." format="..."&#125;&#125; (live - these use the current time)</h4>
+                <ul>
+                    <li><strong>2 hours ago (default):</strong> {{date.fromNow vars.twoHoursAgo}}</li>
+                    <li><strong>Default (long 2):</strong> {{date.fromNow vars.futureDemo}}</li>
+                    <li><strong>long 1:</strong> {{date.fromNow vars.futureDemo format="long 1"}}</li>
+                    <li><strong>long 3:</strong> {{date.fromNow vars.futureDemo format="long 3"}}</li>
+                    <li><strong>short:</strong> {{date.fromNow vars.futureDemo format="short"}}</li>
+                    <li><strong>short 1:</strong> {{date.fromNow vars.futureDemo format="short 1"}}</li>
+                </ul>
+                <p><em>Fully localized - output uses the user's language. Past dates read "... ago", future dates "in ...".</em></p>
+            </div>
+
+            <div class="jp-info-box">
+                <h4>Arithmetic: &#123;&#123;date.add "..." value=2 unit="days"&#125;&#125; and &#123;&#123;date.diff "..." "..." unit="days"&#125;&#125;</h4>
+                <ul>
+                    <li><strong>Now + 2 days:</strong> {{date.format vars.inTwoDays format="%DATETIME%"}}</li>
+                    <li><strong>Now - 7 days:</strong> {{date.format (date.add (date.now) value=-7 unit="days") format="%DATE%"}}</li>
+                    <li><strong>Diff now to +2d, in days:</strong> {{date.diff (date.now) vars.inTwoDays unit="days"}}</li>
+                    <li><strong>Diff now to +2d, in hours:</strong> {{date.diff (date.now) vars.inTwoDays unit="hours"}}</li>
+                </ul>
+            </div>
+
+            <div class="jp-warning-box">
+                <h4>Client-side mirror</h4>
+                <p>The browser has a matching API: <code>jPulse.date.formatLocalDate()</code>, <code>formatLocalDateAndTime()</code>, <code>formatLocalTime()</code>, and <code>formatFromNow()</code> - same relative-time output without a server round-trip. See the <a href="/jpulse-examples/utilities.shtml">Utilities examples</a>.</p>
+            </div>
+        </div>
+
+        <div id="date-source-panel" class="jp-panel">
+            <div class="jp-source-code" data-lang="html">
+&lt;!-- Timestamps --&gt;
+&#123;&#123;date.now&#125;&#125;                              &lt;!-- current unix ms, e.g. 1737212000123 --&gt;
+&#123;&#123;date.parse "2026-01-10T14:35:12Z"&#125;&#125;       &lt;!-- ISO string to unix ms --&gt;
+
+&lt;!-- Formatting (UTC unless a timezone is given) --&gt;
+&#123;&#123;let demoTime=(date.parse "2026-01-10T14:35:12Z")&#125;&#125;
+&#123;&#123;date.format vars.demoTime&#125;&#125;                  &lt;!-- "2026-01-10T14:35:12.000Z" (ISO, default) --&gt;
+&#123;&#123;date.format vars.demoTime format="%DATE%"&#125;&#125;      &lt;!-- "2026-01-10" --&gt;
+&#123;&#123;date.format vars.demoTime format="%TIME%"&#125;&#125;      &lt;!-- "14:35" (HH:MM - add %SEC% for seconds) --&gt;
+&#123;&#123;date.format vars.demoTime format="%DATETIME%"&#125;&#125;  &lt;!-- "2026-01-10 14:35" --&gt;
+&#123;&#123;date.format vars.demoTime format="%D%/%M%/%Y%"&#125;&#125; &lt;!-- "10/01/2026" --&gt;
+&#123;&#123;date.format vars.demoTime format="Updated: %DATE% at %TIME%"&#125;&#125;
+
+&lt;!-- Timezones: "server", "browser", or an IANA name --&gt;
+&#123;&#123;date.format vars.demoTime format="%DATETIME%" timezone="server"&#125;&#125;
+&#123;&#123;date.format vars.demoTime format="%DATETIME%" timezone="browser"&#125;&#125;
+&#123;&#123;date.format vars.demoTime format="%DATETIME%" timezone="America/Los_Angeles"&#125;&#125;
+
+&lt;!-- Relative time, localized; format is "long|short" + 1..3 units --&gt;
+&#123;&#123;date.fromNow vars.twoHoursAgo&#125;&#125;               &lt;!-- "2 hours ago" --&gt;
+&#123;&#123;date.fromNow vars.futureDemo&#125;&#125;                  &lt;!-- "in 2 days, N hours" --&gt;
+&#123;&#123;date.fromNow vars.futureDemo format="long 1"&#125;&#125;    &lt;!-- "in 2 days" --&gt;
+&#123;&#123;date.fromNow vars.futureDemo format="long 3"&#125;&#125;    &lt;!-- "in 2 days, 2 hours, N minutes" --&gt;
+&#123;&#123;date.fromNow vars.futureDemo format="short"&#125;&#125;     &lt;!-- "in 2d Nh" --&gt;
+
+&lt;!-- Arithmetic: value +/-, units years..milliseconds --&gt;
+&#123;&#123;let inTwoDays=(date.add (date.now) value=2 unit="days")&#125;&#125;
+&#123;&#123;date.format (date.add (date.now) value=-7 unit="days") format="%DATE%"&#125;&#125;
+&lt;!-- diff = second date minus first date --&gt;
+&#123;&#123;date.diff (date.now) vars.inTwoDays unit="days"&#125;&#125;   &lt;!-- 2 --&gt;
+&#123;&#123;date.diff (date.now) vars.inTwoDays unit="hours"&#125;&#125;  &lt;!-- 48 --&gt;
+            </div>
+        </div>
     </div>
 
     <script>
@@ -1455,7 +1560,7 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
                 slideAnimation: true
             }, 'loops-example');
 
-            // {{let}} variables example tabs
+            // let variables example tabs
             jPulse.UI.tabs.register('let-tabs', {
                 tabs: [
                     { id: 'let-example', label: 'Example', panelId: 'let-example-panel' },
@@ -1465,7 +1570,7 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
                 slideAnimation: true
             }, 'let-example');
 
-            // {{#with}} context switching example tabs
+            // #with context switching example tabs
             jPulse.UI.tabs.register('with-tabs', {
                 tabs: [
                     { id: 'with-example', label: 'Example', panelId: 'with-example-panel' },
@@ -1485,7 +1590,7 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
                 slideAnimation: true
             }, 'logical-example');
 
-            // {{#let}} block-scoped variables example tabs
+            // #let block-scoped variables example tabs
             jPulse.UI.tabs.register('let-block-tabs', {
                 tabs: [
                     { id: 'let-block-example', label: 'Example', panelId: 'let-block-example-panel' },
@@ -1534,6 +1639,16 @@ document.getElementById('handlebarButton').addEventListener('click', async () =>
                 panelHeight: '28rem',
                 slideAnimation: true
             }, 'json-example');
+
+            // Date & time helpers example tabs
+            jPulse.UI.tabs.register('date-tabs', {
+                tabs: [
+                    { id: 'date-example', label: 'Example', panelId: 'date-example-panel' },
+                    { id: 'date-source', label: 'Source Code', panelId: 'date-source-panel' }
+                ],
+                panelHeight: '36rem',
+                slideAnimation: true
+            }, 'date-example');
 
             document.getElementById('handlebarButton').addEventListener('click', async () => {
                 const $resultElem = document.getElementById('handlebarResult');

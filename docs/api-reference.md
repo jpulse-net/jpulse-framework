@@ -1,4 +1,4 @@
-# jPulse Docs / REST API Reference v2.0.31
+# jPulse Docs / REST API Reference v2.0.32
 
 Complete REST API documentation for the jPulse Framework `/api/1/*` endpoints with routing, authentication, and access control information.
 
@@ -798,7 +798,7 @@ Retrieve enum values from user schema (roles, status, theme, etc.). Useful for p
 
 Notes:
 - `preferences.theme` is populated from discovered themes (framework, plugins, site).
-- This endpoint returns **theme IDs only**. Theme metadata and previews are documented in [Themes](/themes.md).
+- This endpoint returns **theme IDs only**. Theme metadata and previews are documented in [Themes](themes.md).
 
 **Response (200):**
 ```json

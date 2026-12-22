@@ -1,4 +1,4 @@
-# jPulse Docs / Dev / Work Items v2.0.31
+# jPulse Docs / Dev / Work Items v2.0.32
 
 This is the doc to track jPulse Framework work items, arranged in three sections:
 
@@ -13666,15 +13666,8 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - force-sync overwrites framework infrastructure plugin directories like `webapp/`; site-specific overrides belong in `site/` and are not touched
   - verification: targeted unit tests plus full `npm test` (`node bin/test-all.js`); manual smoke in a scratch site if feasible
 
-
-
-
-
--------------------------------------------------------------------------
-## 🚧 IN_PROGRESS Work Items
-
 ### W-298, v2.0.31, 2026-12-16: view: sidebar hideIfEmpty; headings with floating copy anchors
-- status: 🚧 IN_PROGRESS
+- status: ✅ DONE
 - type: Feature
 - objectives:
   - hide sidebars automatically when they have no meaningful content, so pages without page-specific sidebar content do not show unusable sidebar chrome
@@ -13761,24 +13754,197 @@ This is the doc to track jPulse Framework work items, arranged in three sections
   - targeted CSS may still override clipping in simple cases, but the singleton overlay is the architectural fix for nested `overflow: hidden` containers
   - verification completed: focused sidebar/heading suites pass 54/54; full `npm test` passes 4641/4642 with 1 skipped; browser verification covered docs pages with sidebar content, simple pages with an empty hidden left sidebar, dynamic empty/non-empty sidebar transitions, flush-left and wrapped headings, first-line anchor alignment, clipping card boundaries, copy/hash behavior, keyboard focus, scroll hiding, and window blur/focus cleanup
 
+### W-305, v1.0.7, 2026-12-21: edit-markdown plugin: jpulse-examples drop-in page
+- status: ✅ DONE
+- type: Feature
+- objectives:
+  - a developer learning the framework finds the Markdown editor in the Examples section: a drop-in page at `/jpulse-examples/edit-markdown.shtml` that teaches how to integrate the editor into a site app
+  - zero framework changes: the page ships inside the plugin and uses only existing extension points (component card auto-discovery, append-mode `jpulse-navigation.js`)
+  - the card, menu entry, and tab appear when the plugin is enabled and vanish cleanly when it is disabled
+- prerequisits:
+  - W-280 and follow-ups: edit-markdown plugin v1.0.6 with the live-demo plugin info page `plugins/edit-markdown/webapp/view/jpulse-plugins/edit-markdown.shtml` as reference for editor initialization
+  - mechanisms verified in W-299 research: `file.includeComponents "jpulse-examples/*.shtml"` scans site → plugins → framework (`PathResolver.listFiles`), so a plugin drop-in page is auto-listed in the examples dashboard; `.js` append mode concatenates framework → site → plugins (`PathResolver.collectAllFiles`), so `plugins/edit-markdown/webapp/view/jpulse-navigation.js` is auto-loaded and can mutate `window.jPulseNavigation`
+- rationale:
+  - the examples section is where new developers learn the framework; the existing plugin info page is admin-oriented (what the plugin is, configuration), while the examples page is developer-oriented (how to integrate the editor into an app)
+  - proves the plugin extension model end-to-end: a plugin can contribute a first-class example page with dashboard card, breadcrumb, menu entry, and tab - all without framework edits, a pattern other plugins can copy
+- features:
+  - **example page.** New `plugins/edit-markdown/webapp/view/jpulse-examples/edit-markdown.shtml`, structured like the framework example pages (same two tab-row registrations, `jp-main`/`jp-container` layout, source-code blocks). Content: how to embed the editor in a site app - loading the bundle, the editor API, a minimal working integration example, rendered-output handling - with cross-links to the plugin info page (`/jpulse-plugins/edit-markdown.shtml`) for the full live demo and to the developer guide for the API. Defines the `exampleCards.editMarkdown` component (with `order` reviewed against the existing 10/20/.../70 spacing) so the examples dashboard lists it automatically
+  - **navigation registration.** New `plugins/edit-markdown/webapp/view/jpulse-navigation.js` (append mode loads it automatically), guarded with `?.` for load order:
+    - site menu / breadcrumb: `window.jPulseNavigation.site.jPulseExamples.pages.editMarkdown = { label: 'Edit Markdown', url: '/jpulse-examples/edit-markdown.shtml', icon: ... }` - gives an exact-match breadcrumb with proper label and icon instead of the filename-derived fallback; decide `hideInDropdown` (breadcrumb-only, documented pattern 6 in site-navigation.md) vs visible menu entry
+    - examples sub-tab: `window.jPulseNavigation.tabs.jPulseExamplesSubTabs.tabs.push({ id: 'jp-tab-edit-markdown', label: 'Edit Markdown', url: '/jpulse-examples/edit-markdown.shtml' })` - because every example page registers the same object, the tab appears across the whole examples section; use `splice` instead of `push` if a position other than last is wanted; `linkActiveTab` handles active state from the URL
+    - labels are plain strings: framework i18n keys are not available for navigation entries (precedent: `siteHelloExamples`)
+  - **i18n.** Page body prose is plain English, matching both the framework example pages and the plugin info page precedent (which uses `{{i18n.plugin.editMarkdown.*}}` only for demo chrome); the interactive labels are API names (`getText()` etc.) that do not translate, so no new translation keys were needed
+  - **verification.** Card appears in the examples dashboard; tab appears on all example pages; breadcrumb shows exact-match trail with label/icon; disabling the plugin removes card/menu/tab/and serves 404 for the page, re-enabling restores them - no restart needed beyond the documented cache behavior
+- deliverables:
+  - `plugins/edit-markdown/webapp/view/jpulse-examples/edit-markdown.shtml`:
+    - new drop-in example page with `exampleCards.editMarkdown` dashboard component
+  - `plugins/edit-markdown/webapp/view/jpulse-navigation.js`:
+    - new file: examples section menu entry + sub-tab registration
+  - `plugins/edit-markdown/webapp/translations/en.conf`, `de.conf`:
+    - no changes needed as-built: the page introduces no translatable UI strings beyond API names (see i18n feature bullet)
+  - `plugins/edit-markdown/docs/README.md` (or README.md):
+    - note the examples page in the developer/user docs
+  - `docs/dev/work-items.md`:
+    - this entry as-built
+- notes (as-built):
+  - research findings from W-299 (verified against framework source): even with no registration, the breadcrumb bottom-up search matches the `/jpulse-examples/` section and derives the page label from the filename (`Home ❯ Examples ❯ Edit Markdown`, no icon) - registration upgrades it to an exact match with proper label and icon
+  - the plugin-disable case is clean by construction: file resolution skips inactive plugins, so the card glob, the navigation append, and the page itself all drop out together
+  - related scratch notes in the "Pending" section of this file (around line 13784) can be removed once this item is scheduled
+  - as-built 2026-12-21: dashboard card order=90 (last, after Utilities); menu entry visible in dropdown (not hideInDropdown) to demonstrate the extension model; sub-tab pushed last. Live-verified: page 200, editor mounts (visual mode), adapter buttons correct, dirty->save->rebaseline flow end-to-end, mode toggle round-trip, breadcrumb exact-match "Home > jPulse Examples > Edit Markdown", card last in dashboard order, all docs links 200, navigation bundle contains registration. Dropout verified structurally: PathResolver iterates getActivePlugins() for both file resolution and append-mode collection, so disable removes page/card/nav together. i18n judgment call: page body prose is plain English matching both the framework example pages and the plugin info page precedent (only API-name buttons and demo chrome, no translatable UI strings beyond that); no new translation keys needed
+
+### W-306, v1.0.11, 2026-12-21: auth-mfa plugin: exclude secrets from change log
+- status: ✅ DONE
+- type: Bugfix
+- objectives:
+  - user-document secrets must never land in the logs collection: the TOTP secret (`mfa.secret`, stored in plaintext by nature) and the MFA backup code hashes (`mfa.backupCodes`) must be masked in admin change-log entries the same way config and plugin secrets already are
+  - plugin-declared, not framework-hardcoded: the plugin marks its own secret fields in the user schema extension; the framework masks whatever is declared
+- prerequisits:
+  - framework side ships in W-299/v2.0.32: schema-driven `user` branch in `LogModel._maskSensitiveChangeValues` plus `sensitive: true` on core `passwordHash` - without it the markers here are inert metadata (harmless on older frameworks)
+  - existing precedent: `ConfigModel.getSensitivePaths`/`SENSITIVE_MASK` for config docs, `PluginModel.getSensitiveFieldIds` for plugin config docs
+- rationale:
+  - `user.js` profile/admin update calls `LogController.logChange(req, 'user', 'update', ...)` with full user documents; `_maskSensitiveChangeValues` handles `config` and `plugin` docTypes but falls through unmasked for `user`, so any secret in the diff is written to the logs collection in the clear
+  - concrete exposure: the admin Reset MFA card action sets `mfa.secret` to empty - the diff then contains the OLD plaintext TOTP secret as the old value; password changes log old and new bcrypt hashes (offline brute-forceable); backup code regeneration logs the full hash arrays
+  - hardcoding plugin field paths in the framework would invert the dependency; the user schema extension is already the declarative home for field metadata (labels, visibility), so a `sensitive: true` marker fits the family
+- features:
+  - mark `mfa.secret` with `sensitive: true` in the schema extension
+  - mark `mfa.backupCodes` with `sensitive: true` (array of bcrypt hashes - masked as a whole value since arrays diff atomically)
+  - regression tests: schema extension carries the markers; a masked user diff contains no secret material
+- deliverables:
+  - `plugins/auth-mfa/webapp/model/mfaAuth.js`:
+    - `sensitive: true` on the `secret` and `backupCodes` field definitions in `registerSchemaExtension()`
+  - `plugins/auth-mfa/webapp/tests/unit/`:
+    - (dropped as-built: the plugin has no test infrastructure yet - smoke-verified instead, end-to-end coverage lives framework-side)
+  - framework counterpart (W-299/v2.0.32, documented there):
+    - `webapp/model/user.js`: `sensitive: true` on `passwordHash`; schema-driven `getSensitivePaths()` and `maskSensitive()` walking base schema plus extensions
+    - `webapp/model/log.js`: `user` branch in `_maskSensitiveChangeValues` and in the create/delete masking path
+- notes:
+  - the marker is forward-compatible: on frameworks before v2.0.32 it is ignored metadata, so this plugin release is safe to install independently
+  - as-built: auth-mfa has no test infrastructure of its own yet - the markers are verified by a smoke check, and end-to-end behavior is covered framework-side by `webapp/tests/unit/log/log-user-masking.test.js` (6 tests: path collection, mask/empty semantics, update diff through the real `LogModel.logChange`, no phantom diffs for unchanged secrets, create/delete document masking)
+  - masking semantics: '' means unset, the mask means set - a cleared secret (e.g. admin Reset MFA) masks the old value but leaves the new empty value empty
+  - arrays mask atomically: `mfa.backupCodes` hashes diff as a whole value, so masking the field path covers the whole array
+  - verification: regression test diffing a user doc with mfa.secret/backupCodes/passwordHash changes produces masked tuples end-to-end through the real `LogModel.logChange` path
+
+
+
+
+
+-------------------------------------------------------------------------
+## 🚧 IN_PROGRESS Work Items
+
+### W-299, v2.0.32, 2026-12-22: examples: onboarding walkthrough, utilities page, ws/pagination demos; redis v3.0 announcement; small fixes
+- status: 🚧 IN_PROGRESS
+- type: Feature
+- objectives:
+  - close the onboarding gaps in `/jpulse-examples/`: no end-to-end MVC walkthrough, zero date/time coverage, no pagination demo, no client-utility coverage, no WebSocket example
+  - announce the mandatory-Redis breaking change coming in v3.0.0 (per W-301 design doc) early and visibly, in the last 2.0.x release: startup warnings plus documentation on all relevant surfaces
+  - ship small correctness, security, and documentation fixes accumulated since v2.0.31
+- prerequisits:
+  - W-301 (design doc): mandatory Redis as of v3.0.0 — W-299 scope is the announcement only, not the enforcement
+  - W-235: WebSocket outbox/reconnect behavior relevant to the demo's UX semantics
+  - W-243: debug log gating (`system.log.debug`) relevant to WebSocket lifecycle log visibility
+- rationale:
+  - examples pages are the primary learning surface for site developers; each gap forces them to reverse-engineer the hello-* apps or read reference docs without a learn-by-doing path
+  - a breaking change like mandatory Redis must be announced where operators actually look: the startup log, the README requirements section, and the installation/deployment docs — a silent changelog line is not enough
+  - the examples namespace is deliberately separate from `/api/1/ws/jpulse-ws-test` (auth-required, broadcast-to-all, no request/reply) because first-touch demos must work logged-out and teach echo-to-sender plus `conn.reply()` round-trips
+- features:
+  - jPulse Examples onboarding improvements:
+    - new **Build an App** tab: API-first MVC big picture, anatomy of a feature (file layout + resolution priority), a self-contained 5-step minimal-feature walkthrough (model, controller with auto-discovered `api*` endpoints, view skeleton, client-side rendering, test step), a Learn by Example section linking the hello-* apps conditionally via `{{#if (file.exists ...)}}` with an `npx jpulse examples-init` fallback, and an "MPA or SPA?" decision box framing hybrid MPA as the default with links to `docs/mpa-vs-spa.md` and hello-vue
+    - new **Utilities** example page: seven sections with live interactive demos — `jPulse.date`, `jPulse.string` (incl. XSS-safe escapeHtml/sanitizeHtml demo), `jPulse.url`, `jPulse.device`, `jPulse.cookies`, `jPulse.clipboard`, `jPulse.dom`
+    - handlebars example page: new section 17 "Date & Time Helpers" (date.now/parse/format/timezone/fromNow/add/diff) with parameter-usage headings; five pre-existing raw-handlebars bugs in the page fixed
+    - API example page: new section 6 WebSocket demo (connect/disconnect with status indicator, `send()` vs `request()` side by side, scrolling message log, copyable client+server source samples) plus a polling-vs-websocket cross-link in section 5
+    - UI Widgets page: new section 1.4 pagination demo using the real `jPulse.UI.pagination` helpers against a mock server-cursor dataset
+    - dashboard card ordering normalized to uniform spacing; wrench and hammer SVG icons added; navigation, breadcrumb, sub-tab, and i18n (en/de) registration for both new pages
+  - WebSocket `/api/1/ws/jpulse-examples` echo namespace: public (`requireAuth: false`), minimal echo-to-sender for fire-and-forget `send()`, `conn.reply()` for `ws.request()` round-trips, unknown message types left to infrastructure NO_REPLY handling, lifecycle handlers demonstrating the onConnect/onDisconnect pattern
+  - `jPulse.string.titleCase` client-side utility: exact mirror of the server-side `{{string.titlecase}}` handlebars helper, quirks included (small-words list, first/last word always capitalized, separator-token splitting)
+  - security fix: `jPulse.string.sanitizeHtml` strict mode no longer whitelists `href` values carrying `javascript:`/`data:` URLs on `<a>` — value inspection now mirrors the non-strict `stripDangerous` behavior
+  - security fix (framework half of W-306): user-document secrets are masked in change-log entries — schema-driven `user` branch in `LogModel` masking (diff tuples for updates, whole documents for create/delete), `sensitive: true` on core `passwordHash`, and `UserModel.getSensitivePaths()`/`maskSensitive()` walking base schema plus plugin extension fields; plugins declare their own secret fields (auth-mfa v1.0.11 marks `mfa.secret`/`mfa.backupCodes`), the framework hardcodes no plugin paths
+  - navigation i18n consistency: both examples tab rows converted from hardcoded English to the same `{{i18n.view.navigation.site.*}}` keys the dropdown menu uses — top row (`jPulseDocs`/`jPulseExamples._index`) and all nine sub-tabs; English output byte-identical to before, German shell now fully consistent
+  - mandatory-Redis announcement: warning-level startup log lines in all three states (disabled with per-platform install hints; unreachable with target host:port or "cluster nodes"; healthy with a "no action needed" deprecation notice), plus documentation updates
+  - `{{#if (file.exists ...)}}` parens conversion repo-wide: the non-parens form `{{#if file.exists "..."}}` always rendered the true branch (quoted path parsed as argument of the `if` expression itself); 22 usages converted
+  - responsive header fix: removed the `width: 100%` + margin overflow root cause and both padding compensation hacks, making the user-icon inset symmetric with the logo/hamburger side at all viewport widths
+  - documentation fixes: `%TIME%` documented as HH:MM (was HH:MM:SS), `date.add`/`date.diff` documented, misleading `date.diff` helper-registry example corrected, broken doc links fixed (leading slashes break viewer resolution; wrong relative depths), docs↔examples cross-linking gaps closed, MPA/SPA discoverability added
+  - plugin-author documentation: `creating-plugins.md` gained the W-305-proven extension recipes (drop-in pages, tab bars, breadcrumb mechanics, nav-label i18n)
+  - regression-test coverage: 8 `{{let}}` string-parsing edge-case tests (zero coverage before; all parse correctly today)
+- deliverables:
+  - `webapp/view/jpulse-examples/build-app.shtml` (new):
+    - end-to-end MVC walkthrough tab with conditional hello-* app cards, `npx jpulse examples-init` fallback, and MPA/SPA decision box
+  - `webapp/view/jpulse-examples/utilities.shtml` (new):
+    - seven client-utility demo sections with live interactive output
+  - `webapp/view/jpulse-examples/handlebars.shtml`:
+    - date/time helpers section 17; raw-handlebars escaping fixes in headings, source comments, and JS comments
+  - `webapp/view/jpulse-examples/api.shtml`:
+    - WebSocket demo section 6, best-practices renumbered to 7, polling cross-link in section 5
+  - `webapp/view/jpulse-examples/ui-widgets.shtml`:
+    - pagination demo section 1.4; heading-anchor configuration example corrections (W-298 follow-up)
+  - `webapp/view/jpulse-examples/forms.shtml`, `layout.shtml`, `themes.shtml`:
+    - pre-existing `{{app.jPulse.jPulse.shortName}}` title bug fix; dashboard card order spacing
+  - `webapp/controller/websocket.js`:
+    - `/api/1/ws/jpulse-examples` public echo namespace with lifecycle handlers
+  - `webapp/tests/unit/controller/websocket.test.js`:
+    - 4 regression tests: public registration, both echo paths, unknown-type passthrough
+  - `webapp/view/jpulse-common.js`:
+    - `jPulse.string.titleCase`; sanitizeHtml strict-mode href value inspection; sidebar/heading-anchor work (W-298 follow-up corrections)
+  - `webapp/tests/unit/utils/jpulse-common.test.js`:
+    - titleCase parity tests documenting exact server behavior; sanitizeHtml attack-string regression tests
+  - `webapp/tests/unit/controller/handlebar-variables.test.js`:
+    - 8 `{{let}}` string-parsing regression tests re-probing the old scratchpad edge cases (unbalanced parens in strings, escaped/mixed quotes, `format="long 3"`, nested json.parse quotes) - all parse correctly today, coverage was zero before
+  - `webapp/view/jpulse-common.css`:
+    - responsive header overflow root-cause fix, dead margin/padding hack removal
+  - `webapp/utils/redis-manager.js`:
+    - mandatory-Redis startup warnings for disabled/unreachable/healthy states
+  - `webapp/tests/unit/utils/redis-config.test.js`:
+    - 5 regression tests capturing warning output across all three states incl. cluster wording
+  - `webapp/view/jpulse-navigation.js`:
+    - buildApp/utilities pages, sub-tabs, dashboard cards, i18n keys; file.exists parens conversion; both tab rows converted to `{{i18n.view.navigation.site.*}}` keys (same keys as the dropdown menu)
+  - `webapp/view/components/svg-icons.tmpl`:
+    - wrenchSvg (Lucide wrench) and hammerSvg (Lucide hammer) icons
+  - `webapp/translations/en.conf`, `de.conf`:
+    - `buildApp` / `utilities` navigation labels (consumed by menu and both tab rows)
+  - `webapp/model/user.js`:
+    - `sensitive: true` on `passwordHash`; `SENSITIVE_MASK`, schema-driven `getSensitivePaths()` (recursive walk, base schema plus plugin extensions), `maskSensitive()` masking any non-empty value
+  - `webapp/model/log.js`:
+    - `user` branch in `_maskSensitiveChangeValues` (diff tuples) and in the create/delete document-masking path of `logChange`
+  - `webapp/tests/unit/log/log-user-masking.test.js` (new):
+    - 6 regression tests: sensitive-path collection, mask/empty semantics, end-to-end update diff through the real `logChange`, no phantom diffs for unchanged secrets, create/delete masking
+  - `webapp/view/home/index.shtml`, `webapp/view/admin/websocket-test.shtml`, `site/webapp/view/hello-websocket/index.shtml`:
+    - file.exists parens conversion
+  - `webapp/controller/handlebar.js`:
+    - corrected misleading `date.diff` registry example (second-minus-first argument order)
+  - `docs/installation.md`:
+    - Redis prerequisite with v3.0.0 mandatory callout; new Redis Installation section with per-platform commands
+  - `docs/deployment.md`, `README.md`:
+    - mandatory-Redis v3.0.0 announcement in requirements sections
+  - `docs/handlebars.md`:
+    - `%TIME%` HH:MM correction; `date.add`/`date.diff` documentation
+  - `docs/websockets.md`, `docs/front-end-development.md`, `docs/getting-started.md`, `docs/app-examples.md`:
+    - docs↔examples cross-linking (Live Examples headers, walkthrough pointers)
+  - `docs/plugins/creating-plugins.md`:
+    - canonical recipes proven by W-305: drop-in pages for framework sections (incl. the zero-cleanup-on-disable guarantee), tab-bar contribution vs creation, breadcrumb registration mechanics, i18n in navigation labels
+  - `docs/api-reference.md`, `docs/style-reference.md`, `docs/jpulse-ui-reference.md`, `docs/template-reference.md`, `docs/README.md`, `plugins/hello-world/docs/README.md`:
+    - broken relative link fixes, trailing whitespace cleanup
+  - `AGENTS.md`:
+    - agent operational notes (docs hardlink rule, doc-link correctness rule)
+- notes:
+  - `webapp/view/jpulse-examples/build-app.shtml` and `utilities.shtml` are new files — they do not appear in the `git diff` body (untracked); use `git status` for complete release review (the regenerated tt-git-diff.txt of 2026-12-22 lists them in its status header, plus `webapp/tests/unit/log/log-user-masking.test.js`)
+  - template cache snapshots for up to 10 minutes — live browser verification of view edits can lag; Jest harness expansion checks are more reliable, or restart the server
+  - WebSocket connect/disconnect lifecycle events are logged by the infrastructure at debug level; enable via the `/admin/logs` debug checkbox panel (30 min TTL), `system.log.debug: ['websocket']`, or `JPULSE_LOG_DEBUG`
+  - changelog entry text for release time: "jPulse Examples onboarding: new Build an App walkthrough and Utilities pages, WebSocket and pagination demos, date/time helper examples. Announces mandatory Redis as of v3.0.0: startup warns when Redis is disabled or unreachable. Security: user-document secrets (passwordHash, plugin-declared fields like mfa.secret) are masked in change-log entries; sanitizeHtml strict-mode href fix. Client-side jPulse.string.titleCase mirror, examples navigation fully translated, responsive header fix, documentation corrections."
+
 
 
 
 
 ### Pending
 
-- sidebar: auto-hide left sidebar if not used (only show in doc pages & other pages that have left sidebar content; no change in on/off toggle when sidebar has content)
-- headings: left align (no left margin), show on-hover anchor copy over enclosing div
-- W-300 lucide icons: as plugin or in core; needs custom set for jpulse, and site
-- user model: exclude secrets like TOTP secret, mfa backup codes, etc from log
+- tests: pre-existing cross-file interference when running ad-hoc mixed-directory jest batches (e.g. `npx jest webapp/tests/unit/log/ webapp/tests/unit/model/ webapp/tests/unit/controller/user` in one invocation) - ~89 failures in files whose globals (appConfig, CommonUtils) get torn down mid-run; reproduced on unmodified code, canonical `npm test` orchestration is unaffected. Investigate shared-global hygiene in TestUtils cleanup or jest worker isolation
 
 ai pending:
 - voice input for user prompt
 - mcp server for ai-assisted development (ref NestJS)
+- ai-mcp-client plugin: jPulse site as an MCP client - the in-product agent uses external MCP servers' tools (reverse direction of W-303; readiness primitives land in W-302, design doc W-302-mcp-server.md section 12; sketched in W-223-ai-agent.md section 15.2)
 
 old pending:
-- fix responsive style issue with user icon right margin, needs to be symmetrical to site icon
-- offer file.timestamp and file.exists also for static files (but not file.include)
+- offer file.timestamp and file.exists also for static files, for use in browser cache busting links (but not file.include)
 
 ### Potential next items:
 - W-0: i18n: vue.js SPA support
@@ -13794,7 +13960,7 @@ next work item: W-0...
 
 release prep:
 - run tests, and fix any issues
-- assume W-298, v2.0.31, 2026-12-16
+- assume W-299, v2.0.32, 2026-12-22
 - review tt-git-diff.txt for accuracy and completness of work item
 - if needed, update this work item to document work done (don't change status, don't make any other changes to this file)
 - update README.md (## latest release highlights), docs/README.md (## latest release highlights), docs/CHANGELOG.md, and any other doc in docs/ as needed (don't bump version, I'll do that with bump script)
@@ -13802,7 +13968,7 @@ release prep:
 - append to ai-log.txt
 
 plugin release prep:
-- assume W-296, v1.0.6, 2026-12-14
+- assume W-306, v1.0.11, 2026-12-21
 - review tt-git-diff.txt for accuracy and completeness of work item
 - review work item and design doc if it matches actual code & fix if needed
 - 3 plugin README.md & docs/README.md: add release to Plugin releases section
@@ -13815,23 +13981,23 @@ plugin release prep:
 npm test
 git diff
 git status
-node bin/bump-version.js 2.0.31 2026-12-16
+node bin/bump-version.js 2.0.32 2026-12-22
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v2.0.31; git push origin main --tags
+git tag v2.0.32; git push origin main --tags
 
 === PLUGIN release & package build on github ===
 cd plugins/edit-markdown
 git diff
 git status
-node ../../bin/bump-version.js 1.0.6 2026-12-14
+node ../../bin/bump-version.js 1.0.11 2026-12-21
 git diff
 git status
 git add .
 git commit -F commit-message.txt
-git tag v1.0.6; git push origin main --tags
+git tag v1.0.11; git push origin main --tags
 npm publish
 (or this in jpulse prj root: npx jpulse plugin publish auth-mfa --registry=https://npm.pkg.github.com )
 
@@ -13894,49 +14060,454 @@ template:
     - FIXME summary
 - notes:
 
-### W-300, v2.0., 2026-12-14: icons: Lucide icon library in core, with plugin, and site icon layers
+### W-301, v3.0.0, 2027-01-01: redis: make mandatory (breaking change)
+- status: 🕑 PENDING
+- type: Feature
+- design doc: docs/dev/design/W-301-redis-mandatory.md (decisions D1-D16; supersedes any mechanical
+  phrasing here)
+- replaces: pending item "W-0: redis: fix bugs when redis is disabled", which already suggested "or,
+  better: always require redis"
+- objectives: make Redis a hard requirement of jPulse 3.0, remove every local fallback path that
+  exists only because Redis was optional, and build the cluster-wide session and revocation
+  infrastructure that only works reliably once Redis is guaranteed - in 3.0 "Redis down" is an
+  outage, not an operating mode; security decisions fail closed, nothing silently degrades to
+  single-instance behavior
+- release context: W-299 (v2.0.32, last 2.0.x) announces mandatory Redis with a startup warning;
+  W-301 ships it. v3.0.0 also carries the new license parameters (Change Date 2031-01-01, Licensed
+  Work scope covering 3.x - versions 1.0.0 through 2.0.x keep their 2030-01-01 LICENSE)
+- prerequisits:
+  - W-299 announcement release
+  - W-076/W-143/W-181/W-199 Redis infrastructure (existing)
+  - the W-302 MCP design consumes this infrastructure (W-302-mcp-server.md, aligned with the W-301
+    design)
+- rationale:
+  - the fallback paths are the source of the "redis disabled" bugs (hello-websocket,
+    hello-app-cluster) and of security gaps: W-204/W-202 fail open without Redis, distributed locks
+    are "treated as granted", broadcast silently degrades to local-only - none of which a site
+    can rely on
+  - immediate, cluster-wide revocation (per-user session index + per-user auth epoch) is required
+    by the MCP server (W-302-W-304) and is impossible to build correctly while sessions may live
+    in memory or MongoDB
+  - breaking changes belong in a major release; 3.0 bundles them with the license parameter change
+- design decisions (settled 2026-12-19, full detail in the design doc):
+  - startup fails fast (ping retries up to redis.startup.timeoutSeconds, exit 1); runtime outages
+    reconnect, requests get 503 (never silent anonymous), health returns 503; optional
+    redis.maxOutageSeconds exits for PM2 restart
+  - sessions Redis-only, connect-mongo removed; sess: prefix kept so existing Redis sessions
+    survive; session id regenerated at login (closes session fixation)
+  - security checks fail closed while Redis is down (epoch, login rate limit, lockout counter);
+    reverse of W-204/W-202 fail-open
+  - index and epoch keyed by user id (usernames are editable); MongoDB security.authEpoch is the
+    floor, so a Redis flush cannot resurrect revoked access
+  - one async epoch-check middleware after the session middleware (plus WebSocket upgrade/re-check);
+    isAuthenticated() stays synchronous
+  - AuthController.revokeUserAuth() is the single revocation entry point; W-302 inserts
+    onUserAuthRevoke there. Automatic lockout does NOT bump the epoch (attacker could sign users
+    out everywhere)
+  - atomic RedisManager.checkRateLimit() (retryAfter in seconds, fail closed by default);
+    cacheCheckRateLimit() kept as deprecated wrapper (ms, fail-open) for plugins
+  - config migration: redis.enabled:false is a startup error; enabled:true and fallback warn
+  - tests: in-repo Redis fake for unit tests, real Redis for integration tests; CI gets a Redis
+    service
+  - onboarding: configure-time Redis ping with install hints; installation docs; startup error hints
+- features:
+  - Redis mandatory at startup: fast, clear failure with fix hints; health 503 during runtime
+    outages; optional process exit after a long outage
+  - one session store (connect-redis); sessions survive the 2.x-to-3.0 upgrade for sites already on
+    Redis (one re-login only for sites on the memory/MongoDB fallback)
+  - per-user session index: list sessions, sign out everywhere (optional keep current device),
+    admin revoke-all; session ids never exposed (sidHash only)
+  - per-user auth epoch: session carries the epoch at login, middleware destroys stale sessions;
+    bumped on status change to inactive/suspended/terminated, user delete, password change/reset,
+    admin password set, admin revoke, user sign-out-everywhere
+  - revocation closes WebSocket connections cluster-wide; hook ready for W-302
+  - atomic rate limiter shared by login protection, lockout, and plugins
+  - all local fallback paths removed (broadcast, websocket, cache locks, session store, tests)
+  - onboarding unchanged-or-easier: configure-time connectivity check with brew/apt/dnf/Docker hints
+- deliverables:
+  - `webapp/utils/redis-manager.js`:
+    - startup retry and RedisUnavailableError, clientFactory injection, enabled branches removed
+    - configureSessionStore() Redis only; checkRateLimit() + deprecated wrapper; session index and
+      epoch helpers with Lua scripts; lock fail-closed; maxOutageSeconds timer
+  - `webapp/utils/bootstrap.js`: config migration check, fail-fast exit, test client injection
+  - `webapp/app.js`: epoch middleware after session middleware; Redis error -> 503 mapping
+  - `webapp/app.conf`: redis section without enabled/fallback, with startup/maxOutage settings
+  - `webapp/controller/auth.js`: session regeneration, authEpoch stamping, index add/remove,
+    getAuthEpoch/bumpAuthEpoch/sessionEpochMiddleware/revokeUserAuth, own-sessions and
+    signout-everywhere endpoints, login limit and lockout counter on checkRateLimit (fail closed)
+  - `webapp/controller/user.js`: revocation on status change/delete/password change/password reset/
+    admin password set; admin session list and revoke endpoints
+  - `webapp/model/user.js`: security.authEpoch schema field, excluded from logs
+  - `webapp/controller/websocket.js`: single-instance branches removed, epoch check on upgrade and
+    re-check, revoke broadcast handler
+  - `webapp/controller/health.js`, `log.js`, `appCluster.js`, `handlebar.js`: fallback branches
+    removed, health 503 on Redis error
+  - `webapp/routes.js`: new endpoints (if not auto-discovered)
+  - `webapp/view/user/profile.tmpl`: active sessions card, sign out everywhere
+  - `webapp/view/admin/user-profile.shtml`: session list, revoke all sessions
+  - `webapp/translations/en.conf`, `de.conf`: sessions/revoke/503 strings
+  - `site/webapp/controller/helloWebsocket.js`, `helloClusterTodo.js`: guards removed
+  - `bin/configure.js`, `bin/config-registry.js`: Redis ping and install hints; no enabled/fallback
+    in generated config (also check templates/)
+  - `package.json`: remove connect-mongo
+  - `.github/workflows/publish.yml`: Redis service, JPULSE_REQUIRE_REDIS=1
+  - `webapp/tests/helpers/redis-fake.js` (new): unit-test fake (strings, sets, eval dispatch, pub/sub);
+    unit + integration tests per design doc; manual outage checklist
+  - `LICENSE`, bundled plugin LICENSE files, plugin LICENSE template: Change Date 2031-01-01,
+    Licensed Work scope for 3.x
+  - docs: installation.md (Redis prerequisites), deployment.md, application-cluster.md,
+    cache-infrastructure.md, security-and-auth.md, api-reference.md, site-administration.md,
+    license.md, README.md, CHANGELOG.md with a v2-to-v3 migration section, release highlights
+  - `docs/dev/work-items.md`: this entry as-built
+- notes:
+  - open questions in the design doc: lockout/epoch interaction confirmation, license wording
+    detail, keepCurrent default, timing defaults
+  - W-202 behavior change: while Redis is down, login is refused (503) instead of proceeding
+    without the lockout check - accepted, documented as part of the major
+  - all other MCP needs are additive; W-301's only breaking change is Redis itself plus the removed
+    config keys
+
+### W-300, v3.0.1, 2027-01-02: icons: Lucide icon library in core, with plugin, and site icon layers
 - status: 🕑 PENDING
 - type: Feature
 - objectives:
+  - move the Lucide-based icon library that BubbleMap built for its bubble icon picker into the framework, so every jPulse site gets about 2,400 data-driven, user-selectable icons out of the box
+  - four icon layers with the familiar cascade: Lucide upstream (framework core, build-generated), the curated jPulse set (preinstalled `icons-jpulse` plugin), other plugins, and the site; a site or plugin adds an icon by dropping an SVG into a known folder and restarting
+  - ship the supporting infrastructure: merged in-memory manifest, `jPulse.icons` client helpers, `jPulse.UI.input.iconSelect` form widget, `{{icon}}` server-side Handlebars helper, and a public `/jpulse-icons/` browser page
+  - full spec: `docs/dev/design/W-300-icon-library.md` - implement to the doc, all design questions are resolved there
 - prerequisits:
+  - W-288 (v2.0.29, done): plugin override precedence fixed to later-in-load-order-wins, `loadPriority` added - `icons-jpulse` pins `loadPriority: 1` as the lowest plugin layer any other plugin can override
+  - W-297 (v2.0.30, done): `preventDisable` runtime enforcement (PluginManager parsing, disable API rejection with machine code `PREVENT_DISABLE`, greyed admin UI) and data-driven bundled-plugin sync (`bin/bundled-plugins.js`, configure install-if-missing, update force-sync-with-resurrection for infrastructure plugins)
+  - BubbleMap T-192: `jPulse.site.iconPicker`, `bin/build-svg-icon-assets.js` - the reference implementation to port
+  - W-189: `_resolveInputType()`, `jpSelect` schema integration, `onInit(ctx)` widget options; `onOptionPreview` hook already exists in `jpSelect`
 - rationale:
+  - icons are infrastructure like `jpulse-common.js`: every site needs them, and the file-by-file `PathResolver` cascade (site over plugins over framework) already provides the right override semantics - the URL of an icon never says which layer supplied it
+  - the curated jPulse set ships as a preinstalled plugin rather than in core so it layers and overrides like any plugin and proves the plugin layer end to end; it reports as source `jpulse` in the manifest (hardcoded special case in IconManager) so it reads as framework-provided
+  - input manifests use unique per-layer filenames (`lucide-manifest.json`, `<plugin>-manifest.json`, `site-manifest.json`) so static resolution can never confuse input with merged output; the merged manifest is controller-served at `/assets/jpulse-icons/icons-manifest.json` and `/api/1/icon/manifest` from memory with precomputed ETag
+  - an SVG in a layer's `svg/` folder is an icon of that layer whether or not the manifest lists it (empty tags + warning) - the manifest would otherwise lie about what is served, since SVG precedence is file based
+  - lucide-static no longer ships brand icons; the jPulse set restores them as simplified stroke drawings, plus file-type/priority/AI-vendor icons ported from BubbleMap (44 icons, all except `bubblemap`, explicitly including `twiki`, `rail-symbol`, `priority-1..5`)
+  - the framework build degenerates to a dumb Lucide copy: `bin/build-icon-assets` bash wrapper installs `lucide-static@latest` then runs the node script; skip-if-version-unchanged unless `--force`, refuse downgrades; no build step outside the framework repo
+  - server-side `{{icon}}` helper is in scope because server-rendered markup needs request-free icons that inherit currentColor; sprites-with-`<use>` are dropped (need two cooperating constructs, heavy-repeat use case is canvas-rendered anyway)
 - features:
+  - `webapp/static/assets/jpulse-icons/` generated framework layer: about 2,359 Lucide SVGs, `lucide-manifest.json` (`lucideVersion`, `builtAt`, counts), copied ISC LICENSE, attribution README.md
+  - `plugins/icons-jpulse/` bundled infrastructure plugin: `autoEnable: true`, `loadPriority: 1`, `preventDisable: true`; ships in the npm package via `files`, install-if-missing at configure, force-synced at update per the W-297 pipeline
+  - `IconManager` (`webapp/utils/icon-manager.js`): layer collection, jpulse source hack, merge walking framework then plugins in load order then site, counts with `overridden` per source and total invariant, precomputed raw/API response bodies with ETags, write-through artifact `.jpulse/icons-manifest.json` via `writeFileAtomic`; bootstrap step 7.6 after plugin hooks, lazy-init fallback for tests
+  - `webapp/controller/icon.js`: `GET /api/1/icon/manifest` (API envelope) and `GET /assets/jpulse-icons/icons-manifest.json` (raw), both 304 on matching `If-None-Match`, `Cache-Control: no-cache`; registered before the static fallback in `webapp/routes.js`
+  - `{{icon "search"}}` Handlebars helper: variadic positional args, wildcard (`"file-type-*"`) and comma-split expansion against the merged manifest, named args `size`/`class`/`title` (`title` adds `role="img"`/`aria-label`), slug validation before any file read (path-traversal safe with dynamic names), per-process SVG cache, unknown names render an HTML comment plus warning log
+  - `jPulse.icons` client namespace: `slug()`, `url()`, `glyphHtml()`, `load()`, `sourceOf()`, `search()`; `.jp-icon-glyph` CSS mask rendering with `currentColor` (the `.jp-icon` class is already taken by the 64px dashboard icon)
+  - `jPulse.UI.input.iconSelect` widget: thin wrapper over `jpSelect` using the existing `onOptionPreview` hook, 32px preview box, option labels include up to 6 tags so search hits tags, unknown current values kept as extra options, idempotent init; schema `inputType: 'iconSelect'` with `fieldDef.source` filter
+  - `/jpulse-icons/` browser page: public, no navigation entry; search names and tags, source filter, result counts including overridden, lazy-rendered 24px tile grid via IntersectionObserver batches, click to copy name with toast, side detail with 256x256 preview and `glyphHtml()` snippet, `?q=&source=` query sync, fully translated
+  - `hello-world` sample plugin icon exercising the plugin layer
 - deliverables:
-  - FIXME `path/file`:
-    - FIXME summary
+  - `package.json`:
+    - `build:icons` script, `files` gains `plugins/icons-jpulse/`; `lucide-static` devDependency (installed by the wrapper)
+  - `bin/build-icon-assets` (new):
+    - bash wrapper: install `lucide-static@latest`, run node script
+  - `bin/build-icon-assets.js` (new):
+    - framework build: Lucide to `webapp/static/assets/jpulse-icons/`; skip-if-unchanged, `--force`, refuse downgrade
+  - `plugins/icons-jpulse/` (new):
+    - `plugin.json` (`autoEnable`, `loadPriority: 1`, `preventDisable`), LICENSE, README.md, `webapp/static/assets/jpulse-icons/icons-jpulse-manifest.json`, `svg/*.svg` (44 icons)
+  - `webapp/static/assets/jpulse-icons/` (new, generated):
+    - `svg/*.svg` (about 2,359 Lucide), `lucide-manifest.json`, `LICENSE`, `README.md`
+  - `webapp/utils/icon-manager.js` (new):
+    - layer collection, jpulse source hack, merge, counts, precomputed responses, artifact, `lookup()`/`expandNames()` for the helper
+  - `webapp/utils/bootstrap.js`:
+    - step 7.6 `IconManager.initialize()`
+  - `webapp/controller/icon.js` (new):
+    - `getManifest` (API) and `getManifestRaw` (asset URL)
+  - `webapp/controller/handlebar.js`:
+    - `{{icon}}` helper
+  - `webapp/routes.js`:
+    - two routes, before the static fallback
+  - `webapp/view/jpulse-common.js`:
+    - `jPulse.icons`, `jPulse.UI.input.iconSelect`, schema renderer `iconSelect` branch
+  - `webapp/view/jpulse-common.css`:
+    - `.jp-icon-glyph`, `.jp-icon-select-row`, `.jp-icon-select-preview`
+  - `webapp/view/jpulse-icons/index.shtml` (new):
+    - browser page
+  - `webapp/view/jpulse-examples/forms.shtml`:
+    - `iconSelect` demo
+  - `webapp/translations/en.conf`, `de.conf`:
+    - `controller.icon.*`, `view.jpulseIcons.*`, widget labels
+  - `plugins/hello-world/webapp/static/assets/jpulse-icons/` (new):
+    - one sample icon and manifest row
+  - `webapp/tests/unit/...`, `webapp/tests/integration/...`:
+    - tests per the design doc Testing section: icon-manager merge/precedence/counts/warnings, build script, controller routes and 304, `{{icon}}` helper including traversal rejection, client jsdom tests, preventDisable end-to-end verification, integration tests for manifest URLs and layered SVG resolution
+  - `docs/icons.md` (new):
+    - using icons, `jPulse.icons`, `{{icon}}`, adding site and plugin icons, authoring rules, browser page, licensing, brand marks note
+  - `docs/jpulse-ui-reference.md`, `docs/api-reference.md`, `docs/handlebars-reference.md`:
+    - `iconSelect` and `onOptionPreview`, `GET /api/1/icon/manifest`, `{{icon}}` syntax
+  - `docs/site-customization.md`, `docs/plugins/creating-plugins.md`:
+    - icon layer sections for site and plugin authors
+  - `docs/README.md`:
+    - index entry for `icons.md`
+  - `docs/CHANGELOG.md`:
+    - release notes, version tokens left to the release flow
 - notes:
+  - implementation follows the design doc's six phases: assets and build; bundled plugin packaging verification; runtime merge and API; server helper and client; browser page; documentation
+  - phase 2 is verification-only: `preventDisable` enforcement and the bundled-plugin pipeline shipped in W-297, nothing to build
+  - security: mask rendering on the client never inlines SVG; `{{icon}}` inlines deliberately but only reads slug-validated layer files - same trust level as templates; the manifest holds only names and tags and is public by design
+  - out of scope, tracked as technical debt in the design doc: reload without restart, fast-path start from the artifact, tag merging, use in framework views, dropdown virtualization, manifest compression, translated tags, multicolor icons, metrics provider, sprite delivery, lucide upgrade CI check, site icon starter folder
+  - BubbleMap migration is a separate BubbleMap work item (design doc section 14 lists the steps); stored icon names stay valid because all 2,404 names still exist
 
-### W-0: ai: MCP server
+### W-302, v3.1.0, 2027-01-03: ai: MCP server, framework and ai-core primitives
 - status: 🕑 PENDING
 - type: Feature
-- objective: expose a running jPulse site's own AI tools to EXTERNAL MCP clients (Cursor, Claude
-  Desktop, any Model Context Protocol client) over an MCP server, so an outside assistant can read
-  and act on the live application under the site's existing authorization - the runtime mirror of
-  the in-product AI agent
-- NOT the same as the separate "mcp server for ai-assisted development (ref NestJS)" idea in the
-  pending notes: that one is dev-time (helping write jPulse); THIS one is runtime (an external
-  agent operating a deployed site)
+- design doc: docs/dev/design/W-302-mcp-server.md (decisions D1-D21; supersedes any mechanical
+  phrasing here)
+- objective: give the MCP server (W-303 plugin) the framework and ai-core primitives it needs, so
+  the plugin stays a clean transport in front of the existing onAi* tools layer: sessionless
+  principal loading and revocation events in the framework; MCP tool list/call entry points,
+  opt-in tool policy, and MCP usage accounting in ai-core. No MCP protocol, endpoint, transport,
+  or token code in this item - that is W-303
+- split (decided 2026-12-19; one package release per item because framework and plugins version
+  independently and plugins start at 1.0.0):
+  - W-302 (this item): framework + ai-core primitives - framework v3.1.x plus an ai-core minor
+  - W-303: ai-mcp-server plugin (transport, tokens, exposure admin, audit) -
+    @jpulse-net/plugin-ai-mcp-server 1.0.0
+  - W-304: external authorization server JWT verifier in auth-oauth - auth-oauth minor (1.1.0);
+    ai-mcp-server unchanged at 1.0.0 (the verifier hook already ships in W-303, and metadata is
+    computed at runtime)
+- objective (whole feature, carried over): expose a running jPulse site's own AI tools to EXTERNAL
+  MCP clients (Cursor, Claude Desktop, any Model Context Protocol client) over an MCP server, so an
+  outside assistant can read and act on the live application under the site's existing
+  authorization - the runtime mirror of the in-product AI agent. NOT the same as the separate "mcp
+  server for ai-assisted development (ref NestJS)" idea in the pending notes: that one is dev-time;
+  this one is runtime
 - rationale:
   - the 2.0 AI agent already built a per-object tool registry (onAiToolRegister / onAiToolExecute /
-    onAiScopeResolve) with scope:read / scope:write authorization and a resolved actor identity; an
-    MCP server is mostly a second transport in front of that same registry, not a new stack - high
-    leverage for the effort
-  - differentiated, enterprise-relevant AI surface; strong candidate for the headline of the big
-    v3.0 release (Jan 2027)
-- high-level design (full design doc to follow - do NOT implement from this entry):
-  - reuse the existing onAi* tool registry and scope resolution; do NOT invent a second tool model
-  - enforce the site's existing authorization (scope:read / scope:write) and run every tool call as
-    a resolved actor - an MCP client must never get more than that actor would get in the web UI
-  - external-client authentication (how an MCP client proves it is a given actor - API token vs
-    session vs OAuth) is the main open question for the design doc
-  - transport (stdio vs streamable HTTP/SSE), tool discovery/listing, and how scopeType/scopeId map
-    onto MCP tools/resources are also for the design doc
-  - likely ships as a plugin alongside ai-core (consistent with the AI feature's plugin packaging),
-    to be confirmed in the design doc
+    onAiScopeResolve) with scope:read / scope:write authorization and a resolved actor identity; the
+    MCP server is mostly a second transport in front of that same registry - high leverage for the
+    effort
+  - the framework parts are small, generic, and additive: nothing in this item is a breaking
+    change, so it can land in any 3.x minor release ahead of W-303
 - prerequisits:
-  - the AI agent tool registry and onAi* hooks (ai-core plugin + framework AI/document hooks, v2.0.x)
-- notes: scope and deliverables intentionally left high-level here; a design doc will break this
-  down before implementation
+  - W-301, v3.0.0: mandatory Redis, AuthController.revokeUserAuth(), auth epoch machinery
+    (AuthController.getAuthEpoch()), RedisManager.checkRateLimit()
+  - the AI agent tools layer (ai-core plugin, v2.0.x): registry, actor, four gates, envelope,
+    mcp-readiness groundwork (origin mcp filtering already in resolve.js)
+- features:
+  - framework: AuthController.getActivePrincipal(userId) - user id, current username, roles for an
+    active user without a session; null for locked, suspended, terminated, or unknown users
+    (lockout inclusion is an open question in the design doc)
+  - framework: onUserAuthRevoke hook definition plus the execute call inside W-301's
+    AuthController.revokeUserAuth(), payload { userId, username, epoch, reason } - the single point
+    where credential-owning plugins (ai-mcp-server) revoke their own tokens
+  - ai-core: allowedToolNames allow-list in the tool policy (additive; the agent's deny-list
+    disabledToolNames/reviewedToolNames still applies) so tool exposure is admin opt-in rather than
+    opt-out
+  - ai-core: AiCore.mcp.listTools(actor, narrowing) / AiCore.mcp.callTool(actor, name, args,
+    narrowing) in the tools layer - reuse resolveTools/executeTool unchanged, drop client-host and
+    exposeToMcp === false tools (already in resolve.js), apply token narrowing (read access drops
+    mutates:true and requires *:write tools; token tool list narrows further), fresh budgetState per
+    call; a tool the actor is not offered is reported as unknown, never "forbidden" (hidden-tool
+    disclosure)
+  - ai-core: MCP usage accounting on the existing per-user day rows - provider filter on
+    AiUsageModel.sumForUser, MCP settle helper recording provider 'mcp' with toolCalls 1 and zero
+    requests/tokens/cost, cap maxUserMcpToolCallsPerDay counting only MCP rows (AI tab setting); the
+    existing admin usage page then shows MCP traffic without changes
+  - ai-core: external-content marking for tool results (design doc D21): tools returning content
+    from outside the site's trust boundary declare external: true plus externalSource provenance
+    (configured server name, fetched host); the flag is inherited into the result envelope at
+    execution, and prompt assembly wraps such results with a "data, never instructions" warning
+    naming the source. Boolean plus provenance, NOT a numeric trust score - the model guidance is
+    categorical, and channel trust is already handled by the gates. Applies to any external-content
+    tool (URL fetcher, future ai-mcp-client plugin), not only MCP
+  - ai-core: MCP client readiness for the future ai-mcp-client plugin (design doc section 12) -
+    verify and close, not design: AI_UPSTREAM_UNAVAILABLE envelope error code (remote server down,
+    do not retry this turn - distinct from tool failure) and mcp-client-readiness.test.js proving a
+    plugin can contribute, execute, and gate a foreign tool through the existing public surface
+    (dynamic registration, proxied execution, custom capabilities, four gates). No client-plugin
+    interface is designed here; per-user credential delegation and elicitation are the future
+    plugin's own design
+  - docs: MCP section in the ai-core AI guide; docs/hooks.md gains onUserAuthRevoke;
+    docs/api-reference.md gains getActivePrincipal
+- deliverables:
+  - `webapp/controller/auth.js`:
+    - getActivePrincipal(userId); HookManager.execute('onUserAuthRevoke', ...) in
+      AuthController.revokeUserAuth() (after the WebSocket broadcast step)
+  - `webapp/utils/hook-definitions.js`:
+    - onUserAuthRevoke (execute, canModify false; context keys userId, username, epoch, reason)
+  - `plugins/ai-core/webapp/utils/tools/policy.js`:
+    - allowedToolNames in isToolEnabled (both lists must pass)
+  - `plugins/ai-core/webapp/utils/tools/mcp.js` (new) and `tools/index.js`:
+    - listTools / callTool with access-level and tool-list narrowing; no agent-layer import (kept
+      under the existing layer scan test)
+  - `plugins/ai-core/webapp/controller/aiCore.js`:
+    - AiCore.mcp on the global facade
+  - `plugins/ai-core/webapp/model/aiUsage.js`, `utils/agent/quota.js`, `utils/agent/settings.js`:
+    - provider filter on sumForUser, MCP settle helper, maxUserMcpToolCallsPerDay (default 1000)
+  - `plugins/ai-core/webapp/utils/tools/descriptor.js`, `utils/tools/envelope.js`,
+    `utils/agent/prompt.js`:
+    - external / externalSource marking, envelope inheritance at execution, prompt warning,
+      AI_UPSTREAM_UNAVAILABLE
+  - `plugins/ai-core/webapp/tests/unit/mcp-client-readiness.test.js` (new):
+    - contribute, execute, and gate a foreign tool through the public surface only
+  - `plugins/ai-core/webapp/view` AI config tab: cap field
+  - `plugins/ai-core/webapp/translations/en.conf`, `de.conf`: cap label
+  - `plugins/ai-core/webapp/tests/unit/…`:
+    - principal loading (active/locked/suspended/terminated/unknown), hook firing for each W-301
+      reason and not for automatic lockout, allowedToolNames policy, listTools/callTool narrowing,
+      usage settle and provider-filtered caps; extend mcp-readiness.test.js with scope-bound and
+      site-level actors
+  - docs: ai-core AI guide MCP section, docs/hooks.md, docs/api-reference.md, docs/CHANGELOG.md,
+    release highlights
+  - `docs/dev/work-items.md`: this entry as-built; create W-303 and W-304 entries when they are
+    scheduled
+- notes:
+  - identity is keyed by user id, not username (W-301 D5; usernames are editable) - the verifier
+    hook shape and token epoch checks are W-303, but they build on the principal/revocation shape
+    this item fixes
+  - open questions for implementation are in the design doc: lockout inclusion in
+    getActivePrincipal, plus the W-303 items (SDK vs in-house dispatcher, 2026-07-28 discovery
+    method, resource identifier, defaults)
+  - external-client authentication (tokens vs OAuth), transport, scope mapping, admin exposure
+    surface, quota charging, and audit are decided in the design doc; nothing here pre-decides them
+    beyond the hook and principal shapes
+
+### W-303, v1.0.0, 2027-01-04: ai-mcp-server plugin: expose site AI tools to external MCP clients
+- status: 🕑 PENDING
+- type: Feature
+- design doc: docs/dev/design/W-302-mcp-server.md (decisions D1-D21; supersedes any mechanical
+  phrasing here)
+- objectives: the user-visible half of the MCP server feature: a new ai-mcp-server plugin that
+  exposes a running jPulse site's server-host AI tools to external MCP clients (Cursor, Claude
+  Desktop, Claude Code) over Streamable HTTP, authenticated with revocable per-user jPulse tokens,
+  with admin opt-in tool exposure, per-token rate limits, the MCP tool-call quota enforced, and a
+  full audit trail. Pure transport, credentials, and administration: all tool logic comes from
+  ai-core through the W-302 entry points
+- versioning: new npm package @jpulse-net/plugin-ai-mcp-server, initial release 1.0.0 (plugins
+  start at 1.0.0 and version independently of the framework); autoEnable false; depends on ai-core
+  (dependencies.plugins with npmPackage, W-221)
+- prerequisits:
+  - W-302, v3.1.0: framework + ai-core primitives (getActivePrincipal, onUserAuthRevoke,
+    allowedToolNames, AiCore.mcp.listTools/callTool, MCP usage accounting) - hard dependency
+  - W-301, v3.0.0: mandatory Redis (token cache, auth epoch backstop, checkRateLimit)
+  - W-209 retro-validated hook registration; W-108/W-214 static routes with auth 'none'
+- rationale:
+  - packaging in its own plugin (not the ai-core bundle): a site that wants the in-product agent
+    does not automatically get an external attack surface; the MCP release cadence can differ
+    from ai-core's
+  - tokens in the plugin, not the framework: one audience (this site's MCP routes) keeps the first
+    release small and auditable; promoting tokens to a framework facility for /api/1/* is TD-07
+- features:
+  - transport: Streamable HTTP, POST-only, stateless, JSON responses; protocol 2026-07-28 primary,
+    stateless compatibility for 2025-11-25 and 2025-06-18 clients (initialize negotiation, never
+    mints Mcp-Session-Id, 405 on GET/DELETE); Origin validation per spec; endpoints
+    POST /api/1/mcp (site level) and /api/1/mcp/:scopeType/:scopeId (scope bound); session cookies
+    ignored (bearer only)
+  - jPulse access tokens: jpmcp_ + 32 random bytes, SHA-256 hash stored only, shown once, required
+    expiry, read/write access level, optional scope pin, optional tool list, admin-created service
+    tokens with fixed onBehalfOf; Redis-cached verification with MongoDB backing and the W-301
+    auth-epoch backstop; revocation effective cluster-wide immediately
+  - verifier hook onAiMcpTokenVerify (executeFirst): the plugin's own jPulse verifier registered
+    at late priority, so W-304's JWT verifier or a site's own can run first
+  - admin surfaces: plugin config (allowedToolNames opt-in exposure, tokenRoles,
+    tokenDefaultDays/tokenMaxDays, tokenCreateMaxAuthAgeMinutes, rateLimitPerMinute,
+    allowedOrigins, serverInstructions) with the MCP base URL and a client configuration snippet;
+    admin token page (all tokens, revoke, create service tokens); user token page (own tokens,
+    create/revoke, secret shown once)
+  - enforcement: per-token rate limit via RedisManager.checkRateLimit (429 + Retry-After, 503
+    fail-closed on Redis outage); maxUserMcpToolCallsPerDay cap check before each call; usage
+    settled per call on the user's day rows (provider 'mcp')
+  - audit: one log line per tools/call with origin=mcp, user, token prefix, tool, scope, outcome
+    code, ms, onBehalfOf when set; argument keys logged, never values
+  - protected resource metadata (RFC 9728) at /.well-known/oauth-protected-resource/api/1/mcp
+    (plus scope-suffixed path); WWW-Authenticate challenges for missing/invalid/insufficient
+    tokens
+- deliverables:
+  - `plugins/ai-mcp-server/` (new): plugin.json (autoEnable false, dependency on ai-core),
+    package.json (@jpulse-net/plugin-ai-mcp-server), LICENSE, README.md, docs/
+  - `plugins/ai-mcp-server/webapp/controller/aiMcpServer.js`:
+    - static routes (auth 'none'): MCP POST endpoints, 405s, well-known metadata; Origin check;
+      protocol version handling; JSON-RPC dispatcher (SDK or in-house per open question);
+      envelope-to-MCP result mapping; token verify/challenge/403/429/503 logic; audit logging
+  - `plugins/ai-mcp-server/webapp/model/aiMcpToken.js`:
+    - aiMcpTokens collection (tokenHash unique index, userId/username, authEpoch, access,
+      scopePin, tools, onBehalfOf, expiry, last-used, revocation fields)
+  - `plugins/ai-mcp-server/webapp/utils/`:
+    - jPulse token verifier, Redis token cache and revocation handling, onUserAuthRevoke handler
+      registration, version negotiation, envelope mapping, audit helpers
+  - `plugins/ai-mcp-server/webapp/view/`:
+    - user token page, admin token page, plugin info page
+  - `plugins/ai-mcp-server/webapp/translations/en.conf`, `de.conf`:
+    - config labels/help, token pages, UI error messages
+  - `plugins/ai-mcp-server/webapp/tests/`:
+    - transport/version/Origin/token/scope/result/audit/metadata tests per design doc Testing
+      section; integration with ai-mock and a site test controller, no network
+  - docs: plugin README/docs (setup, Cursor and Claude client configuration, security notes,
+    view-centric site guidance with the computed-title limitation); docs/CHANGELOG.md; release
+    highlights
+  - `docs/dev/work-items.md`: this entry as-built
+- notes:
+  - open questions for implementation (design doc): official MCP SDK vs in-house dispatcher,
+    exact 2026-07-28 discovery method shape, RFC 9728 resource identifier for scope-bound paths,
+    defaults (tokenRoles ['admin'], 1000 calls/day, 60/min, 365 days max)
+  - SSE responses, MCP resources/prompts/subscriptions, per-call scope arguments, proposal inbox,
+    and REST-API tokens are documented technical debt, not scope
+
+### W-304, v1.1.0, 2027-01-05: auth-oauth plugin: JWT verifier for external authorization servers
+- status: 🕑 PENDING
+- type: Feature
+- design doc: docs/dev/design/W-302-mcp-server.md (§8; decisions D7, D9; supersedes any mechanical
+  phrasing here)
+- objectives: let enterprise MCP clients authenticate to the ai-mcp-server endpoints with OAuth
+  2.1 access tokens issued by the site's existing identity provider (Okta, Microsoft Entra ID,
+  Keycloak, any OIDC provider configured in auth-oauth) instead of jPulse-issued tokens - the
+  spec-compliant resource-server path for sites that already run an authorization server
+- versioning: auth-oauth minor release 1.1.0 (additive feature); ai-mcp-server stays at 1.0.0 -
+  the onAiMcpTokenVerify hook already ships in W-303 and the metadata's authorization_servers is
+  computed at runtime, so no MCP-plugin release is needed. auth-oauth must NOT declare a plugin
+  dependency on ai-mcp-server: standalone SSO keeps working; the verifier handler registers only
+  when the hook exists (W-209 retro-validated registration covers load order)
+- prerequisits:
+  - W-303, v1.0.0: ai-mcp-server plugin with the onAiMcpTokenVerify hook and metadata route
+  - W-197 (existing): auth-oauth provider configuration, discovery, oauth.<providerId>.sub user
+    link, openid-client/jose dependencies
+- rationale:
+  - MCP HTTP transports are expected to use OAuth 2.1 resource-server semantics; clients that only
+    support the discovery flow cannot use static jPulse tokens - this item covers them without
+    turning jPulse into an authorization server (built-in AS is TD-01 of the design doc)
+  - reuses auth-oauth's provider records (issuer, discovery, JWKS via jose) and user linking
+    instead of duplicating IdP configuration in the MCP plugin
+- features:
+  - per-provider MCP settings: mcpEnabled (default off), mcpAudience (default the site's MCP base
+    URL), mcpReadScope/mcpWriteScope (defaults mcp:read / mcp:write), mcpAlgorithms (default
+    RS256, ES256)
+  - JWT verifier handler on onAiMcpTokenVerify: match iss to an mcpEnabled provider, verify
+    signature against the provider's jwks_uri (jose remote JWKS, cached), check aud/exp/nbf/alg,
+    derive access level from the scope claim (no matching scope = refuse)
+  - user mapping: sub through oauth.<providerId>.sub, or verified email for link-by-email
+    providers; never jit-create over MCP; OIDC ID tokens refused (audience is the login client)
+  - external tokens have no jPulse authEpoch: they rely on their short lifetime plus the per-call
+    active-user check (locked/suspended/terminated refused)
+  - metadata contribution: authorization_servers lists the issuers of mcpEnabled providers
+  - documentation per identity provider: Okta, Entra ID, Keycloak - how to pre-register an API/app
+    whose audience is the site's MCP base URL (client registration is the admin's job at the IdP)
+- deliverables:
+  - `plugins/auth-oauth/webapp/utils/mcpTokenVerifier.js` (new):
+    - JWT parse/verify/claims mapping per provider config
+  - `plugins/auth-oauth/webapp/controller/oauthAuth.js`:
+    - onAiMcpTokenVerify hook handler; metadata authorization_servers contribution
+  - `plugins/auth-oauth/plugin.json`:
+    - provider config schema MCP fields
+  - `plugins/auth-oauth/webapp/translations/en.conf`, `de.conf`:
+    - provider config labels/help for the MCP fields
+  - `plugins/auth-oauth/webapp/tests/unit/`:
+    - verifier tests with a local JWKS fixture per design doc Testing section (wrong aud/iss/alg,
+      expired, missing scope, ID token, unlinked sub, provider without mcpEnabled, link-by-email,
+      no jit-create)
+  - docs: per-IdP setup guides in the auth-oauth docs; cross-link from the ai-mcp-server README;
+    changelog/release notes for the auth-oauth release
+  - `docs/dev/work-items.md`: this entry as-built
+- notes:
+  - open question carried over from the design doc: how major clients form the resource parameter
+    for path-suffixed endpoints, and whether IdPs can issue one audience accepted for all
+    sub-paths (scope-bound URLs) - verify with real clients before finalizing mcpAudience defaults
+
+
+
+
 
 ### W-0: auth-oauth plugin: support Apple IdP
 - status: 🕑 PENDING
@@ -14040,14 +14611,6 @@ template:
 - status: 🕑 PENDING
 - type: Feature
 - new jpulse-docker project?
-
-### W-0: redis: fix bugs when redis is disabled
-- status: 🕑 PENDING
-- type: Bugfix
-- prerequisite
-  - W-076, v1.0.0: framework: redis infrastrucure for a scaleable jPulse Framework
-- /hello-websocket/, /hello-app-cluster/ should work properly on its own page, that is no messaging to other tabs with same page open
-- or, better: always require redis, i.e. fix docs and code accordingly
 
 ### W-0: handlebars: block components with content slots
 - status: 🕑 PENDING

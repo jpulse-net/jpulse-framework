@@ -3,13 +3,13 @@
  * @tagline         Handlebars template processing controller
  * @description     Extracted handlebars processing logic from ViewController (W-088)
  * @file            webapp/controller/handlebar.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.21, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import path from 'path';
@@ -56,7 +56,7 @@ class HandlebarController {
         {name: 'array.sort', type: 'regular', source: 'jpulse', description: 'Sort array (1 arg: array). Optional: `sortBy="property.path"`, `sortAs="number"/"string"`, `reverse=true`', example: '{{array.sort items sortBy="name"}}'},
         {name: 'components', type: 'regular', source: 'jpulse', description: 'Reusable component call with parameters. Static: `{{components.jpIcons.configSvg size="64"}}`. Dynamic: `{{components name="sidebar.toc"}}` or `{{components name=(this)}}`', example: '{{components.jpIcons.configSvg size="64"}}'},
         {name: 'date.add', type: 'regular', source: 'jpulse', description: 'Add time units to a date. Returns timestamp in milliseconds. Use `value` and `unit` parameters (e.g., `value=7 unit="days"`). Units: `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `milliseconds`. Use negative values to subtract (e.g., `value=-7 unit="days"`)', example: '{{date.add vars.startDate value=7 unit="days"}}'},
-        {name: 'date.diff', type: 'regular', source: 'jpulse', description: 'Calculate difference between two dates. Returns number in specified unit. Units: `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `milliseconds`. Default: `milliseconds`', example: '{{date.diff vars.endDate vars.startDate unit="days"}}'},
+        {name: 'date.diff', type: 'regular', source: 'jpulse', description: 'Calculate difference between two dates as second date minus first date (time elapsed from the first to the second; positive when the second is later). Returns number in specified unit. Units: `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `milliseconds`. Default: `milliseconds`', example: '{{date.diff vars.startDate vars.endDate unit="days"}}'},
         {name: 'date.format', type: 'regular', source: 'jpulse', description: 'Format date value to string in UTC (default), server, browser, or specific timezone. Tokens: `%DATE%`, `%TIME%`, `%DATETIME%`, `%Y%`, `%M%`, `%D%`, `%H%`, `%MIN%`, `%SEC%`, `%MS%`, `%ISO%` (default)', example: '{{date.format vars.chatTime format="%DATE%" timezone="browser"}}'},
         {name: 'date.fromNow', type: 'regular', source: 'jpulse', description: 'Format date as relative time from now, e.g. "in 6 days, 13 hours" or "2 hours ago". Format: `long`/`short` with units (1-3), default: `long 2`', example: '{{date.fromNow vars.downtimeStart format="long 2"}}'},
         {name: 'date.now', type: 'regular', source: 'jpulse', description: 'Get current unix timestamp in milliseconds', example: '{{date.now}}'},

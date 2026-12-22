@@ -3,13 +3,13 @@
  * @tagline         WebSocket Controller for Real-Time Communication
  * @description     Manages WebSocket namespaces, client connections, and provides admin stats
  * @file            webapp/controller/websocket.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.20, Grok 4.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import { WebSocketServer as WSServer } from 'ws';
@@ -188,6 +188,9 @@ class WebSocketController {
 
             // Register test namespace (temporary - for testing before W-075)
             this._registerTestNamespace();
+
+            // Register examples namespace (W-299: public echo backend for the jpulse-examples WebSocket demo)
+            this._registerExamplesNamespace();
 
             // Start health checks
             this._startHealthChecks();
@@ -1509,6 +1512,48 @@ class WebSocketController {
         });
         ns.onDisconnect((conn) => {
             LogController.logDebug(conn.ctx, 'websocket._registerTestNamespace', `Test client disconnected: ${conn.clientId}`);
+        });
+    }
+
+    /**
+     * Register /api/1/ws/jpulse-examples namespace for the examples pages (W-299)
+     * Public, minimal echo backend: deliberately mirrors the smallest useful developer
+     * pattern - echo-to-sender for fire-and-forget send(), conn.reply() for ws.request().
+     * Advanced patterns (broadcast, rooms, dynamic namespaces) live in hello-websocket.
+     * @private
+     */
+    static _registerExamplesNamespace() {
+        const ns = this.createNamespace('/api/1/ws/jpulse-examples', { requireAuth: false });
+        ns.onConnect((conn) => {
+            // Note: the infrastructure already logs every connect/disconnect at debug level
+            // (websocket._onConnection/_onDisconnect); namespace handlers add app-specific detail
+            LogController.logDebug(conn.ctx, 'websocket._registerExamplesNamespace', `Example client connected: ${conn.clientId}`);
+        });
+        ns.onDisconnect((conn) => {
+            LogController.logDebug(conn.ctx, 'websocket._registerExamplesNamespace', `Example client disconnected: ${conn.clientId}`);
+        });
+        ns.onMessage((conn) => {
+            if (conn.message?.type !== 'echo') {
+                // Unknown type: without requestId ignore; with requestId the infrastructure
+                // auto-replies NO_REPLY when the handler does not answer
+                return;
+            }
+            LogController.logDebug(conn.ctx, 'websocket._registerExamplesNamespace', `Example echo from client: ${conn.clientId}`);
+            const payload = {
+                type: 'echo-result',
+                data: {
+                    text: conn.message.data?.text ?? '',
+                    serverTimestamp: new Date().toISOString(),
+                    clientId: conn.clientId
+                }
+            };
+            if (conn.message.requestId) {
+                // ws.request() round-trip: reply correlates via requestId
+                conn.reply(payload);
+            } else {
+                // ws.send() fire-and-forget: echo back to the sender only
+                ns.sendToClient(conn.clientId, payload, conn.ctx);
+            }
         });
     }
 

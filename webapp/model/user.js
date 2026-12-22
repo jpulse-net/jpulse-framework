@@ -3,13 +3,13 @@
  * @tagline         User Model for jPulse Framework WebApp
  * @description     This is the user model for the jPulse Framework WebApp using native MongoDB driver
  * @file            webapp/model/user.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import database from '../database.js';
@@ -31,7 +31,7 @@ class UserModel {
         username: { type: 'string', required: true, unique: true },
         uuid: { type: 'string', required: true, unique: true, auto: true },
         email: { type: 'string', required: true, unique: true, validate: 'email' },
-        passwordHash: { type: 'string', required: true },
+        passwordHash: { type: 'string', required: true, sensitive: true },
         profile: {
             firstName: { type: 'string', required: true },
             lastName: { type: 'string', required: true },
@@ -281,6 +281,64 @@ class UserModel {
      */
     static getSchemaExtensionsMetadata() {
         return this.schemaExtensionsMetadata;
+    }
+
+    /**
+     * Mask for sensitive user fields in change logs and API responses.
+     * Same convention as ConfigModel/PluginModel: '' means unset, the mask means set.
+     */
+    static SENSITIVE_MASK = '********';
+
+    /**
+     * Dot-paths of all schema fields marked sensitive: true - base schema plus
+     * plugin extensions (e.g. auth-mfa declares mfa.secret and mfa.backupCodes).
+     * Schema-driven on purpose: the framework never hardcodes plugin field paths.
+     * @returns {string[]} e.g. ['passwordHash', 'mfa.secret', 'mfa.backupCodes']
+     */
+    static getSensitivePaths() {
+        if (!this.schema) {
+            this.initializeSchema();
+        }
+        const paths = [];
+        const walk = (node, prefix) => {
+            if (!node || typeof node !== 'object') return;
+            for (const [key, value] of Object.entries(node)) {
+                if (key === '_meta') continue;
+                if (!value || typeof value !== 'object') continue;
+                const path = prefix ? `${prefix}.${key}` : key;
+                if (value.sensitive === true) {
+                    paths.push(path);
+                }
+                // Recurse into nested object blocks (field definitions carry a
+                // 'type' property; container blocks do not)
+                if (value.type === undefined) {
+                    walk(value, path);
+                }
+            }
+        };
+        walk(this.schema, '');
+        return paths;
+    }
+
+    /**
+     * Clone `doc` and replace every non-empty sensitive value with SENSITIVE_MASK.
+     * Unlike config secrets (always strings), user sensitive fields can be arrays
+     * (mfa.backupCodes hashes) - anything non-empty is masked as a whole.
+     * @param {object} doc - User document
+     * @returns {object} Masked clone
+     */
+    static maskSensitive(doc) {
+        if (doc == null || typeof doc !== 'object') return doc;
+        const clone = JSON.parse(JSON.stringify(doc));
+        const mask = this.SENSITIVE_MASK;
+        for (const path of this.getSensitivePaths()) {
+            const value = CommonUtils.getValueByPath(clone, path);
+            if (value !== undefined && value !== null && value !== ''
+                && !(Array.isArray(value) && value.length === 0)) {
+                CommonUtils.setValueByPath(clone, path, mask);
+            }
+        }
+        return clone;
     }
 
     /**

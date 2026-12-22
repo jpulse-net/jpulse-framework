@@ -4,13 +4,13 @@
  * @tagline         Home page of jPulse Framework
  * @description     This is the home page of jPulse Framework
  * @file            webapp/view/home/index.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 1.7, Claude Sonnet 4
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -116,7 +116,7 @@
 <body data-jp-disable-sidebars="true">
     <div class="jp-main">
         <div class="local-home-container">
-            <h1 class="local-home-title"><img src="/images/jpulse-logo/jpulse-logo.svg" alt="jPulse Framework" class="local-home-logo" width="40" height="40"> Welcome to jPulse Framework v2.0.31</h1>
+            <h1 class="local-home-title"><img src="/images/jpulse-logo/jpulse-logo.svg" alt="jPulse Framework" class="local-home-logo" width="40" height="40"> Welcome to jPulse Framework v2.0.32</h1>
             <p class="local-home-subtitle">A modern, lightweight web application framework</p>
 
             <div class="local-home-success">
@@ -161,37 +161,37 @@
                     <div class="local-home-link-title">📝 Template Reference</div>
                     <div class="local-home-link-desc">Handlebars templating system documentation and examples</div>
                 </a>
-                {{#if file.exists "hello/site-override.shtml"}}
+                {{#if (file.exists "hello/site-override.shtml")}}
                 <a href="/hello/site-override.shtml" class="local-home-link-card">
                     <div class="local-home-link-title">👋 Site Override Example</div>
                     <div class="local-home-link-desc">Learn how site files override framework files</div>
                 </a>
                 {{/if}}
-                {{#if file.exists "hello/site-development.shtml"}}
+                {{#if (file.exists "hello/site-development.shtml")}}
                 <a href="/hello/site-development.shtml" class="local-home-link-card">
                     <div class="local-home-link-title">🔨 Site Development Example</div>
                     <div class="local-home-link-desc">Learn how to develop a site using the jPulse Framework</div>
                 </a>
                 {{/if}}
-                {{#if file.exists "hello-todo/index.shtml"}}
+                {{#if (file.exists "hello-todo/index.shtml")}}
                 <a href="/hello-todo/" class="local-home-link-card">
                     <div class="local-home-link-title">📋 To-Do MVC Example</div>
                     <div class="local-home-link-desc">Learn how to create a to-do application with a full MVC (Model-View-Controller) trio</div>
                 </a>
                 {{/if}}
-                {{#if file.exists "hello-vue/index.shtml"}}
+                {{#if (file.exists "hello-vue/index.shtml")}}
                 <a href="/hello-vue/" class="local-home-link-card">
                     <div class="local-home-link-title">🔄 Vue.js SPA Example</div>
                     <div class="local-home-link-desc">Learn how to create a single-page application using vue.js</div>
                 </a>
                 {{/if}}
-                {{#if file.exists "hello-websocket/index.shtml"}}
+                {{#if (file.exists "hello-websocket/index.shtml")}}
                 <a href="/hello-websocket/" class="local-home-link-card">
                     <div class="local-home-link-title">🌐 WebSocket Real-Time Demo</div>
                     <div class="local-home-link-desc">Learn real-time communication with emoji cursor tracking and collaborative todos</div>
                 </a>
                 {{/if}}
-                {{#if file.exists "hello-fetch/index.shtml"}}
+                {{#if (file.exists "hello-fetch/index.shtml")}}
                 <a href="/hello-fetch/" class="local-home-link-card">
                     <div class="local-home-link-title">🔗 URL Fetch Demo</div>
                     <div class="local-home-link-desc">Fetch an untrusted URL with the framework SSRF guard, size caps, and redirect re-validation</div>

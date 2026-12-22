@@ -4,13 +4,13 @@
  * @tagline         WebSocket testing and development tool
  * @description     Interactive test page for jPulse.ws.* client utilities
  * @file            webapp/view/admin/websocket-test.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -155,7 +155,7 @@
         </div>
     </div>
 
-    {{#if file.exists "jpulse-footer.tmpl"}}
+    {{#if (file.exists "jpulse-footer.tmpl")}}
         {{file.include "jpulse-footer.tmpl"}}
     {{/if}}
 

@@ -1,6 +1,6 @@
-# jPulse Docs / Template Reference v2.0.31
+# jPulse Docs / Template Reference v2.0.32
 
-> **Need comprehensive template details?** This reference covers all template features, security, performance, and development patterns. For a quick introduction to Handlebars syntax, see [Handlebars Quick Start](handlebars-quick-start.md).
+> **Need comprehensive template details?** This reference covers all template features, security, performance, and development patterns. For a quick introduction to Handlebars syntax, see the [Handlebars Reference](handlebars.md).
 
 Complete reference for server-side template development with the jPulse Handlebars system, covering template variables, file operations, security features, and best practices for building dynamic web pages.
 

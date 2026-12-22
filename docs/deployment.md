@@ -1,4 +1,4 @@
-# jPulse Docs / Production Deployment Guide v2.0.31
+# jPulse Docs / Production Deployment Guide v2.0.32
 
 A comprehensive guide for deploying jPulse Framework sites to production environments. This documentation is accessible on all jPulse sites at `/jpulse-docs/deployment`.
 
@@ -146,7 +146,7 @@ than request rate — `limit_conn` is the nginx option if a site needs that cap.
 - **MongoDB**: v6.0+ (v7.0+ recommended)
 - **Redis**: v6.0+ (required for cluster features)
   - Required for: WebSocket communication, broadcast messaging, Redis cache
-  - Optional for: Single-instance deployments without these features
+  - Optional for: Single-instance deployments without these features (jPulse 2.x only - **Redis becomes mandatory as of v3.0.0**; sites without a reachable Redis will fail to start. Treat it as required when planning new deployments)
   - Note: File cache (templates/i18n) works without Redis
 
 **Redis Cache Feature (v1.6.0+):**

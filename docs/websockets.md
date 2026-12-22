@@ -1,6 +1,8 @@
-# jPulse Docs / WebSocket Real-Time Communication v2.0.31
+# jPulse Docs / WebSocket Real-Time Communication v2.0.32
 
 > **Need multi-server broadcasting instead?** If you're running multiple server instances and need to synchronize state changes across all servers (like collaborative editing), see [Application Cluster Communication](application-cluster.md) which uses REST API + Redis broadcasts for simpler state synchronization.
+
+**🎯 Live Examples:** See the [API Integration Examples](/jpulse-examples/api.shtml) page, section 6 "WebSocket Real-Time Communication", for an interactive echo demo with `send()` vs `request()` round-trips - plus copy-ready minimal client and server code. For advanced patterns (broadcast, rooms, dynamic namespaces) see the hello-websocket example app when installed.
 
 ## Overview
 

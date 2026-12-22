@@ -3,8 +3,8 @@
  * @tagline         Centralized registration for component metrics providers
  * @description     Manages registration and discovery of component getMetrics() methods
  * @file            webapp/utils/metrics-registry.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/

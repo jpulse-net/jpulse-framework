@@ -7,13 +7,13 @@
  *                  See docs/site-navigation.md for more information, also available at:
  *                  https://jpulse.net/jpulse-docs/site-navigation
  * @file            webapp/view/jpulse-navigation.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 2.0, Claude Sonnet 4.5
+ * @genai           60%, Devin, SWE-2.1
 */
 
 // Include SVG icon components - needed because this file is loaded as separate HTTP request
@@ -135,6 +135,11 @@ window.jPulseNavigation = {
                     url:        '/jpulse-examples/index.shtml',
                     icon:       '🚀'
                 },
+                buildApp: {
+                    label:      `{{i18n.view.navigation.site.jPulseExamples.buildApp}}`,
+                    url:        '/jpulse-examples/build-app.shtml',
+                    icon:       `{{components.jpIcons.wrenchSvg size="24" _inline=true}}`
+                },
                 api: {
                     label:      `{{i18n.view.navigation.site.jPulseExamples.api}}`,
                     url:        '/jpulse-examples/api.shtml',
@@ -165,6 +170,11 @@ window.jPulseNavigation = {
                     url:        '/jpulse-examples/forms.shtml',
                     icon:       `{{components.jpIcons.formsSvg size="24" _inline=true}}`
                 },
+                utilities: {
+                    label:      `{{i18n.view.navigation.site.jPulseExamples.utilities}}`,
+                    url:        '/jpulse-examples/utilities.shtml',
+                    icon:       `{{components.jpIcons.hammerSvg size="24" _inline=true}}`
+                },
             }
         },
         jPulsePlugins: {
@@ -179,7 +189,7 @@ window.jPulseNavigation = {
                 }
             }
         },
-        {{#if file.exists "hello/index.shtml"}}
+        {{#if (file.exists "hello/index.shtml")}}
         siteHelloExamples: {
             label:              'Hello World Site Demos',
             url:                '/hello/',
@@ -190,49 +200,49 @@ window.jPulseNavigation = {
                     url:        '/hello/index.shtml',
                     icon:       '🌐'
                 },
-                {{#if file.exists "hello/site-override.shtml"}}
+                {{#if (file.exists "hello/site-override.shtml")}}
                 siteOverride: {
                     label:      'Site Override Example',
                     url:        '/hello/site-override.shtml',
                     icon:       `{{components.jpIcons.overrideSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello/site-development.shtml"}}
+                {{#if (file.exists "hello/site-development.shtml")}}
                 siteDevelopment: {
                     label:      'Site Development Example',
                     url:        '/hello/site-development.shtml',
                     icon:       `{{components.jpIcons.trafficConeSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello-todo/index.shtml"}}
+                {{#if (file.exists "hello-todo/index.shtml")}}
                 helloTodo: {
                     label:      'To-Do MVC Demo',
                     url:        '/hello-todo/',
                     icon:       `{{components.jpIcons.todoSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello-vue/index.shtml"}}
+                {{#if (file.exists "hello-vue/index.shtml")}}
                 helloVue: {
                     label:      'Vue.js SPA Demo',
                     url:        '/hello-vue/',
                     icon:       `{{components.jpIcons.refreshDotSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello-websocket/index.shtml"}}
+                {{#if (file.exists "hello-websocket/index.shtml")}}
                 helloWebsocket: {
                     label:      'WebSocket Real-time Demo',
                     url:        '/hello-websocket/',
                     icon:       `{{components.jpIcons.websocketSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello-app-cluster/index.shtml"}}
+                {{#if (file.exists "hello-app-cluster/index.shtml")}}
                 helloAppCluster: {
                     label:      'App Cluster Demo',
                     url:        '/hello-app-cluster/',
                     icon:       `{{components.jpIcons.serversSvg size="24" _inline=true}}`
                 },
                 {{/if}}
-                {{#if file.exists "hello-fetch/index.shtml"}}
+                {{#if (file.exists "hello-fetch/index.shtml")}}
                 helloFetch: {
                     label:      'URL Fetch Demo',
                     url:        '/hello-fetch/',
@@ -305,20 +315,22 @@ window.jPulseNavigation = {
     tabs: {
         jPulseDocsExamplesTabs: {
             tabs: [
-                { id: 'jp-tab-docs', label: 'jPulse Documentation', url: '/jpulse-docs/' },
-                { id: 'jp-tab-examples', label: 'jPulse Examples', url: '/jpulse-examples/' }
+                { id: 'jp-tab-docs', label: `{{i18n.view.navigation.site.jPulseDocs}}`, url: '/jpulse-docs/' },
+                { id: 'jp-tab-examples', label: `{{i18n.view.navigation.site.jPulseExamples._index}}`, url: '/jpulse-examples/' }
             ],
             linkActiveTab: true
         },
         jPulseExamplesSubTabs: {
             tabs: [
-                { id: 'jp-tab-overview', label: 'Overview', url: '/jpulse-examples/' },
-                { id: 'jp-tab-api-integration', label: 'API', url: '/jpulse-examples/api.shtml' },
-                { id: 'jp-tab-handlebars', label: 'Handlebars', url: '/jpulse-examples/handlebars.shtml' },
-                { id: 'jp-tab-themes', label: 'Themes', url: '/jpulse-examples/themes.shtml' },
-                { id: 'jp-tab-ui-widgets', label: 'UI Widgets', url: '/jpulse-examples/ui-widgets.shtml' },
-                { id: 'jp-tab-layout', label: 'Layout', url: '/jpulse-examples/layout.shtml' },
-                { id: 'jp-tab-forms', label: 'Forms', url: '/jpulse-examples/forms.shtml' }
+                { id: 'jp-tab-overview', label: `{{i18n.view.navigation.site.jPulseExamples.overview}}`, url: '/jpulse-examples/' },
+                { id: 'jp-tab-build-app', label: `{{i18n.view.navigation.site.jPulseExamples.buildApp}}`, url: '/jpulse-examples/build-app.shtml' },
+                { id: 'jp-tab-api-integration', label: `{{i18n.view.navigation.site.jPulseExamples.api}}`, url: '/jpulse-examples/api.shtml' },
+                { id: 'jp-tab-handlebars', label: `{{i18n.view.navigation.site.jPulseExamples.handlebars}}`, url: '/jpulse-examples/handlebars.shtml' },
+                { id: 'jp-tab-themes', label: `{{i18n.view.navigation.site.jPulseExamples.themes}}`, url: '/jpulse-examples/themes.shtml' },
+                { id: 'jp-tab-ui-widgets', label: `{{i18n.view.navigation.site.jPulseExamples.uiWidgets}}`, url: '/jpulse-examples/ui-widgets.shtml' },
+                { id: 'jp-tab-layout', label: `{{i18n.view.navigation.site.jPulseExamples.layout}}`, url: '/jpulse-examples/layout.shtml' },
+                { id: 'jp-tab-forms', label: `{{i18n.view.navigation.site.jPulseExamples.forms}}`, url: '/jpulse-examples/forms.shtml' },
+                { id: 'jp-tab-utilities', label: `{{i18n.view.navigation.site.jPulseExamples.utilities}}`, url: '/jpulse-examples/utilities.shtml' }
             ],
             linkActiveTab: true
         }

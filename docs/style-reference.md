@@ -1,4 +1,4 @@
-# jPulse Docs / Style Reference v2.0.31
+# jPulse Docs / Style Reference v2.0.32
 
 Comprehensive CSS framework documentation for the jPulse `jp-*` styling system, providing consistent, responsive, and enterprise-ready components for web applications.
 
@@ -1363,8 +1363,8 @@ The framework UI supports themes via **CSS variables**.
 - **Selection**: the active theme is selected via `<html data-theme="...">`
 
 See also:
-- [Themes](/themes.md)
-- [Creating Themes](/plugins/creating-themes.md)
+- [Themes](themes.md)
+- [Creating Themes](plugins/creating-themes.md)
 
 ### Theme-friendly page author checklist
 

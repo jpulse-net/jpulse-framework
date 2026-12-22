@@ -1,8 +1,8 @@
-# jPulse Docs / Front-End Development Guide v2.0.31
+# jPulse Docs / Front-End Development Guide v2.0.32
 
 Complete guide to client-side development with the jPulse JavaScript framework, covering utilities, form handling, UI components, and best practices for building interactive web applications.
 
-**🎯 Live Examples:** See the [UI Widgets Examples](/jpulse-examples/ui-widgets.shtml) and [Form Examples](/jpulse-examples/forms.shtml) pages for interactive demonstrations of all concepts with working code.
+**🎯 Live Examples:** See the [UI Widgets Examples](/jpulse-examples/ui-widgets.shtml), [Form Examples](/jpulse-examples/forms.shtml), and [Utilities Examples](/jpulse-examples/utilities.shtml) pages for interactive demonstrations of all concepts with working code. New to jPulse? Start with the [Build an App](/jpulse-examples/build-app.shtml) walkthrough for the end-to-end MVC pattern.
 
 **💡 Using AI assistance?** The [Gen-AI Development Guide](genai-development.md) shows how to leverage AI coding assistants to implement these patterns quickly while maintaining framework best practices.
 

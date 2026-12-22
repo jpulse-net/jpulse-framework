@@ -3,13 +3,13 @@
  * @tagline         Unit tests for WebSocket Controller
  * @description     Tests for WebSocket infrastructure, authentication, broadcasting, and lifecycle
  * @file            webapp/tests/unit/controller/websocket.test.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           80%, Cursor 3.20, Grok 4.6
+ * @genai           80%, Devin, SWE-2.1
  */
 
 import { describe, test, expect, beforeEach, beforeAll, afterEach, jest } from '@jest/globals';
@@ -1736,6 +1736,80 @@ describe('WebSocketController - High Priority Tests', () => {
             const r = await WebSocketController.revalidateClientSession('/api/1/ws/test', 'c1');
             expect(r).toBe(false);
             expect(LogController.logInfo).toHaveBeenCalled();
+        });
+    });
+
+    describe('Examples namespace /api/1/ws/jpulse-examples (W-299)', () => {
+
+        test('registers as public namespace (requireAuth false)', () => {
+            WebSocketController._registerExamplesNamespace();
+            const ns = WebSocketController.namespaces.get('/api/1/ws/jpulse-examples');
+            expect(ns).toBeDefined();
+            expect(ns.requireAuth).toBe(false);
+        });
+
+        test('echo without requestId echoes to sender via sendToClient', () => {
+            WebSocketController._registerExamplesNamespace();
+            const ns = WebSocketController.namespaces.get('/api/1/ws/jpulse-examples');
+            const sendSpy = jest.spyOn(ns, 'sendToClient').mockImplementation(() => {});
+            const conn = {
+                clientId: 'c1',
+                ctx: { username: 'guest' },
+                message: { type: 'echo', data: { text: 'hi' } },
+                reply: jest.fn(),
+                replyError: jest.fn()
+            };
+
+            ns._onMessage(conn);
+
+            expect(sendSpy).toHaveBeenCalledTimes(1);
+            const [clientId, payload] = sendSpy.mock.calls[0];
+            expect(clientId).toBe('c1');
+            expect(payload.type).toBe('echo-result');
+            expect(payload.data.text).toBe('hi');
+            expect(payload.data.clientId).toBe('c1');
+            expect(payload.data.serverTimestamp).toBeDefined();
+            expect(conn.reply).not.toHaveBeenCalled();
+        });
+
+        test('echo with requestId uses conn.reply for round-trip correlation', () => {
+            WebSocketController._registerExamplesNamespace();
+            const ns = WebSocketController.namespaces.get('/api/1/ws/jpulse-examples');
+            const sendSpy = jest.spyOn(ns, 'sendToClient').mockImplementation(() => {});
+            const conn = {
+                clientId: 'c2',
+                ctx: { username: 'guest' },
+                message: { type: 'echo', data: { text: 'round trip' }, requestId: 'req-1' },
+                reply: jest.fn(),
+                replyError: jest.fn()
+            };
+
+            ns._onMessage(conn);
+
+            expect(conn.reply).toHaveBeenCalledTimes(1);
+            const payload = conn.reply.mock.calls[0][0];
+            expect(payload.type).toBe('echo-result');
+            expect(payload.data.text).toBe('round trip');
+            expect(sendSpy).not.toHaveBeenCalled();
+        });
+
+        test('ignores unknown message types (infrastructure handles NO_REPLY)', () => {
+            WebSocketController._registerExamplesNamespace();
+            const ns = WebSocketController.namespaces.get('/api/1/ws/jpulse-examples');
+            const sendSpy = jest.spyOn(ns, 'sendToClient').mockImplementation(() => {});
+            const conn = {
+                clientId: 'c3',
+                ctx: { username: 'guest' },
+                message: { type: 'something-else', data: {}, requestId: 'req-2' },
+                reply: jest.fn(),
+                replyError: jest.fn()
+            };
+
+            ns._onMessage(conn);
+
+            expect(sendSpy).not.toHaveBeenCalled();
+            expect(conn.reply).not.toHaveBeenCalled();
+            expect(conn.replyError).not.toHaveBeenCalled();
         });
     });
 });

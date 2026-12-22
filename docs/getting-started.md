@@ -1,4 +1,4 @@
-# jPulse Docs / Getting Started with jPulse v2.0.31
+# jPulse Docs / Getting Started with jPulse v2.0.32
 
 This tutorial will guide you through creating your first jPulse site, from basic setup to implementing site-specific customizations using the site override system.
 
@@ -69,6 +69,8 @@ my-first-site/
 │   └── static/           # Framework assets
 └── package.json          # Dependencies (@jpulse-net/jpulse-framework)
 ```
+
+**🎯 Hands-on walkthrough:** The [Build an App](/jpulse-examples/build-app.shtml) examples page walks through a complete minimal feature end-to-end (model, controller, view, client rendering, test) and explains how the resolution priority and auto-discovery conventions fit together.
 
 ## Step 3: Create Your First Custom Page
 

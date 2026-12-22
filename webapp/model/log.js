@@ -3,13 +3,13 @@
  * @tagline         Log Model for jPulse Framework WebApp
  * @description     This is the log model for the jPulse Framework WebApp using native MongoDB driver
  * @file            webapp/model/log.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.15, Grok 4.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import database from '../database.js';
@@ -358,6 +358,28 @@ class LogModel {
                 ];
             });
         }
+        if (docType === 'user') {
+            // Schema-driven: core marks passwordHash, plugins mark their own secret
+            // fields in their user schema extensions (e.g. auth-mfa mfa.secret).
+            // User sensitive values are not always strings (mfa.backupCodes is an
+            // array of hashes and diffs atomically) - mask any non-empty value.
+            const UserModel = global.UserModel;
+            if (!UserModel || typeof UserModel.getSensitivePaths !== 'function') return changes;
+            const paths = new Set(UserModel.getSensitivePaths());
+            const mask = UserModel.SENSITIVE_MASK;
+            const isEmpty = (v) => v === undefined || v === null || v === ''
+                || (Array.isArray(v) && v.length === 0);
+            return changes.map((entry) => {
+                if (!Array.isArray(entry) || entry.length < 3) return entry;
+                const [fieldPath, oldVal, newVal] = entry;
+                if (!paths.has(fieldPath)) return entry;
+                return [
+                    fieldPath,
+                    isEmpty(oldVal) ? oldVal : mask,
+                    isEmpty(newVal) ? newVal : mask
+                ];
+            });
+        }
         return changes;
     }
 
@@ -390,6 +412,10 @@ class LogModel {
                 const schema = plugin?.metadata?.config?.schema;
                 if (safeOld) safeOld = PluginModel.maskSensitive(safeOld, schema);
                 if (safeNew) safeNew = PluginModel.maskSensitive(safeNew, schema);
+            }
+            if (docType === 'user' && global.UserModel?.maskSensitive) {
+                if (safeOld) safeOld = global.UserModel.maskSensitive(safeOld);
+                if (safeNew) safeNew = global.UserModel.maskSensitive(safeNew);
             }
         }
 

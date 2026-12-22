@@ -3,13 +3,13 @@
  * @tagline         Redis connection management with cluster support and graceful fallback
  * @description     Manages Redis connections for sessions, WebSocket, broadcasting, and metrics
  * @file            webapp/utils/redis-manager.js
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.20, Grok 4.6
+ * @genai           60%, Devin, SWE-2.1
  */
 
 import Redis from 'ioredis';
@@ -109,6 +109,11 @@ class RedisManager {
         } else {
             global.LogController?.logInfo(null, 'redis-manager.initialize',
                 'Redis disabled - graceful fallback mode (sessions: memory, websocket: local, cache: ignore, metrics: local)');
+            // W-299: announce mandatory Redis in the last 2.0.x line (W-301/v3.0.0 makes it a hard requirement)
+            global.LogController?.logWarning(null, 'redis-manager.initialize',
+                'DEPRECATION: redis.enabled is false - Redis is optional in jPulse 2.x but MANDATORY as of v3.0.0, this site will fail to start after upgrading to 3.x. Install and enable Redis now - see docs/installation.md');
+            global.LogController?.logWarning(null, 'redis-manager.initialize',
+                'Redis install hints - macOS: brew install redis && brew services start redis | Debian/Ubuntu: sudo apt install redis-server | RHEL/Rocky/Alma: sudo dnf install redis && sudo systemctl enable --now redis | Docker: docker run -d --name redis -p 6379:6379 redis:7');
         }
 
         // Register metrics provider (W-112)
@@ -202,6 +207,10 @@ class RedisManager {
                 RedisManager.isAvailable = true;
                 global.LogController?.logInfo(null, 'redis-manager._testConnection',
                     'Redis connection test successful - Redis available');
+                // W-299: announce mandatory Redis in the last 2.0.x line - visible at every startup,
+                // not only when action is needed, so the upcoming breaking change is broadly noticed
+                global.LogController?.logWarning(null, 'redis-manager._testConnection',
+                    'DEPRECATION notice: Redis becomes mandatory as of jPulse v3.0.0 - this site is prepared (Redis enabled and connected), no action needed. See docs/installation.md');
 
                 // Register this instance for discovery
                 await RedisManager._registerInstance();
@@ -210,6 +219,12 @@ class RedisManager {
             RedisManager.isAvailable = false;
             global.LogController?.logInfo(null, 'redis-manager._testConnection',
                 `Redis connection test failed: ${error.message} - using fallback mode`);
+            // W-299: announce mandatory Redis in the last 2.0.x line (W-301/v3.0.0 makes it a hard requirement)
+            const redisTarget = RedisManager.config?.mode === 'cluster'
+                ? 'cluster nodes'
+                : `${RedisManager.config?.single?.host || 'host'}:${RedisManager.config?.single?.port || 'port'}`;
+            global.LogController?.logWarning(null, 'redis-manager._testConnection',
+                `DEPRECATION: Redis is configured but unreachable (${redisTarget}) - jPulse 2.x falls back to single-instance mode, but as of v3.0.0 this prevents startup (fail fast with retries up to redis.startup.timeoutSeconds). Fix the connection or install Redis - see docs/installation.md`);
         }
     }
 

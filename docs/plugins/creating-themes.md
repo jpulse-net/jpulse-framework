@@ -1,4 +1,4 @@
-# jPulse Docs / Plugins / Creating Themes v2.0.31
+# jPulse Docs / Plugins / Creating Themes v2.0.32
 
 This guide explains how to create **custom themes** for jPulse.
 

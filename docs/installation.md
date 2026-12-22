@@ -1,4 +1,4 @@
-# jPulse Docs / Site Installation Guide v2.0.31
+# jPulse Docs / Site Installation Guide v2.0.32
 
 This guide covers creating and setting up jPulse sites for development and production environments.
 
@@ -13,6 +13,9 @@ This guide covers creating and setting up jPulse sites for development and produ
 
 ### Optional
 - **nginx** - Web server (for production deployment)
+- **Redis 6.2+** - Cache, session store, and cluster coordination (single instance or cluster)
+
+> **Important - Redis becomes mandatory in v3.0.0**: Redis is optional in the jPulse 2.x line (the framework falls back to single-instance behavior without it), but it is a **hard requirement as of v3.0.0** - sites without a reachable Redis will fail to start. Install and enable Redis now to make the upcoming upgrade a non-event; the startup log warns while Redis is disabled or unreachable. A Redis-protocol-compatible server such as Valkey is expected to work but is not part of the test matrix.
 
 ## System Setup
 
@@ -64,6 +67,32 @@ sudo systemctl status mongod
 ```
 
 > **Note**: For production deployments, the `jpulse-configure` process will generate automated MongoDB setup scripts that create the necessary users and databases.
+
+### Redis Installation
+
+Redis is optional in jPulse 2.x but **mandatory as of v3.0.0** - installing it now is strongly recommended. Redis 6.2 or later is recommended:
+
+```bash
+# macOS
+brew install redis && brew services start redis
+
+# Debian/Ubuntu
+sudo apt install redis-server
+
+# Red Hat Enterprise Linux, CentOS Stream, Rocky Linux, Fedora
+sudo dnf install redis && sudo systemctl enable --now redis
+
+# Docker
+docker run -d --name redis -p 6379:6379 redis:7
+```
+
+Verify the server responds:
+
+```bash
+redis-cli ping   # Should answer PONG
+```
+
+The framework connects to `localhost:6379` by default (`redis.single` in `app.conf`); multi-node deployments use `redis.cluster`. `npx jpulse configure` walks you through the Redis settings, and `bin/jpulse-setup.sh` installs and enables Redis on supported systems.
 
 ## Site Installation
 

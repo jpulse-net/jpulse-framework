@@ -1,6 +1,64 @@
-# jPulse Docs / Version History v2.0.31
+# jPulse Docs / Version History v2.0.32
 
 This document tracks the evolution of the jPulse Framework through its work items (W-nnn) and version releases, providing a comprehensive changelog based on git commit history and requirements documentation.
+
+________________________________________________
+## v2.0.32, W-299, 2026-12-22
+
+**Commit:** `W-299, v2.0.32, 2026-12-22: examples: onboarding walkthrough, utilities page, ws/pagination demos; redis v3.0 announcement; small fixes`
+
+**FEATURE RELEASE**: The last 2.0.x feature release closes the onboarding gaps in `/jpulse-examples/` with a Build an App walkthrough, a Utilities demo page, WebSocket and pagination demos, and date/time helper examples. It announces mandatory Redis as of v3.0.0 with startup warnings and documentation on all operator-facing surfaces, masks user-document secrets in change-log entries, and ships a batch of small correctness, security, and documentation fixes.
+
+**Objective**: The examples pages are the primary learning surface for site developers, but lacked an end-to-end MVC walkthrough, date/time coverage, a pagination demo, client-utility coverage, and a WebSocket example - each gap forced reverse-engineering the hello-* apps. A breaking change like mandatory Redis must be announced where operators actually look: the startup log, the README requirements section, and the installation/deployment docs. And user-document secrets had no masking in the change log: an admin Reset MFA action wrote the old plaintext TOTP secret into the logs collection as the diff's old value.
+
+**Key features**:
+- New **Build an App** examples tab: API-first MVC big picture, anatomy of a feature (file layout + resolution priority), a self-contained 5-step minimal-feature walkthrough (model, controller with auto-discovered `api*` endpoints, view skeleton, client-side rendering, test step), a Learn by Example section linking the hello-* apps conditionally via `{{#if (file.exists ...)}}` with an `npx jpulse examples-init` fallback, and an "MPA or SPA?" decision box
+- New **Utilities** examples page: seven sections with live interactive demos - `jPulse.date`, `jPulse.string` (including the XSS-safe escapeHtml/sanitizeHtml demo), `jPulse.url`, `jPulse.device`, `jPulse.cookies`, `jPulse.clipboard`, `jPulse.dom`
+- Handlebars examples: new section 17 "Date & Time Helpers" (date.now/parse/format/timezone/fromNow/add/diff); five pre-existing raw-handlebars rendering bugs in the page fixed
+- API examples: new section 6 WebSocket demo against the new public echo namespace `/api/1/ws/jpulse-examples` - connect/disconnect with status indicator, fire-and-forget `send()` vs request/reply `conn.reply()` round-trips side by side, copyable client+server source samples. The namespace is deliberately separate from the auth-required `jpulse-ws-test` so first-touch demos work logged-out
+- UI Widgets examples: new section 1.4 pagination demo using the real `jPulse.UI.pagination` helpers against a mock server-cursor dataset
+- **Security - user secrets masked in change log**: schema-driven `user` masking in `LogModel` - diff tuples for updates, whole documents for create/delete. Core marks `passwordHash` with `sensitive: true` in the user schema; plugins declare their own secret fields in their user schema extensions (auth-mfa v1.0.11 marks `mfa.secret` and `mfa.backupCodes`), the framework hardcodes no plugin paths. `UserModel.getSensitivePaths()` walks the merged schema; `maskSensitive()` masks any non-empty value (arrays like backup-code hashes mask atomically). Forward-compatible: plugin markers are inert metadata on frameworks before v2.0.32
+- **Security - sanitizeHtml**: strict mode no longer whitelists `href` values carrying `javascript:`/`data:` URLs on `<a>` - value inspection now mirrors the non-strict stripDangerous behavior
+- **Mandatory Redis announced for v3.0.0**: warning-level startup log lines in all three states - disabled (with per-platform install hints), unreachable (with target host:port or cluster nodes), healthy (a no-action-needed deprecation notice). Requirements sections in README, installation, and deployment docs updated
+- Examples navigation fully translated: both tab rows converted from hardcoded English to the same `{{i18n.view.navigation.site.*}}` keys the dropdown menu uses; English output byte-identical, German shell fully consistent
+- Client-side `jPulse.string.titleCase` mirrors the server-side `{{string.titlecase}}` handlebars helper exactly, quirks included (small-words list, first/last word always capitalized, separator-token splitting)
+- Responsive header fix: removed the `width: 100%` + margin overflow root cause and both padding compensation hacks - the user-icon inset is now symmetric with the logo/hamburger side at all viewport widths
+- `{{#if (file.exists ...)}}` parens conversion repo-wide: the non-parens form always rendered the true branch because the quoted path is parsed as an argument of the `if` expression itself; 22 usages converted
+- Documentation corrections: `%TIME%` documented as HH:MM (was HH:MM:SS), `date.add`/`date.diff` documented, misleading `date.diff` registry example corrected, broken doc links fixed, docs-examples cross-linking gaps closed
+
+**Documentation**: `docs/app-examples.md`, `docs/installation.md`, `docs/deployment.md`, `docs/websockets.md`, `docs/handlebars.md`, `docs/front-end-development.md`, `docs/getting-started.md`, `docs/plugins/creating-plugins.md`
+
+**Files changed**:
+- `webapp/view/jpulse-examples/build-app.shtml` (new): end-to-end MVC walkthrough tab with conditional hello-* app cards, examples-init fallback, MPA/SPA decision box
+- `webapp/view/jpulse-examples/utilities.shtml` (new): seven client-utility demo sections with live interactive output
+- `webapp/view/jpulse-examples/handlebars.shtml`: date/time helpers section 17; raw-handlebars escaping fixes
+- `webapp/view/jpulse-examples/api.shtml`: WebSocket demo section 6, polling cross-link in section 5
+- `webapp/view/jpulse-examples/ui-widgets.shtml`: pagination demo section 1.4; heading-anchor example corrections
+- `webapp/view/jpulse-examples/forms.shtml`, `layout.shtml`, `themes.shtml`: page-title bug fix; dashboard card order spacing
+- `webapp/controller/websocket.js`: public `/api/1/ws/jpulse-examples` echo namespace with lifecycle handlers
+- `webapp/tests/unit/controller/websocket.test.js`: 4 regression tests for the echo namespace
+- `webapp/model/user.js`: `sensitive: true` on `passwordHash`; `SENSITIVE_MASK`, `getSensitivePaths()`, `maskSensitive()`
+- `webapp/model/log.js`: `user` branch in `_maskSensitiveChangeValues` and the create/delete document-masking path of `logChange`
+- `webapp/tests/unit/log/log-user-masking.test.js` (new): 6 regression tests end-to-end through the real `logChange`
+- `webapp/view/jpulse-common.js`: `jPulse.string.titleCase`; sanitizeHtml strict-mode href value inspection; sidebar/heading-anchor follow-up corrections
+- `webapp/tests/unit/utils/jpulse-common.test.js`: titleCase parity tests; sanitizeHtml attack-string regression tests
+- `webapp/tests/unit/controller/handlebar-variables.test.js`: 8 `{{let}}` string-parsing regression tests (unbalanced parens in strings, escaped/mixed quotes, multi-word format strings, nested json.parse quotes)
+- `webapp/view/jpulse-common.css`: responsive header overflow root-cause fix
+- `webapp/utils/redis-manager.js`: mandatory-Redis startup warnings for disabled/unreachable/healthy states
+- `webapp/tests/unit/utils/redis-config.test.js`: 5 regression tests capturing warning output across all three states
+- `webapp/view/jpulse-navigation.js`: new pages, sub-tabs, dashboard cards, i18n keys; both tab rows converted to translation keys; file.exists parens conversion
+- `webapp/view/components/svg-icons.tmpl`: wrenchSvg and hammerSvg icons
+- `webapp/translations/en.conf`, `de.conf`: buildApp/utilities navigation labels
+- `webapp/view/home/index.shtml`, `webapp/view/admin/websocket-test.shtml`, `site/webapp/view/hello-websocket/index.shtml`: file.exists parens conversion
+- `webapp/controller/handlebar.js`: corrected misleading `date.diff` registry example
+- `docs/installation.md`: Redis prerequisite with v3.0.0 mandatory callout; new Redis Installation section
+- `docs/deployment.md`, `README.md`: mandatory-Redis v3.0.0 announcement in requirements sections
+- `docs/handlebars.md`: `%TIME%` correction; `date.add`/`date.diff` documentation
+- `docs/websockets.md`, `docs/front-end-development.md`, `docs/getting-started.md`, `docs/app-examples.md`: docs-examples cross-linking
+- `docs/plugins/creating-plugins.md`: drop-in pages for framework sections, tab bars, breadcrumb mechanics, i18n in navigation labels (canonical W-305-proven recipes)
+- `docs/api-reference.md`, `docs/style-reference.md`, `docs/jpulse-ui-reference.md`, `docs/template-reference.md`, `docs/README.md`, `plugins/hello-world/docs/README.md`: broken link fixes
+- `docs/dev/work-items.md`: W-299
+- `docs/CHANGELOG.md`: this section
 
 ________________________________________________
 ## v2.0.31, W-298, 2026-12-16

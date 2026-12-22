@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<!--
+ * @name            jPulse Framework / WebApp / View / jPulse Examples / Utilities
+ * @tagline         Client-side utility examples
+ * @description     Interactive examples of the client-side utility namespaces in jPulse: date, string, url, device, cookies, clipboard, dom
+ * @file            webapp/view/jpulse-examples/utilities.shtml
+ * @version         2.0.32
+ * @release         2026-12-22
+ * @repository      https://github.com/jpulse-net/jpulse-framework
+ * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
+ * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
+ * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
+ * @genai           90%, Devin, SWE-2.1
+-->
+<html {{appConfig.system.htmlAttrs}}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Utilities Examples - {{app.jPulse.shortName}}</title>
+    {{file.include "jpulse-header.tmpl"}}
+    <style>
+        .local-heading-2 {
+            margin-top: 2rem;
+        }
+        .local-demo-output {
+            font-family: var(--jp-theme-font-mono, monospace);
+            font-size: 0.85em;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: var(--jp-theme-bg-secondary);
+            border: 1px solid var(--jp-theme-border-light);
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-top: 8px;
+        }
+        .local-demo-box {
+            border: 1px solid var(--jp-theme-border-light);
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    {{#component "exampleCards.utilities" order=80}}
+        {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
+        <a href="/jpulse-examples/utilities.shtml" class="jp-card-dashboard jp-icon-btn">
+            <div class="jp-icon-container">{{components.jpIcons.hammerSvg size="64"}}</div>
+            <h3 class="jp-card-title">Utilities</h3>
+            <p class="jp-card-description">Everyday client-side helpers: dates, strings, URLs, device info, cookies, clipboard, and DOM.</p>
+        </a>
+    {{/component}}
+
+    <div class="jp-main">
+        <!-- Navigation Tabs -->
+        <div id="jpulse-docs-examples-tabs" class="jp-tabs"></div>
+        <div id="jpulse-examples-sub-tabs" class="jp-tabs"></div>
+
+        <h1 class="jp-title">{{components.jpIcons.hammerSvg size="26"}} Utilities Examples</h1>
+
+        <div class="jp-info-box">
+            <p>The framework ships a set of small client-side utility namespaces in <code>jpulse-common.js</code>. They cover the everyday needs of application pages, so you do not reinvent them per feature. Everything on this page runs live in your browser.</p>
+            <p><strong>📖 Documentation:</strong> <a href="/jpulse-docs/front-end-development">Front-End Development Guide</a></p>
+        </div>
+
+        <!-- Date Utilities -->
+        <h2 class="local-heading-2">1. Date Utilities &bullet; jPulse.date</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Format dates the jPulse way - strict ISO format (<code>YYYY-MM-DD</code>), never the browser's localized <code>toLocaleDateString()</code>. <code>formatFromNow()</code> is the client-side mirror of the server <code>&#123;&#123;date.fromNow&#125;&#125;</code> helper: same output, same translations, no round-trip.</p>
+        </div>
+        <div class="local-demo-box">
+            <div id="dateOutput" class="local-demo-output">...</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// ISO date formatting (always use these, never toLocaleDateString)
+jPulse.date.formatLocalDate('2026-01-10T14:35:12Z');           // "2026-01-10"
+jPulse.date.formatLocalDateAndTime('2026-01-10T14:35:12Z');    // "2026-01-10 14:35"
+jPulse.date.formatLocalTime('2026-01-10T14:35:12Z');           // "14:35:12"
+jPulse.date.formatLocalTime('2026-01-10T14:35:12Z', false);    // "14:35" (no seconds)
+
+// Relative time - client mirror of the server date.fromNow helper
+jPulse.date.formatFromNow(Date.now() - 2 * 3600 * 1000);                    // "2 hours ago"
+jPulse.date.formatFromNow(Date.now() + 2 * 86400 * 1000, { format: 'long 1' });  // "in 2 days"
+jPulse.date.formatFromNow(Date.now() + 2 * 86400 * 1000, { format: 'short' });   // "in 2d 1h"
+        </div>
+
+        <!-- String Utilities -->
+        <h2 class="local-heading-2">2. String Utilities &bullet; jPulse.string</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> <code>escapeHtml()</code> and <code>sanitizeHtml()</code> are security-relevant: use them whenever you insert untrusted text or HTML into the DOM. <code>escapeHtml</code> for plain text inserted as HTML, <code>sanitizeHtml</code> for HTML fragments from trusted-but-uncontrolled sources. Type below and watch what each does:</p>
+        </div>
+        <div class="local-demo-box">
+            <label for="stringInput"><strong>Input:</strong></label>
+            <input type="text" id="stringInput" class="jp-form-input" style="width: 100%; max-width: 100%; box-sizing: border-box;"
+                value='&lt;script&gt;alert("xss")&lt;/script&gt; &lt;strong&gt;bold&lt;/strong&gt; &lt;a href="javascript:alert(1)"&gt;link&lt;/a&gt;'>
+            <p style="margin: 4px 0 0; font-size: 0.85em; color: var(--jp-theme-text-muted);">Type or paste any text - the output below updates live as you type.</p>
+            <div id="stringOutput" class="local-demo-output">...</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// Escape untrusted plain text before inserting into HTML
+jPulse.string.escapeHtml('&lt;img src=x onerror=alert(1)&gt;');
+    // "&lt;img src=x onerror=alert(1)&gt;" - renders as inert text
+
+// Sanitize HTML fragments: strips script/iframe/object/embed/form/style,
+// on* attributes, and javascript:/data: URLs; strict mode whitelists a/strong/em/br only
+jPulse.string.sanitizeHtml('&lt;strong&gt;hi&lt;/strong&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
+    // "&lt;strong&gt;hi&lt;/strong&gt;alert(1)" - script tag neutralized
+jPulse.string.sanitizeHtml(html, true);                                        // strict whitelist mode
+
+// Small helpers
+jPulse.string.capitalize('hello WORLD');   // "Hello WORLD" - first character only, rest untouched
+jPulse.string.titleCase('the lord of the rings');
+// "The Lord of the Rings" - smart English title case (small words stay lowercase,
+// first/last word always capitalized); client mirror of {{string.titlecase}}
+jPulse.string.slugify('Hello World! 42');  // "hello-world-42"
+        </div>
+
+        <!-- URL Utilities -->
+        <h2 class="local-heading-2" id="url-utilities">3. URL Utilities &bullet; jPulse.url</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Read query parameters, distinguish internal from external URLs, and redirect with queued toast notifications. Try it: <a href="/jpulse-examples/utilities.shtml?demo=hello#url-utilities">reload this page with <code>?demo=hello</code></a> and watch the output below.</p>
+        </div>
+        <div class="local-demo-box">
+            <div id="urlOutput" class="local-demo-output">...</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// Query parameters
+jPulse.url.getParam('demo');     // value of ?demo=... or null
+jPulse.url.getParams();          // all params as an object: { demo: 'hello', ... }
+
+// Internal vs external (same origin)
+jPulse.url.isInternal('/admin/');                  // true
+jPulse.url.isInternal('https://example.com/');     // false
+
+// Redirect with optional toast queue - toasts survive the page load for internal redirects
+jPulse.url.redirect('/jpulse-examples/', {
+    toasts: [{ type: 'success', message: 'Saved!' }],
+    delay: 1500   // optional ms delay, e.g. to let a toast be read first
+});
+        </div>
+
+        <!-- Device Utilities -->
+        <h2 class="local-heading-2">4. Device Utilities &bullet; jPulse.device</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Device, browser, and OS detection - plus <code>kbdLabel()</code>, which renders keyboard shortcuts platform-aware (⌘ on macOS, Ctrl elsewhere) and localized. These are your live values right now:</p>
+        </div>
+        <div class="local-demo-box">
+            <div id="deviceOutput" class="local-demo-output">...</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+jPulse.device.isMobile();         // window.innerWidth <= 768
+jPulse.device.isTablet();         // 768 < width <= 1024
+jPulse.device.isDesktop();        // width > 1024
+jPulse.device.isTouchDevice();    // touch support
+jPulse.device.isMac();            // macOS / iOS platform
+jPulse.device.detectBrowser();    // 'chrome' | 'firefox' | 'safari' | 'edge' | 'unknown'
+jPulse.device.detectOs();         // 'windows' | 'mac' | 'linux' | 'android' | 'ios' | 'unknown'
+jPulse.device.getViewportSize();  // { width, height }
+
+// Platform-aware keyboard shortcut labels (localized key names)
+jPulse.device.kbdLabel('ctrl+shift+p');   // macOS: "⌘⇧P", elsewhere: "Ctrl+Shift+P"
+jPulse.device.kbdLabel('ctrl+s');         // macOS: "⌘S", elsewhere: "Ctrl+S"
+        </div>
+
+        <!-- Cookies -->
+        <h2 class="local-heading-2">5. Cookies &bullet; jPulse.cookies</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Simple cookie get/set/delete. Try it - the value survives a page reload:</p>
+        </div>
+        <div class="local-demo-box">
+            <input type="text" id="cookieInput" class="jp-form-input" style="max-width: 16rem;" placeholder="cookie value">
+            <button id="cookieSetBtn" class="jp-btn jp-btn-primary">Set cookie</button>
+            <button id="cookieDeleteBtn" class="jp-btn jp-btn-secondary">Delete</button>
+            <div id="cookieOutput" class="local-demo-output">...</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+jPulse.cookies.set('demo', 'hello', 7);   // set for 7 days (default: 30)
+jPulse.cookies.get('demo');               // "hello" or null
+jPulse.cookies.delete('demo');
+        </div>
+
+        <!-- Clipboard -->
+        <h2 class="local-heading-2">6. Clipboard &bullet; jPulse.clipboard</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Copy text to the clipboard with a fallback for older browsers. Click the button - it copies a timestamp, paste it anywhere to verify:</p>
+        </div>
+        <div class="local-demo-box">
+            <button id="clipboardBtn" class="jp-btn jp-btn-primary">Copy current timestamp</button>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+await jPulse.clipboard.copy('text to copy');
+jPulse.UI.toast.success('Copied to clipboard');
+
+// Copy the text content of an element
+await jPulse.clipboard.copyFromElement(document.getElementById('myCode'));
+        </div>
+
+        <!-- DOM Utilities -->
+        <h2 class="local-heading-2">7. DOM Utilities &bullet; jPulse.dom</h2>
+        <div class="jp-info-box">
+            <p><strong>What you learn:</strong> Always initialize with <code>jPulse.dom.ready()</code> instead of <code>DOMContentLoaded</code>, and use the show/hide/toggle helpers (the <code>jp-hidden</code> class) instead of hand-rolled style manipulation:</p>
+        </div>
+        <div class="local-demo-box">
+            <button id="domToggleBtn" class="jp-btn jp-btn-primary">Toggle the box</button>
+            <button id="domShowBtn" class="jp-btn jp-btn-secondary">Show</button>
+            <button id="domHideBtn" class="jp-btn jp-btn-secondary">Hide</button>
+            <div id="domDemoBox" class="local-demo-output">👋 Hello - toggle me with the buttons</div>
+        </div>
+        <div class="jp-source-code" data-lang="js">
+// Initialize pages with jPulse.dom.ready, not DOMContentLoaded
+jPulse.dom.ready(() => {
+    // page initialization here
+});
+
+// Visibility helpers use the jp-hidden CSS class
+jPulse.dom.hide(element);     // adds jp-hidden
+jPulse.dom.show(element);     // removes jp-hidden
+jPulse.dom.toggle(element);   // toggles jp-hidden
+
+// Element creation shorthand
+const div = jPulse.dom.createElement('div', 'jp-card', 'text content');
+        </div>
+    </div>
+
+    <script>
+        // Initialize when DOM is ready
+        jPulse.dom.ready(() => {
+            // Initialize main navigation tab row
+            jPulse.UI.tabs.register(
+                'jpulse-docs-examples-tabs',
+                window.jPulseNavigation.tabs.jPulseDocsExamplesTabs
+            );
+            // Initialize examples navigation tab row
+            jPulse.UI.tabs.register(
+                'jpulse-examples-sub-tabs',
+                window.jPulseNavigation.tabs.jPulseExamplesSubTabs
+            );
+
+            // 1. Date utilities - live output
+            const now = Date.now();
+            document.getElementById('dateOutput').textContent = [
+                'formatLocalDate(now)           → ' + jPulse.date.formatLocalDate(now),
+                'formatLocalDateAndTime(now)    → ' + jPulse.date.formatLocalDateAndTime(now),
+                'formatLocalTime(now)           → ' + jPulse.date.formatLocalTime(now),
+                'formatLocalTime(now, false)    → ' + jPulse.date.formatLocalTime(now, false),
+                'formatFromNow(-2h)             → ' + jPulse.date.formatFromNow(now - 2 * 3600 * 1000),
+                'formatFromNow(+2d, long 1)     → ' + jPulse.date.formatFromNow(now + 2 * 86400 * 1000, { format: 'long 1' }),
+                'formatFromNow(+2d, short)      → ' + jPulse.date.formatFromNow(now + 2 * 86400 * 1000, { format: 'short' }),
+                'formatFromNow(-30s)            → ' + jPulse.date.formatFromNow(now - 30 * 1000)
+            ].join('\n');
+
+            // 2. String utilities - interactive
+            const renderStringDemo = () => {
+                const val = document.getElementById('stringInput').value;
+                document.getElementById('stringOutput').textContent = [
+                    'input:               ' + val,
+                    'escapeHtml:          ' + jPulse.string.escapeHtml(val),
+                    'sanitizeHtml:        ' + jPulse.string.sanitizeHtml(val),
+                    'sanitizeHtml(strict): ' + jPulse.string.sanitizeHtml(val, true),
+                    'capitalize:          ' + jPulse.string.capitalize(val),
+                    'titleCase:           ' + jPulse.string.titleCase(val),
+                    'slugify:             ' + jPulse.string.slugify(val)
+                ].join('\n');
+            };
+            document.getElementById('stringInput').addEventListener('input', renderStringDemo);
+            renderStringDemo();
+
+            // 3. URL utilities - live output
+            const params = jPulse.url.getParams();
+            document.getElementById('urlOutput').textContent = [
+                'getParam("demo")            → ' + JSON.stringify(jPulse.url.getParam('demo')),
+                'getParams()                 → ' + JSON.stringify(params),
+                'isInternal("/admin/")       → ' + jPulse.url.isInternal('/admin/'),
+                'isInternal("https://example.com/") → ' + jPulse.url.isInternal('https://example.com/'),
+                '',
+                '(no demo parameter? try the ?demo=hello link above)'
+            ].join('\n');
+
+            // 4. Device utilities - live output
+            const vp = jPulse.device.getViewportSize();
+            document.getElementById('deviceOutput').textContent = [
+                'isMobile()        → ' + jPulse.device.isMobile(),
+                'isTablet()        → ' + jPulse.device.isTablet(),
+                'isDesktop()       → ' + jPulse.device.isDesktop(),
+                'isTouchDevice()   → ' + jPulse.device.isTouchDevice(),
+                'isMac()           → ' + jPulse.device.isMac(),
+                'detectBrowser()   → ' + jPulse.device.detectBrowser(),
+                'detectOs()        → ' + jPulse.device.detectOs(),
+                'getViewportSize() → ' + JSON.stringify(vp),
+                'kbdLabel("ctrl+shift+p") → ' + jPulse.device.kbdLabel('ctrl+shift+p'),
+                'kbdLabel("ctrl+s")       → ' + jPulse.device.kbdLabel('ctrl+s'),
+                '',
+                '(resize the window and reload to see isMobile/isTablet/isDesktop change)'
+            ].join('\n');
+
+            // 5. Cookies - interactive
+            const renderCookie = () => {
+                document.getElementById('cookieOutput').textContent =
+                    'jPulse.cookies.get("jpUtilsDemo") → ' + JSON.stringify(jPulse.cookies.get('jpUtilsDemo'));
+            };
+            document.getElementById('cookieSetBtn').addEventListener('click', () => {
+                const val = document.getElementById('cookieInput').value || 'hello';
+                jPulse.cookies.set('jpUtilsDemo', val, 7);
+                jPulse.UI.toast.success('Cookie set - reload the page, it survives');
+                renderCookie();
+            });
+            document.getElementById('cookieDeleteBtn').addEventListener('click', () => {
+                jPulse.cookies.delete('jpUtilsDemo');
+                jPulse.UI.toast.success('Cookie deleted');
+                renderCookie();
+            });
+            renderCookie();
+
+            // 6. Clipboard - interactive
+            document.getElementById('clipboardBtn').addEventListener('click', async () => {
+                const text = 'Copied from jPulse utilities demo at ' + jPulse.date.formatLocalDateAndTime(Date.now());
+                await jPulse.clipboard.copy(text);
+                jPulse.UI.toast.success('Copied - paste it somewhere to verify');
+            });
+
+            // 7. DOM utilities - interactive
+            const box = document.getElementById('domDemoBox');
+            document.getElementById('domToggleBtn').addEventListener('click', () => jPulse.dom.toggle(box));
+            document.getElementById('domShowBtn').addEventListener('click', () => jPulse.dom.show(box));
+            document.getElementById('domHideBtn').addEventListener('click', () => jPulse.dom.hide(box));
+        });
+    </script>
+
+    {{file.include "jpulse-footer.tmpl"}}
+</body>
+</html>

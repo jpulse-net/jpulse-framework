@@ -4,13 +4,13 @@
  * @tagline         API integration examples and patterns
  * @description     Comprehensive examples of API integration, data handling, and dynamic UX in jPulse
  * @file            webapp/view/jpulse-examples/api.shtml
- * @version         2.0.31
- * @release         2026-12-16
+ * @version         2.0.32
+ * @release         2026-12-22
  * @repository      https://github.com/jpulse-net/jpulse-framework
  * @author          Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @copyright       2025-2026 Peter Thoeny, https://twiki.org & https://github.com/peterthoeny/
  * @license         BUSL-1.1 -- see LICENSE file; for commercial use: team@jpulse.net
- * @genai           60%, Cursor 3.32, Grok 4.7
+ * @genai           60%, Devin, SWE-2.1
 -->
 <html {{appConfig.system.htmlAttrs}}>
 <head>
@@ -44,7 +44,7 @@
     </style>
 </head>
 <body>
-    {{#component "exampleCards.api" order=10}}
+    {{#component "exampleCards.api" order=20}}
         {{!-- This card is automatically included in the dashboard at jpulse-examples/index.shtml --}}
         <a href="/jpulse-examples/api.shtml" class="jp-card-dashboard jp-icon-btn">
             <div class="jp-icon-container">{{components.jpIcons.apiSvg size="64"}}</div>
@@ -447,6 +447,7 @@ function withTimeout(promise, timeoutMs = 10000) {
                 <p><strong>What you learn:</strong> How to implement real-time data updates using polling techniques for live dashboards and monitoring applications.</p>
                 <p><strong>Features:</strong> Automatic polling, start/stop controls, update history, and error handling.</p>
                 <p><strong>Use Cases:</strong> Live dashboards, status monitoring, chat applications, and real-time analytics.</p>
+                <p><strong>Polling or WebSocket?</strong> Polling (this section) is simple and sufficient for low-frequency updates. For server-push, high-frequency updates, or bidirectional communication use WebSockets - see section 6 below.</p>
             </div>
 
             <p><strong>Control the real-time updates:</strong></p>
@@ -579,8 +580,111 @@ function updateButtonStates(isRunning) {
             </div>
         </div>
 
+        <!-- WebSocket Real-Time Communication -->
+        <h2 class="local-heading-2">6. WebSocket Real-Time Communication &bullet; jPulse.ws</h2>
+        <div id="websocket-tabs" class="jp-tabs"></div>
+        <div id="websocket-example-panel" class="jp-panel">
+            <div class="jp-info-box">
+                <p><strong>What you learn:</strong> How to build real-time features with WebSockets: connecting to a namespace, fire-and-forget messages with <code>send()</code>, request/response round-trips with <code>request()</code>, and connection status tracking.</p>
+                <p><strong>Behind the scenes:</strong> This demo talks to <code>/api/1/ws/jpulse-examples</code>, a minimal public echo namespace shipped with the framework. <code>jPulse.ws</code> handles reconnection with progressive backoff, ping/pong keepalive, and per-tab client identity automatically. Full guide: <a href="/jpulse-docs/websockets">WebSocket Real-Time Communication</a>.</p>
+                {{#if (file.exists "hello-websocket/index.shtml")}}
+                <p><strong>Advanced patterns:</strong> broadcast to all clients, rooms, dynamic namespaces, and server-to-client requests are demonstrated in the <a href="/hello-websocket/">hello-websocket</a> example app.</p>
+                {{/if}}
+            </div>
+
+            <p><strong>1. Connect to the namespace:</strong></p>
+            <div class="jp-btn-group">
+                <button id="wsConnectBtn" class="jp-btn jp-btn-success">Connect</button>
+                <button id="wsDisconnectBtn" class="jp-btn jp-btn-danger" disabled>Disconnect</button>
+                <span id="wsStatus" class="jp-text-secondary" style="align-self: center; margin-left: 10px;">&#x26AA; disconnected</span>
+            </div>
+
+            <p class="jp-mt-15"><strong>2. Send a message - fire-and-forget, or as a request with measured round-trip:</strong></p>
+            <div class="jp-btn-group">
+                <input type="text" id="wsMessageInput" class="jp-input" value="Hello WebSocket!" style="width: 280px;" disabled>
+                <button id="wsSendBtn" class="jp-btn jp-btn-primary" disabled>send()</button>
+                <button id="wsRequestBtn" class="jp-btn jp-btn-primary" disabled>request()</button>
+            </div>
+
+            <div id="wsMessageLog" class="jp-scroll-box jp-mt-15" style="max-height: 200px; font-family: monospace; font-size: 0.85rem;">
+                <small>Message log will appear here...</small>
+            </div>
+        </div>
+        <div id="websocket-source-panel" class="jp-panel">
+            <div class="jp-source-code" data-lang="js">
+// ========================================
+// Client-side (browser)
+// ========================================
+
+// Connect - one handle per namespace, with automatic reconnect
+const ws = jPulse.ws.connect('/api/1/ws/jpulse-examples')
+    .onMessage((msg) =&gt; {
+        // Fire-and-forget echoes arrive here
+        if (msg.success &amp;&amp; msg.data.type === 'echo-result') {
+            console.log('echo:', msg.data.data.text);
+        }
+    })
+    .onStatusChange((status) =&gt; {
+        // 'connecting' | 'connected' | 'disconnected' | 'reconnecting' | 'auth-required'
+        console.log('status:', status);
+    });
+
+// Fire-and-forget: no response correlation, echoes arrive via onMessage
+ws.send({ type: 'echo', data: { text: 'Hello WebSocket!' } });
+
+// Request/response (W-208): always resolves, never throws;
+// server correlates via conn.reply() and the requestId
+const res = await ws.request({ type: 'echo', data: { text: 'Hello!' } });
+if (res.success) {
+    console.log('round-trip result:', res.data.data.text);
+}
+
+// Disconnect intentionally (prevents auto-reconnect)
+ws.disconnect();
+
+// ========================================
+// Server-side (your controller)
+// ========================================
+
+// Register once, typically from static async initialize():
+const ns = WebSocketController.createNamespace('/api/1/ws/my-app', {
+    requireAuth: false   // default true: authenticated users only
+});
+
+ns.onConnect((conn) =&gt; {
+    LogController.logDebug(conn.ctx, 'my-app.ws', 'client connected: ' + conn.clientId);
+});
+ns.onDisconnect((conn) =&gt; {
+    LogController.logDebug(conn.ctx, 'my-app.ws', 'client disconnected: ' + conn.clientId);
+});
+// Note: the infrastructure already logs every connect/disconnect at debug
+// level; enable with system.log.debug: ['websocket'] in app.conf, env
+// JPULSE_LOG_DEBUG, or the live debug panel on /admin/logs
+
+ns.onMessage((conn) =&gt; {
+    // conn = { clientId, ctx, message, reply, replyError }
+    if (conn.message?.type !== 'echo') {
+        return;   // with requestId, infrastructure auto-replies NO_REPLY
+    }
+    const payload = {
+        type: 'echo-result',
+        data: {
+            text: conn.message.data?.text ?? '',
+            serverTimestamp: new Date().toISOString(),
+            clientId: conn.clientId
+        }
+    };
+    if (conn.message.requestId) {
+        conn.reply(payload);                          // request/response round-trip
+    } else {
+        ns.sendToClient(conn.clientId, payload, conn.ctx);   // echo to sender only
+    }
+});
+            </div>
+        </div>
+
         <!-- API Best Practices -->
-        <h2 class="local-heading-2">6. API Integration Best Practices</h2>
+        <h2 class="local-heading-2">7. API Integration Best Practices</h2>
         <div class="jp-info-box">
             <h4>jPulse.api.call() Features</h4>
             <ul>
@@ -675,6 +779,15 @@ function updateButtonStates(isRunning) {
                 panelHeight: '37rem',
                 slideAnimation: true
             }, 'realtime-example-tab');
+
+            jPulse.UI.tabs.register('websocket-tabs', {
+                tabs: [
+                    { id: 'websocket-example-tab', label: 'Example', panelId: 'websocket-example-panel' },
+                    { id: 'websocket-source-tab', label: 'Source Code', panelId: 'websocket-source-panel' }
+                ],
+                panelHeight: '37rem',
+                slideAnimation: true
+            }, 'websocket-example-tab');
 
             // Basic API call example
             document.getElementById('testApiBtn').addEventListener('click', async () => {
@@ -912,6 +1025,74 @@ function updateButtonStates(isRunning) {
 
                 history.scrollTop = history.scrollHeight;
             }
+
+            // 6. WebSocket demo - connect/echo round-trips against /api/1/ws/jpulse-examples
+            let wsDemoHandle = null;
+
+            function wsLog(direction, text) {
+                const log = document.getElementById('wsMessageLog');
+                if (log.querySelector('small') && log.children.length === 1) {
+                    log.textContent = '';
+                }
+                const entry = document.createElement('div');
+                entry.textContent = jPulse.date.formatLocalTime(Date.now()) + ' ' + direction + ' ' + text;
+                log.appendChild(entry);
+                while (log.children.length > 30) {
+                    log.removeChild(log.firstChild);
+                }
+                log.scrollTop = log.scrollHeight;
+            }
+
+            function wsUpdateUi(status) {
+                const connected = status === 'connected';
+                const statusEl = document.getElementById('wsStatus');
+                const dots = { connecting: '\u{1F7E1}', connected: '\u{1F7E2}', reconnecting: '\u{1F7E0}', disconnected: '\u26AA', 'auth-required': '\u{1F534}' };
+                statusEl.textContent = (dots[status] || '\u26AA') + ' ' + status;
+                document.getElementById('wsConnectBtn').disabled = connected || status === 'connecting' || status === 'reconnecting';
+                document.getElementById('wsDisconnectBtn').disabled = !connected && status !== 'connecting' && status !== 'reconnecting';
+                document.getElementById('wsMessageInput').disabled = !connected;
+                document.getElementById('wsSendBtn').disabled = !connected;
+                document.getElementById('wsRequestBtn').disabled = !connected;
+            }
+
+            document.getElementById('wsConnectBtn').addEventListener('click', () => {
+                wsDemoHandle = jPulse.ws.connect('/api/1/ws/jpulse-examples')
+                    .onMessage((msg) => {
+                        if (msg.success && msg.data && msg.data.type === 'echo-result') {
+                            wsLog('\u2B05\uFE0F echo:', JSON.stringify(msg.data.data.text) + ' (server ' + msg.data.data.serverTimestamp + ')');
+                        }
+                    })
+                    .onStatusChange((status) => {
+                        wsUpdateUi(status);
+                        wsLog('\u2139\uFE0F status:', status);
+                    });
+                wsUpdateUi('connecting');
+            });
+
+            document.getElementById('wsDisconnectBtn').addEventListener('click', () => {
+                if (wsDemoHandle) {
+                    wsDemoHandle.disconnect();
+                }
+            });
+
+            document.getElementById('wsSendBtn').addEventListener('click', () => {
+                const text = document.getElementById('wsMessageInput').value;
+                wsLog('\u27A1\uFE0F send():', JSON.stringify(text));
+                wsDemoHandle.send({ type: 'echo', data: { text: text } });
+            });
+
+            document.getElementById('wsRequestBtn').addEventListener('click', async () => {
+                const text = document.getElementById('wsMessageInput').value;
+                const startedAt = Date.now();
+                wsLog('\u27A1\uFE0F request():', JSON.stringify(text));
+                const res = await wsDemoHandle.request({ type: 'echo', data: { text: text } });
+                const latency = Date.now() - startedAt;
+                if (res.success) {
+                    wsLog('\u2B05\uFE0F reply:', JSON.stringify(res.data.data.text) + ' (round-trip ' + latency + 'ms)');
+                } else {
+                    wsLog('\u26A0\uFE0F error:', res.error + ' [' + res.code + ']');
+                }
+            });
         });
     </script>
 

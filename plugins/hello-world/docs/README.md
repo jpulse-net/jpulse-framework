@@ -1,4 +1,4 @@
-# jPulse Docs / Installed Plugins / Hello World Plugin v2.0.31
+# jPulse Docs / Installed Plugins / Hello World Plugin v2.0.32
 
 Welcome to the Hello World plugin! This is a demonstration plugin that showcases the jPulse Framework's plugin architecture.
 
@@ -107,14 +107,14 @@ The plugin integrates seamlessly by providing:
 
 For developers who want to understand how this plugin works or use it as a template for creating their own plugins:
 
-- Learn how to create plugins in the [Plugin Development Guide](../plugins/README.md)
+- Learn how to create plugins in the [Plugin Development Guide](../../plugins/README.md)
 - Browse the [plugin source code](https://github.com/jpulse-net/jpulse-framework/tree/main/plugins/hello-world)
 
 ## Support
 
 If you encounter any issues or have questions:
 
-1. Check the [Plugin Development Guide](../plugins/README.md) for common solutions
+1. Check the [Plugin Development Guide](../../plugins/README.md) for common solutions
 2. Review the [Plugins Dashboard](/jpulse-plugins/) to verify the plugin is active
 3. Contact your system administrator for site-specific support
 
